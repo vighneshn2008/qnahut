@@ -32,7 +32,7 @@ const PICTURES = [
   [
     'scores',
     'The podiums between questions',
-    'Three teams standing on podiums of different heights, with confetti under the winners',
+    'Three teams standing on podiums of different heights, with the winners cheering at the top',
   ],
   [
     'desk',

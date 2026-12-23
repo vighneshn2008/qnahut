@@ -1,7 +1,21 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createStudioKit } from '../stage/studioKit.js';
+import { THEME_PRESETS } from '../../data/defaultTheme.js';
 import { createQuizShow } from './quizShow.js';
+import {
+  captionAt,
+  CAPTIONS,
+  INTRO_SECONDS,
+  LETTERS_AT,
+  MESS_LIFTS,
+  MESS_SECONDS,
+  PAYOFF_AT,
+  PRELUDE,
+  ROUND_START,
+  trialAt,
+  WARM_FRAMES,
+} from './story.js';
 
 /**
  * The quiz studio behind the landing page: one live quiz show. It plays a
@@ -11,12 +25,6 @@ import { createQuizShow } from './quizShow.js';
 
 const WORD = 'QNAHUT';
 
-// The intro is one camera move. The round starts at ROUND_START, so the buzz
-// comes as the camera reaches the winning table and the answer at PAYOFF_AT.
-const INTRO_SECONDS = 11.8;
-const ROUND_START = -3.7;
-const PAYOFF_AT = 9.3;
-const LETTERS_AT = 8.7;
 const BRAND_FONT = "'Unbounded Variable', 'Arial Black', sans-serif";
 
 // One stop per section. `shift` moves the scene sideways, clear of the copy;
@@ -29,7 +37,18 @@ const STOPS = [
   { eye: [-0.9, 5.0, 9.2], look: [0, 5.15, -2.5], shift: 0.2 },
   { eye: [0, 6.2, 27], look: [0, 4.0, -1], shift: 0 },
 ];
-const LAST = STOPS.length - 1;
+// The same for the scrolled story, one per entry of SCROLL_STEPS.
+const STORY_STOPS = [
+  // The name of the app is written across the front of the stage.
+  { eye: [-1.0, 5.2, 21.5], look: [0, 3.9, -0.5], shift: 0, lift: 0.22 },
+  { eye: [0.9, 5.0, 9.9], look: [0, 5.15, -2.5], shift: 0.2 },
+  { eye: [-0.9, 5.0, 9.6], look: [0, 5.15, -2.5], shift: -0.2 },
+  { eye: [1.0, 4.8, 15.5], look: [0, 3.9, -0.5], shift: 0.2 },
+  { eye: [-1.0, 4.5, 16.5], look: [0, 3.5, 0], shift: -0.19 },
+  { eye: [0.7, 2.95, 6.2], look: [0.1, 2.35, -0.4], shift: 0.2 },
+  { eye: [1.0, 2.9, 6.6], look: [0, 2.3, 0.2], shift: -0.2, follow: true },
+  { eye: [4.2, 4.2, 17.0], look: [1.2, 3.7, 0], shift: 0.2 },
+];
 const MODES = ['round', 'buzzer', 'board', 'master', 'scores', 'round'];
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -38,14 +57,20 @@ const smooth = (x) => x * x * (3 - 2 * x);
 const easeOutBack = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 const mixArray = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
 
-// Time, camera and target along the intro: past the teams on the left, the quiz
-// master, the winning table, then up and back to the page's opening view.
+// Time, camera and target along the intro: the empty stage, the board, the whole
+// studio as it changes colour, the arriving teams, the question, then the winning
+// table, and back to the page's opening view.
 const PAN = [
-  { at: 0, eye: [-7.4, 2.3, 7.4], look: [-5.4, 1.9, 2.2] },
-  { at: 2.7, eye: [-3.4, 2.3, 7.0], look: [-3.0, 2.0, 1.0] },
-  { at: 5.0, eye: [-0.2, 2.6, 6.6], look: [0, 2.6, -0.5] },
-  { at: 7.0, eye: [3.5, 2.5, 7.9], look: [5.0, 2.1, 2.2] },
-  { at: 9.0, eye: [4.6, 3.5, 13.0], look: [2.6, 3.2, 0.8] },
+  { at: 0, eye: [-1.2, 4.6, 18.5], look: [0, 3.5, -0.5] },
+  { at: 2.2, eye: [0.5, 5.2, 9.2], look: [0, 5.0, -2.5] },
+  { at: 6.6, eye: [-0.5, 5.2, 8.7], look: [0, 5.0, -2.5] },
+  { at: 8.7, eye: [0, 4.9, 15.2], look: [0, 4.0, -0.8] },
+  { at: 11.4, eye: [1.2, 4.6, 16.2], look: [0, 3.5, 0] },
+  { at: 14.8, eye: [-0.8, 4.3, 15.4], look: [0, 3.4, 0] },
+  { at: 17.1, eye: [-0.4, 4.7, 10.6], look: [0, 4.5, -2] },
+  { at: 18.9, eye: [0.4, 3.5, 8.8], look: [0.8, 3.3, -0.8] },
+  { at: 20.9, eye: [3.5, 2.5, 7.9], look: [5.0, 2.1, 2.2] },
+  { at: 22.9, eye: [4.6, 3.5, 13.0], look: [2.6, 3.2, 0.8] },
 ];
 
 /** A smooth curve through the PAN points that comes to rest on `end`. */
@@ -209,7 +234,13 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     show.redraw();
   }
 
+  let ownColors = colors;
   function setColors(next) {
+    ownColors = next;
+    paint(next);
+  }
+
+  function paint(next) {
     kit.setColors(next);
     tileFace.color.copy(palette.panel);
     letterMaterials.forEach((material) => material.color.copy(palette.primary));
@@ -227,6 +258,10 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
   let frame = 0;
   let running = false;
   let intro = null;
+  // The story told by scrolling: { time, target, slide }, or null.
+  let story = null;
+  let isCovered = false;
+  let warmed = 0;
   let pressAge = 99;
   let joyUntil = 0;
   let joy = 0;
@@ -243,29 +278,72 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     if (asked !== null) onRound?.('correct');
   };
 
+  const ownPreset = () =>
+    THEME_PRESETS.findIndex(
+      ({ colors: preset }) =>
+        preset.accentPrimary === ownColors.accentPrimary && preset.bgVoid === ownColors.bgVoid,
+    );
+
+  /** Tries a few themes on the studio during the intro and ends on the real one. */
+  function playPrelude(time) {
+    const own = ownPreset();
+    const chosen = trialAt(time, own) ?? own;
+    if (chosen !== intro.theme) {
+      intro.theme = chosen;
+      paint(THEME_PRESETS[chosen]?.colors || ownColors);
+    }
+    show.setPrelude({ time, chosen, themes: THEME_PRESETS, slide: null });
+  }
+
+  function playStory(delta) {
+    const gap = story.target - story.time;
+    // Follows the scrolling softly, but doesn't race through the story after a jump.
+    const isJump = still || Math.abs(gap) > 7;
+    story.time += isJump ? gap : gap * (1 - Math.exp(-delta * 7));
+    const { time } = story;
+    if (time < 23.1 && show.celebrating()) {
+      kit.clearConfetti();
+      joyUntil = 0;
+    }
+    if (time < PRELUDE.end) {
+      show.rewind();
+      // Here the page tries the themes on, through setColors.
+      show.setPrelude({ time, chosen: ownPreset(), themes: THEME_PRESETS, slide: story.slide });
+      return;
+    }
+    show.setPrelude(null);
+    show.setPart(time < 20.4 ? 'question' : time < 23.1 ? 'buzz' : 'correct');
+  }
+
+  const stops = () => (story ? STORY_STOPS : STOPS);
+
   function stopAt(index) {
-    const { eye, look, shift, follow } = STOPS[index];
-    if (!follow) return { eye, look, shift };
+    const { eye, look, shift, lift = 0, follow } = stops()[index];
+    if (!follow) return { eye, look, shift, lift };
     // Seen from the middle of the stage, which is where the tables face.
     const { x, z } = show.winnerSpot();
     return {
       eye: [x - Math.sign(x) * eye[0], eye[1], z + eye[2]],
       look: [x + look[0], look[1], z + look[2]],
       shift,
+      lift,
     };
   }
 
   function cameraFor(position) {
-    const index = Math.min(LAST - 1, Math.floor(position));
+    const last = stops().length - 1;
+    const index = Math.min(last - 1, Math.floor(position));
     const t = smooth(clamp01(position - index));
     const a = stopAt(index);
     const b = stopAt(index + 1);
-    const close = Math.min(1, position, LAST - position);
+    const close = Math.min(1, position, last - position);
     return {
       eye: mixArray(a.eye, b.eye, t),
       look: mixArray(a.look, b.look, t),
       shift: a.shift + (b.shift - a.shift) * t,
-      wide: smooth(clamp01(position - LAST + 1)),
+      lift: a.lift + (b.lift - a.lift) * t,
+      // Only the app's tour ends with copy under a wide shot.
+      wide: story ? 0 : smooth(clamp01(position - last + 1)),
       close: smooth(clamp01(close)),
     };
   }
@@ -287,22 +365,31 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     const offsetY = narrow
       ? Math.abs(pose.shift) * h * 0.92 + (pose.wide || 0) * h * 0.3
       : (pose.wide || 0) * h * 0.23;
-    camera.setViewOffset(w, h, offsetX, offsetY, w, h);
+    camera.setViewOffset(w, h, offsetX, offsetY + (pose.lift || 0) * h, w, h);
   }
 
   function update(delta) {
     clock += delta;
     if (intro) {
       intro.time += delta;
+      if (intro.time < PRELUDE.end) playPrelude(Math.max(0, intro.time));
+      else show.setPrelude(null);
+      const caption = captionAt(CAPTIONS, intro.time);
+      if (caption !== intro.caption) {
+        intro.caption = caption;
+        intro.onCaption?.(caption);
+      }
       if (!intro.pressed && intro.time >= PAYOFF_AT) {
         intro.pressed = true;
         intro.onPress?.();
       }
       if (intro.time >= INTRO_SECONDS) finishIntro();
     }
-    const it = intro ? intro.time : INTRO_SECONDS;
+    if (story) playStory(delta);
+    const teller = intro || story;
+    const it = teller ? teller.time : INTRO_SECONDS;
     // The studio lights fade up as the camera starts to move.
-    const lightsUp = intro ? smooth(ramp(it, 0.2, 3.2)) : 1;
+    const lightsUp = intro ? smooth(ramp(it, 0, 1.8)) : 1;
 
     scroll += (scrollTarget - scroll) * (still ? 1 : 1 - Math.exp(-delta * 5));
     pointer.sx += (pointer.x - pointer.sx) * (1 - Math.exp(-delta * 3));
@@ -311,7 +398,7 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     /* Camera */
     const pose = cameraFor(scroll);
     placeCamera(
-      intro ? { ...panPose(it, pose), close: 1 - smooth(ramp(it, 8, INTRO_SECONDS)) } : pose,
+      intro ? { ...panPose(it, pose), close: 1 - smooth(ramp(it, 21.8, INTRO_SECONDS)) } : pose,
     );
 
     /* Lights */
@@ -332,7 +419,7 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
 
     /* The round */
     pressAge += delta;
-    show.setMode(MODES[Math.round(scroll)]);
+    if (!story) show.setMode(MODES[Math.round(scroll)]);
     if (still) show.settle();
     else show.update(delta, clock);
     joy += ((clock < joyUntil ? 1 : 0) - joy) * (1 - Math.exp(-delta * 5));
@@ -342,7 +429,7 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
 
     /* Letter board */
     tiles.forEach((tile, i) => {
-      const shown = intro
+      const shown = teller
         ? easeOutBack(ramp(it, LETTERS_AT + i * 0.17, LETTERS_AT + 0.7 + i * 0.17))
         : 1;
       const jolt = Math.exp(-pressAge * 3.4) * Math.sin(pressAge * 15 - i * 0.9) * 0.34;
@@ -359,8 +446,16 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     // A frame's timestamp can be slightly older than the start() that asked for it.
     const raw = Math.max(0, now - last) / 1000;
     last = now;
+    if (isCovered && warmed >= WARM_FRAMES) return;
+    warmed += 1;
+    if (intro && intro.time < -MESS_LIFTS && intro.frames >= WARM_FRAMES) {
+      intro.time = Math.min(intro.time + raw, -MESS_LIFTS);
+      return;
+    }
+    if (intro) intro.frames += 1;
     kit.watchSpeed(raw);
-    update(Math.min(raw, 0.05));
+    // The intro keeps to its time even when a slow device skips frames.
+    update(Math.min(raw, intro ? 0.12 : 0.05));
     kit.draw();
   }
 
@@ -392,6 +487,11 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
 
   function finishIntro() {
     const done = intro?.onDone;
+    if (intro) {
+      show.setPrelude(null);
+      paint(ownColors);
+      intro.onCaption?.('');
+    }
     intro = null;
     done?.();
   }
@@ -399,7 +499,7 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
   const raycaster = new THREE.Raycaster();
   const cursor = new THREE.Vector2();
   function playerAt(clientX, clientY) {
-    if (intro || scroll > 0.6) return -1;
+    if (intro || story || scroll > 0.6) return -1;
     cursor.set((clientX / size.width) * 2 - 1, -(clientY / size.height) * 2 + 1);
     raycaster.setFromCamera(cursor, camera);
     return show.playerAt(raycaster);
@@ -430,7 +530,7 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
     buzz: show.buzz,
     playRound: () => show.restart(1.4),
     setScroll(value) {
-      scrollTarget = Math.min(LAST, Math.max(0, value));
+      scrollTarget = Math.min(stops().length - 1, Math.max(0, value));
       requestStill();
     },
     /** Which slide the board shows in the question types section. */
@@ -451,9 +551,38 @@ export function createStudio(canvas, { colors, compact = false, still = false, o
       pressAge = 99;
       joyUntil = 0;
       show.restart(ROUND_START);
-      intro = { time: 0, pressed: false, ...handlers };
+      intro = {
+        time: -MESS_SECONDS,
+        frames: 0,
+        pressed: false,
+        caption: '',
+        theme: trialAt(0, ownPreset()) ?? ownPreset(),
+        ...handlers,
+      };
+      playPrelude(0);
     },
     skipIntro: finishIntro,
+    /** Tells the intro's story up to `time`; scrolling calls this instead of playIntro. */
+    setStory(time, slide) {
+      if (!story) {
+        story = { time, target: time };
+        show.restart();
+      }
+      story.target = time;
+      story.slide = slide;
+      requestStill();
+    },
+    /** Letters the show in another font as soon as that has loaded. */
+    async setFont(font) {
+      await document.fonts?.load(`700 64px ${font}`).catch(() => {});
+      if (disposed) return;
+      show.setFont(font);
+      requestStill();
+    },
+    /** True while the page hides the whole stage, which then rests. */
+    setCovered(next) {
+      isCovered = next;
+    },
     dispose() {
       disposed = true;
       stop();

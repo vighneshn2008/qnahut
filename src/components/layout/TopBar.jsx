@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Minus, Palette, Square, Copy, X } from 'lucide-react';
+import { Copy, Minus, Palette, Save, Square, X } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { useDocument } from '../../context/DocumentContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import ThemeDialog from '../common/ThemeDialog.jsx';
 import Button from '../common/Button.jsx';
@@ -8,10 +9,13 @@ import Button from '../common/Button.jsx';
 const windowControls = typeof window !== 'undefined' ? window.qnahutWindowControls : undefined;
 
 export default function TopBar() {
-  const { quiz, role, reset } = useQuiz();
+  const { quiz, role } = useQuiz();
+  const { isDirty, saving, error, save, closeQuiz, clearError } = useDocument();
   const { view, setView } = useNavigation();
   // Team phones and the remote get the brand only: nothing that changes the quiz.
-  const isGuest = view === VIEWS.JOIN || view === VIEWS.TEAM || view === VIEWS.REMOTE;
+  const isGuest = [VIEWS.JOIN, VIEWS.TEAM, VIEWS.REMOTE, VIEWS.SCREEN].includes(view);
+  const isOpen = role === 'host' && Boolean(quiz) && view === VIEWS.HOST;
+  const isStudio = view === VIEWS.HOME || view === VIEWS.INTRO;
   const [themeOpen, setThemeOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
 
@@ -23,16 +27,8 @@ export default function TopBar() {
 
   function handleLogoClick() {
     if (view === VIEWS.TEAM || view === VIEWS.REMOTE) return;
-    setView(quiz && role === 'host' ? VIEWS.HOST : VIEWS.LANDING);
-  }
-
-  function handleExit() {
-    const confirmed = window.confirm(
-      'Exit this quiz? Teams will be left waiting. Export a package first if you want to reopen it.',
-    );
-    if (!confirmed) return;
-    reset();
-    setView(VIEWS.LANDING);
+    if (isOpen) closeQuiz();
+    else setView(VIEWS.HOME);
   }
 
   function handleTitleDoubleClick(event) {
@@ -44,7 +40,7 @@ export default function TopBar() {
   return (
     <>
       <header
-        className={`row topbar ${view === VIEWS.LANDING ? 'topbar-landing' : ''}`}
+        className={`row topbar ${isStudio ? 'topbar-landing' : ''}`}
         onDoubleClick={handleTitleDoubleClick}
       >
         <button onClick={handleLogoClick} className="topbar-brand">
@@ -53,14 +49,30 @@ export default function TopBar() {
         </button>
 
         <div className="row gap-md topbar-actions">
-          {!isGuest && (
+          {isOpen && (
+            <>
+              <span className="save-state" role="status">
+                {saving ? 'Saving…' : isDirty ? 'Not saved' : 'Saved'}
+              </span>
+              <Button
+                variant="ghost"
+                icon={Save}
+                onClick={() => save()}
+                disabled={saving || !isDirty}
+                title="Save (Ctrl+S)"
+              >
+                Save
+              </Button>
+            </>
+          )}
+          {!isGuest && !isStudio && (
             <Button variant="ghost" icon={Palette} onClick={() => setThemeOpen(true)}>
               Theme
             </Button>
           )}
-          {!isGuest && role === 'host' && quiz && (
-            <Button variant="ghost" onClick={handleExit}>
-              Exit quiz
+          {isOpen && (
+            <Button variant="ghost" onClick={closeQuiz}>
+              Close quiz
             </Button>
           )}
           {windowControls && (
@@ -100,6 +112,14 @@ export default function TopBar() {
           )}
         </div>
       </header>
+      {error && isOpen && (
+        <div role="alert" className="save-error">
+          {error}
+          <Button variant="ghost" onClick={clearError}>
+            OK
+          </Button>
+        </div>
+      )}
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
     </>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { playBuzzerHit, playCorrect } from '../../utils/sound.js';
-import { useTheme } from '../../context/ThemeContext.jsx';
 
 /**
  * Mounts the 3D studio behind the landing page. Three.js is loaded on demand,
@@ -8,10 +7,9 @@ import { useTheme } from '../../context/ThemeContext.jsx';
  *
  * `onReady` receives the studio, or null when this device cannot run WebGL.
  */
-export default function StudioStage({ onReady }) {
+export default function StudioStage({ theme, onReady }) {
   const canvasRef = useRef(null);
   const studioRef = useRef(null);
-  const { theme } = useTheme();
   const colorsRef = useRef(theme.colors);
   const readyRef = useRef(onReady);
   readyRef.current = onReady;

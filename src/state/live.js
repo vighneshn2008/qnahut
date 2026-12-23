@@ -4,6 +4,8 @@
  * It lives in the quiz, so the desk, the remote and the big screen agree.
  */
 
+import { modesOf } from '../../server/buzzer.js';
+
 const MAX_STEPS = 60;
 const MAX_STATE_LENGTH = 20_000;
 
@@ -31,8 +33,10 @@ export const liveOf = (quiz) => quiz.live || emptyLive();
 export function currentPoints(quiz) {
   const question = quiz.questions[quiz.currentQuestionIndex];
   const live = liveOf(quiz);
+  const passed = quiz.passed ? modesOf(quiz).passPoints : null;
   return {
-    right: live.points?.[live.step - 1] ?? live.points?.at(-1) ?? question?.pointsCorrect ?? 0,
+    right:
+      passed ?? live.points?.[live.step - 1] ?? live.points?.at(-1) ?? question?.pointsCorrect ?? 0,
     wrong: live.wrong ?? question?.pointsWrong ?? 0,
     partial: question?.pointsPartial ?? 0,
   };

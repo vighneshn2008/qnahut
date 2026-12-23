@@ -5,13 +5,20 @@ import { useTimerTick } from './hooks/useTimerTick.js';
 
 import Backdrop from './components/common/Backdrop.jsx';
 import TopBar from './components/layout/TopBar.jsx';
-import Landing from './components/landing/Landing.jsx';
+import { DialogHost, DialogProvider } from './context/DialogContext.jsx';
+import { DocumentProvider } from './context/DocumentContext.jsx';
+import Home from './components/home/Home.jsx';
+import Welcome from './components/landing/Welcome.jsx';
+import ScreenJoin from './components/projector/ScreenJoin.jsx';
 import Wizard from './components/wizard/Wizard.jsx';
 import HostDashboard from './components/host/HostDashboard.jsx';
 import Projector from './components/projector/Projector.jsx';
 import Join from './components/join/Join.jsx';
 import Team from './components/team/Team.jsx';
 import RemoteControl from './components/remote/RemoteControl.jsx';
+
+/** Pages with the studio behind them. A fade would unpin it from the window. */
+const has3dPage = (view) => view === VIEWS.HOME || view === VIEWS.INTRO;
 
 function ViewRouter() {
   const { view } = useNavigation();
@@ -49,14 +56,20 @@ function ViewRouter() {
     case VIEWS.TEAM:
       Screen = Team;
       break;
-    case VIEWS.LANDING:
+    case VIEWS.SCREEN:
+      Screen = ScreenJoin;
+      break;
+    case VIEWS.INTRO:
+      Screen = Welcome;
+      break;
+    case VIEWS.HOME:
     default:
-      Screen = Landing;
+      Screen = Home;
   }
 
   // Remounting with a fresh key on view change replays the fade-in transition.
   return (
-    <div key={view} className={view === VIEWS.LANDING ? undefined : 'view-fade-in'}>
+    <div key={view} className={has3dPage(view) ? undefined : 'view-fade-in'}>
       <Screen />
     </div>
   );
@@ -78,9 +91,10 @@ function ThemedRoot() {
       data-buzzer={buzzer}
       data-motion={motion}
     >
-      {!isFullBleed && view !== VIEWS.LANDING && <Backdrop />}
+      {!isFullBleed && !has3dPage(view) && <Backdrop />}
       {!isFullBleed && <TopBar />}
       <ViewRouter />
+      <DialogHost />
     </div>
   );
 }
@@ -90,7 +104,11 @@ export default function App() {
     <QuizProvider>
       <ThemeProvider>
         <NavigationProvider>
-          <ThemedRoot />
+          <DialogProvider>
+            <DocumentProvider>
+              <ThemedRoot />
+            </DocumentProvider>
+          </DialogProvider>
         </NavigationProvider>
       </ThemeProvider>
     </QuizProvider>

@@ -41,8 +41,8 @@ function useAutosave(item, defaultTimer, onUpdate) {
   return [form, patch];
 }
 
-export default function SlideEditor({ item, number, defaultTimer, onUpdate, actions }) {
-  const [form, patch] = useAutosave(item, defaultTimer, onUpdate);
+export default function SlideEditor({ item, number, modes, onUpdate, onUpdateAll, actions }) {
+  const [form, patch] = useAutosave(item, modes.defaultTimer, onUpdate);
   const preview = usePreview(item);
   const [dropping, setDropping] = useState(false);
   const problem = itemProblem(form);
@@ -98,7 +98,7 @@ export default function SlideEditor({ item, number, defaultTimer, onUpdate, acti
         </div>
       </section>
       <aside className="builder-settings" aria-label="Settings">
-        <ItemSettings form={form} patch={patch} />
+        <ItemSettings form={form} patch={patch} modes={modes} onUpdateAll={onUpdateAll} />
       </aside>
     </>
   );

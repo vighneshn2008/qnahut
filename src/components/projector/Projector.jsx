@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
+import { modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
 import { currentPoints, liveOf } from '../../state/live.js';
+import { wasPassedOn } from '../../state/passing.js';
 import { questionDuration, timerSecondsLeft } from '../../state/quizReducer.js';
 import { formatTime, ordinal } from '../../utils/format.js';
 import { serverNow } from '../../utils/sync.js';
 import { playBuzz, playCorrect, playDrumRoll, playFanfare, playSting } from '../../utils/sound.js';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 
@@ -47,7 +50,14 @@ const SET_FOR_VIEW = {
 };
 
 export default function Projector() {
-  const { quiz } = useQuiz();
+  const { quiz, ended } = useQuiz();
+  if (ended) {
+    return (
+      <div className="show show-plain">
+        <QuizEnded until={ended} />
+      </div>
+    );
+  }
   if (!quiz) {
     return (
       <div className="show show-plain">
@@ -83,9 +93,7 @@ function Show({ quiz }) {
   else if (view === 'buzzer') focusId = firstBuzz || null;
   else if (announced && (view === 'question' || view === 'timer')) focusId = announced.id;
 
-  const hideScore =
-    quiz.modes.leaderboard === false ||
-    (quiz.modes.projectorLeaderboard === false && view !== 'leaderboard');
+  const hideScore = !modesOf(quiz).projectorLeaderboard && view !== 'leaderboard';
   const order = quiz.buzzer?.order;
   const teams = useMemo(() => {
     const buzzed = new Set((order || []).map((entry) => entry.teamId));
@@ -101,7 +109,7 @@ function Show({ quiz }) {
   let content;
   const buzzMoment = Boolean(focusId) && view !== 'intro' && view !== 'buzzer';
   if (buzzMoment && !framed) {
-    content = <BuzzMoment team={announced} />;
+    content = <BuzzMoment team={announced} isPassedOn={wasPassedOn(quiz)} />;
   } else if (framed && (view === 'question' || drawsAnswer)) {
     // Kept in place behind a buzz, so its animations and sound don't start over.
     content = (
@@ -109,7 +117,7 @@ function Show({ quiz }) {
         <div className={buzzMoment ? 'show-behind' : undefined}>
           <QuestionView key={question.id} quiz={quiz} question={question} revealed={drawsAnswer} />
         </div>
-        {buzzMoment && <BuzzMoment team={announced} />}
+        {buzzMoment && <BuzzMoment team={announced} isPassedOn={wasPassedOn(quiz)} />}
       </>
     );
   } else {
@@ -197,6 +205,8 @@ function useBuzzMoment(quiz) {
   const sound = theme.buzzerSoundDataUrl;
   const first = quiz.buzzer?.order[0];
   const buzzKey = first ? `${quiz.buzzerEpoch}:${first.teamId}:${first.time}` : '';
+  const isPassedOnRef = useRef(false);
+  isPassedOnRef.current = wasPassedOn(quiz);
   const teamsRef = useRef(quiz.teams);
   teamsRef.current = quiz.teams;
 
@@ -211,7 +221,7 @@ function useBuzzMoment(quiz) {
     if (!isNew) return;
     const [, teamId] = buzzKey.split(':');
     setTeam(teamsRef.current.find((candidate) => candidate.id === teamId) || null);
-    playBuzz(sound);
+    if (!isPassedOnRef.current) playBuzz(sound);
   }, [buzzKey, sound]);
 
   useEffect(() => {
@@ -246,10 +256,10 @@ function useOfflineNotice(quiz) {
   return name;
 }
 
-function BuzzMoment({ team }) {
+function BuzzMoment({ team, isPassedOn }) {
   return (
     <div className="show-caption show-caption-buzz" role="status" aria-live="assertive">
-      <span className="show-tag">Buzzed first</span>
+      <span className="show-tag">{isPassedOn ? 'Passed to' : 'Buzzed first'}</span>
       <TeamName name={team.name} photo={team.photo} />
     </div>
   );
@@ -268,7 +278,7 @@ function TeamName({ name, photo }) {
 
 function isHidden(quiz, question) {
   const afterBuzz =
-    quiz.modes.hideQuestionAfterBuzz === true &&
+    modesOf(quiz).hideQuestionAfterBuzz === true &&
     quiz.buzzer?.order.length > 0 &&
     quiz.projectorQuestionRevealed !== true;
   if (afterBuzz) return 'buzz';
@@ -390,12 +400,12 @@ function QuestionView({ quiz, question, revealed = false }) {
           {question.tiebreaker ? 'Tiebreaker' : `Question ${number}`}
           {question.roundName && <small>{question.roundName}</small>}
         </span>
-        {liveOf(quiz).points && (
+        {(liveOf(quiz).points || (quiz.passed && points.right !== question.pointsCorrect)) && (
           <span key={points.right} className="show-worth">
             {points.right} points
           </span>
         )}
-        {quiz.modes.projectorTimer !== false && <Clock quiz={quiz} />}
+        {modesOf(quiz).projectorTimer !== false && <Clock quiz={quiz} />}
       </div>
       {hidden ? (
         <div className="show-board-body">
@@ -495,7 +505,7 @@ function BuzzerView({ quiz }) {
   const winner = teamById[first.teamId];
   return (
     <div className="show-caption show-caption-buzz" key={first.teamId}>
-      <span className="show-tag">Buzzed first</span>
+      <span className="show-tag">{wasPassedOn(quiz) ? 'Passed to' : 'Buzzed first'}</span>
       <TeamName name={winner?.name || 'Team'} photo={winner?.photo} />
       {rest.length > 0 && (
         <ol className="show-order">

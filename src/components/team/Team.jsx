@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useConfirm } from '../../context/DialogContext.jsx';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
+
+import QuizEnded from '../common/QuizEnded.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 
 export default function Team() {
-  const { quiz, teamSession, online, buzz, submitTeamAnswer, enterRole, leaveTeam } = useQuiz();
+  const { quiz, teamSession, online, ended, buzz, submitTeamAnswer, enterRole, leaveTeam } =
+    useQuiz();
   const { setView } = useNavigation();
+  const confirm = useConfirm();
   const [answerDraft, setAnswerDraft] = useState('');
 
   const team = quiz?.teams.find((t) => t.id === teamSession?.teamId);
@@ -16,6 +21,8 @@ export default function Team() {
   const hasAnswered = team ? buzzer.answers[team.id] !== undefined : false;
   const requiresTextAnswer = quiz?.modes.requireTextAnswer === true;
   const isSlide = quiz?.currentIsSlide === true;
+  // Handed the question after another team got it wrong.
+  const isMyTurn = place === 0 && quiz?.isPassed === true;
   const canBuzz = online && !isSlide && !buzzer.locked && !alreadyBuzzed;
   const onStage = useMemo(
     () => (team ? [{ ...team, buzzed: alreadyBuzzed }] : []),
@@ -30,6 +37,29 @@ export default function Team() {
   useEffect(() => {
     setAnswerDraft('');
   }, [quiz?.buzzerEpoch]);
+
+  if (ended) {
+    return (
+      <main className="phone phone-message">
+        <QuizEnded until={ended}>
+          {team && (
+            <p className="ended-score">
+              {team.name}: <strong>{team.score}</strong>
+            </p>
+          )}
+          <Button
+            variant={ended === 'over' ? 'primary' : 'ghost'}
+            onClick={() => {
+              leaveTeam();
+              setView(VIEWS.JOIN);
+            }}
+          >
+            Join another quiz
+          </Button>
+        </QuizEnded>
+      </main>
+    );
+  }
 
   if (!teamSession || !team) {
     return (
@@ -56,17 +86,22 @@ export default function Team() {
     submitTeamAnswer(answerDraft);
   }
 
-  function handleLeave() {
-    if (window.confirm(`Leave ${team.name}? You can join again with your code.`)) leaveTeam();
+  async function handleLeave() {
+    const options = { text: 'You can join again with your code.', yes: 'Leave' };
+    if (await confirm(`Leave ${team.name}?`, options)) leaveTeam();
   }
 
   function statusMessage() {
     if (!online) return 'Reconnecting…';
     if (isSlide) return 'Next question coming up';
     if (hasAnswered) return 'Answer sent';
+    if (quiz.isOut) return 'You’ve had your go';
+    if (isMyTurn) return 'Your turn! Answer now';
     if (place === 0 && !requiresTextAnswer) return 'You’re first! Answer now';
     if (alreadyBuzzed) return `You buzzed. Number ${place + 1} in line`;
-    if (buzzer.locked) return 'Another team was first';
+    if (buzzer.locked)
+      return quiz.isPassed ? 'Another team is answering' : 'Another team was first';
+    if (quiz.isPassed) return 'Open again! Tap if you know it';
     return requiresTextAnswer ? 'Type your answer' : 'Tap when you know it';
   }
 
@@ -117,7 +152,9 @@ export default function Team() {
           )}
         </div>
       ) : (
-        <p className="team-status">Watch the big screen</p>
+        <p role="status" className="team-status">
+          {isMyTurn ? 'Your turn! Answer now' : 'Watch the big screen'}
+        </p>
       )}
 
       <Button variant="ghost" className="phone-leave" onClick={handleLeave}>

@@ -35,7 +35,12 @@ function useNarrow() {
   return narrow;
 }
 
-/** Every slide as a small picture. Drag one to change the order. */
+/**
+ * Every slide as a small picture. Drag one to change the order.
+ *
+ * On the desk (`isLive`) a click puts the slide on the big screen, so the arrow
+ * keys only move the focus, and Space and Delete keep out of the way.
+ */
 export default function SlideRail({
   items,
   selectedId,
@@ -44,18 +49,20 @@ export default function SlideRail({
   onMove,
   onRemove,
   onDuplicate,
+  isLive = false,
 }) {
   const [draggedId, setDraggedId] = useState(null);
   const narrow = useNarrow();
   const listRef = useRef(null);
+  const keyboard = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+    keyboardCodes: KEYS,
+  });
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // A short hold, so that a swipe still scrolls the list.
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: KEYS,
-    }),
+    isLive ? null : keyboard,
   );
 
   useEffect(() => {
@@ -75,8 +82,10 @@ export default function SlideRail({
       event.preventDefault();
       const next = items[items.indexOf(item) + by];
       if (!next) return;
-      onSelect(next.id);
+      if (!isLive) onSelect(next.id);
       listRef.current?.querySelector(`[data-id="${next.id}"]`)?.focus();
+    } else if (isLive) {
+      return;
     } else if (event.key === 'Delete') {
       onRemove(item);
     } else if (event.key.toLowerCase() === 'd' && (event.ctrlKey || event.metaKey)) {
@@ -112,6 +121,7 @@ export default function SlideRail({
               number={numbers[index]}
               isSelected={item.id === selectedId}
               isCurrent={item.id === currentId}
+              isLive={isLive}
               onSelect={onSelect}
               onKeyDown={handleKeyDown}
             />
@@ -129,7 +139,7 @@ export default function SlideRail({
   );
 }
 
-function Thumbnail({ item, number, isSelected, isCurrent, onSelect, onKeyDown }) {
+function Thumbnail({ item, number, isSelected, isCurrent, isLive, onSelect, onKeyDown }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
@@ -151,16 +161,20 @@ function Thumbnail({ item, number, isSelected, isCurrent, onSelect, onKeyDown })
         data-id={item.id}
         aria-current={isSelected}
         aria-label={`${number ? `Question ${number}: ` : ''}${itemName(item)}${unfinished ? '. Not finished' : ''}`}
-        onClick={() => onSelect(item.id)}
+        onClick={(event) => {
+          onSelect(item.id);
+          // Space belongs to the timer again.
+          if (isLive && event.detail > 0) event.currentTarget.blur();
+        }}
         onKeyDown={(event) => {
           listeners.onKeyDown?.(event);
           if (!event.defaultPrevented) onKeyDown(event, item);
         }}
       >
         <Slide item={item} number={number} />
-        {(unfinished || isCurrent) && (
+        {(unfinished || isCurrent || item.tiebreaker) && (
           <span className={`thumb-note ${isCurrent ? 'is-live' : ''}`}>
-            {isCurrent ? 'On screen' : 'Not finished'}
+            {isCurrent ? 'On screen' : unfinished ? 'Not finished' : 'Tiebreaker'}
           </span>
         )}
       </button>

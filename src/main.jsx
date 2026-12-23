@@ -6,6 +6,7 @@ import '@fontsource-variable/onest';
 import './styles/global.css';
 import './styles/landing.css';
 import './styles/studio.css';
+import './styles/home.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

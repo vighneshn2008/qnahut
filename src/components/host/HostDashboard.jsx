@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, ListOrdered, QrCode, Settings, Users } from 'lucide-react';
+import { ExternalLink, MonitorSmartphone, QrCode, Settings, Users } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useHostShortcuts } from '../../hooks/useHostShortcuts.js';
-import { buildProjectorUrl } from '../../utils/sync.js';
+import { checkPassword, openBigScreen } from '../../utils/sync.js';
 import { PROJECTOR_VIEWS } from '../../data/projectorViews.js';
 import MainPanel from './MainPanel.jsx';
 import ScoringPanel from './ScoringPanel.jsx';
 import BuzzPanel from './BuzzPanel.jsx';
-import SharePanel from './SharePanel.jsx';
+import DeskRail from './DeskRail.jsx';
+import InvitePage from './InvitePage.jsx';
+import ScreensPage from './ScreensPage.jsx';
 import TeamsPanel from './TeamsPanel.jsx';
 import QuestionManager from './QuestionManager.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -15,11 +17,13 @@ import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 
 // Things needed before the quiz or now and then, kept off the desk itself.
-const DIALOGS = [
-  { key: 'share', label: 'Invite', icon: QrCode, Dialog: SharePanel },
-  { key: 'teams', label: 'Teams', icon: Users, Dialog: TeamsPanel },
-  { key: 'questions', label: 'Questions', icon: ListOrdered, Dialog: QuestionManager },
-  { key: 'settings', label: 'Settings', icon: Settings, Dialog: SettingsPanel },
+const PAGES = { invite: InvitePage, screens: ScreensPage };
+const DIALOGS = { teams: TeamsPanel, questions: QuestionManager, settings: SettingsPanel };
+const MENU = [
+  { key: 'invite', label: 'Invite teams', icon: QrCode },
+  { key: 'screens', label: 'Screens and remote', icon: MonitorSmartphone },
+  { key: 'teams', label: 'Teams', icon: Users },
+  { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export default function HostDashboard() {
@@ -44,16 +48,20 @@ export default function HostDashboard() {
       }
     }
     setIsAuthenticated(
-      !quiz.hostPassword || window.sessionStorage.getItem(`qnahut:host-auth:${quiz.id}`) === 'true',
+      !(quiz.hostPassword || quiz.passwordHash) ||
+        window.sessionStorage.getItem(`qnahut:host-auth:${quiz.id}`) === 'true',
     );
   }, [quiz]);
 
-  function handleUnlock(event) {
+  async function handleUnlock(event) {
     event.preventDefault();
-    if (hostPassword !== quiz.hostPassword) {
-      setPasswordError('That password is incorrect.');
+    try {
+      await checkPassword(hostPassword, quiz.passwordHash);
+    } catch (error) {
+      setPasswordError(error.message);
       return;
     }
+    setHostPassword('');
     window.sessionStorage.setItem(`qnahut:host-auth:${quiz.id}`, 'true');
     setPasswordError('');
     setIsAuthenticated(true);
@@ -102,14 +110,16 @@ export default function HostDashboard() {
   }
 
   const close = () => setOpen(null);
-  const Dialog = DIALOGS.find((dialog) => dialog.key === open)?.Dialog;
+  const Dialog = DIALOGS[open];
+  const Page = PAGES[open];
+  if (Page) return <Page onBack={close} />;
 
   return (
     <main className="desk">
       <header className="desk-head">
         <h1>{quiz.name}</h1>
         <nav className="row gap-xs wrap" aria-label="Quiz setup">
-          {DIALOGS.map(({ key, label, icon }) => (
+          {MENU.map(({ key, label, icon }) => (
             <Button key={key} variant="ghost" icon={icon} onClick={() => setOpen(key)}>
               {label}
             </Button>
@@ -124,6 +134,7 @@ export default function HostDashboard() {
       )}
 
       <div className="desk-grid">
+        <DeskRail onEdit={() => setOpen('questions')} />
         <div className="stack gap-md">
           <MainPanel onManageQuestions={() => setOpen('questions')} />
           <ScoringPanel />
@@ -147,13 +158,7 @@ export default function HostDashboard() {
               block
               icon={ExternalLink}
               style={{ marginTop: 14 }}
-              onClick={() =>
-                window.open(
-                  buildProjectorUrl(quiz.id),
-                  '_blank',
-                  'width=1440,height=900,minWidth=960,minHeight=640,resizable=yes,scrollbars=no',
-                )
-              }
+              onClick={() => openBigScreen(quiz.id)}
             >
               Open the big screen
             </Button>

@@ -162,3 +162,60 @@ test('a new question joins its round, and one after a round title starts the nex
   assert.deepEqual(roundAt(items, 2), { round: 3, roundName: '' });
   assert.deepEqual(roundAt([], 0), { round: 1, roundName: '' });
 });
+
+const passing = (passOn, extra = {}) => {
+  const state = make();
+  state.teams.push(createTeam('Three', '1003'));
+  state.modes = { ...state.modes, buzzer: true, passOn, passPoints: 5, ...extra };
+  state.buzzer.order = [{ teamId: state.teams[1].id, time: 100 }];
+  return { state, ids: state.teams.map(({ id }) => id) };
+};
+const wrong = (teamId, now) => ({
+  type: 'SCORE_APPLY',
+  payload: { teamId, delta: -5, label: 'wrong' },
+  now,
+});
+const onTurn = (state) => state.buzzer.order.map(({ teamId }) => teamId);
+
+test('a wrong answer goes round the tables until every team has had a go', () => {
+  const { state, ids } = passing('next');
+  const first = run(state, wrong(ids[1], 1000));
+  assert.deepEqual(onTurn(first), [ids[2]]);
+  assert.equal(currentPoints(first).right, 5);
+  assert.deepEqual(first.timer, { remaining: 10, running: true, endsAt: 11000 });
+  assert.ok(first.buzzerEpoch > state.buzzerEpoch);
+  // A team that isn't answering can lose points without moving the question on.
+  assert.deepEqual(onTurn(run(first, wrong(ids[0], 1500))), [ids[2]]);
+
+  const second = run(first, { type: 'PASS_ON', payload: ids[2], now: 2000 });
+  assert.deepEqual(onTurn(second), [ids[0]]);
+  assert.equal(second.teams[2].score, 0);
+  const over = run(second, wrong(ids[0], 3000));
+  assert.deepEqual(onTurn(over), []);
+  assert.equal(over.timer.running, false);
+  assert.equal(run(over, { type: 'NEXT_QUESTION', now: 0 }).passed, null);
+});
+
+test('a wrong answer can open the buzzers again, keeping whoever buzzed second', () => {
+  const alone = passing('open');
+  assert.deepEqual(onTurn(run(alone.state, wrong(alone.ids[1], 1000))), []);
+  const queue = passing('open', { allowMultipleBuzzes: true });
+  queue.state.buzzer.order.push({ teamId: queue.ids[0], time: 200 });
+  assert.deepEqual(onTurn(run(queue.state, wrong(queue.ids[1], 1000))), [queue.ids[0]]);
+});
+
+test('undo gives back the points and the turn', () => {
+  const { state, ids } = passing('next');
+  const undone = run(state, wrong(ids[1], 1000), { type: 'SCORE_UNDO' });
+  assert.equal(undone.teams[1].score, 0);
+  assert.deepEqual(onTurn(undone), [ids[1]]);
+  assert.equal(undone.passed, null);
+  assert.ok(undone.buzzerEpoch > state.buzzerEpoch + 1);
+});
+
+test('nothing is passed on unless the question asks for it', () => {
+  const { state, ids } = passing('');
+  const next = run(state, wrong(ids[1], 1000));
+  assert.deepEqual(onTurn(next), [ids[1]]);
+  assert.equal(next.buzzerEpoch, state.buzzerEpoch);
+});

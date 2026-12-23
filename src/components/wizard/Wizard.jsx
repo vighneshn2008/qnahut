@@ -1,51 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useQuiz } from '../../context/QuizContext.jsx';
-import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
-import { createEmptyQuiz, createTeam, teamsProblem } from '../../utils/quizFactory.js';
+import { useDocument } from '../../context/DocumentContext.jsx';
+import { clearDraftStart, createDraft } from '../../state/draft.js';
+import { teamsProblem } from '../../utils/quizFactory.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
-import { clearPendingImportedQuiz, getPendingImportedQuiz } from '../../utils/quizPackage.js';
 import Button from '../common/Button.jsx';
 import StepBasics from './StepBasics.jsx';
 import StepTeams from './StepTeams.jsx';
 import StepQuestions from './StepQuestions.jsx';
 import StepReview from './StepReview.jsx';
-
-function readInitialDraft() {
-  try {
-    const pending = getPendingImportedQuiz();
-    if (pending) {
-      return {
-        ...createEmptyQuiz(),
-        ...pending,
-        teams:
-          Array.isArray(pending.teams) && pending.teams.length > 0
-            ? pending.teams
-            : [createTeam('Team 1'), createTeam('Team 2')],
-        timer: pending.timer || {
-          remaining: pending.modes?.defaultTimer || 30,
-          running: false,
-        },
-        buzzer: pending.buzzer || { locked: false, order: [], answers: {} },
-      };
-    }
-    const raw = sessionStorage.getItem('qnahut:import-draft');
-    if (!raw) return createEmptyQuiz();
-    const imported = JSON.parse(raw);
-    const next = {
-      ...createEmptyQuiz(),
-      ...imported,
-      teams:
-        Array.isArray(imported.teams) && imported.teams.length > 0
-          ? imported.teams
-          : [createTeam('Team 1'), createTeam('Team 2')],
-      timer: imported.timer || { remaining: imported.modes?.defaultTimer || 30, running: false },
-      buzzer: imported.buzzer || { locked: false, order: [], answers: {} },
-    };
-    return next;
-  } catch {
-    return createEmptyQuiz();
-  }
-}
 
 const STEPS = [
   { key: 'basics', label: 'Basics', title: 'Name your quiz', Component: StepBasics },
@@ -61,16 +23,13 @@ const STEPS = [
 ];
 
 export default function Wizard() {
-  const [draft, setDraft] = useState(readInitialDraft);
+  const [draft, setDraft] = useState(createDraft);
   const [stepIndex, setStepIndex] = useState(0);
-  const { loadQuiz } = useQuiz();
-  const { setView } = useNavigation();
+  const { openNew } = useDocument();
+  const [busy, setBusy] = useState(false);
   const { theme } = useTheme();
 
-  useEffect(() => {
-    clearPendingImportedQuiz();
-    sessionStorage.removeItem('qnahut:import-draft');
-  }, []);
+  useEffect(clearDraftStart, []);
 
   function updateDraft(patch) {
     setDraft((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }));
@@ -86,15 +45,14 @@ export default function Wizard() {
   const canProceed = stepIndex === 0 ? hasBasics : true;
 
   function handleCreate() {
-    sessionStorage.removeItem('qnahut:import-draft');
+    setBusy(true);
     window.sessionStorage.setItem(`qnahut:host-auth:${draft.id}`, 'true');
-    loadQuiz({
+    openNew({
       ...draft,
       // Whatever theme is on screen now, including changes made after an import.
       theme,
       timer: { remaining: draft.modes.defaultTimer, running: false, endsAt: null },
     });
-    setView(VIEWS.HOST);
   }
 
   return (
@@ -138,7 +96,7 @@ export default function Wizard() {
             variant="primary"
             className="btn-big"
             onClick={handleCreate}
-            disabled={Boolean(problem)}
+            disabled={busy || Boolean(problem)}
           >
             Create quiz
           </Button>

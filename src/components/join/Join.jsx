@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { joinQuiz, loadTeamSession, readDeepLink } from '../../utils/sync.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearLinkCode,
+  joinQuiz,
+  loadTeamSession,
+  readDeepLink,
+  readLinkCode,
+} from '../../utils/sync.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
@@ -8,7 +14,8 @@ import TeamStage from '../stage/TeamStage.jsx';
 export default function Join() {
   const { enterRole, joinAsTeam } = useQuiz();
   const { setView } = useNavigation();
-  const [identifier, setIdentifier] = useState('');
+  const [scanned] = useState(readLinkCode);
+  const [identifier, setIdentifier] = useState(scanned);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(null);
@@ -29,11 +36,20 @@ export default function Join() {
   // A phone that already joined this quiz goes straight back to its buzzer.
   useEffect(() => {
     const session = loadTeamSession();
-    if (session && quizId === session.quizId) setView(VIEWS.TEAM);
-  }, [quizId, setView]);
+    if (!scanned && session && quizId === session.quizId) setView(VIEWS.TEAM);
+  }, [quizId, scanned, setView]);
+
+  // Scanning a team's own code is all it takes.
+  const sentRef = useRef(false);
+  useEffect(() => {
+    if (!scanned || sentRef.current) return;
+    sentRef.current = true;
+    clearLinkCode();
+    handleSubmit();
+  });
 
   async function handleSubmit(event) {
-    event.preventDefault();
+    event?.preventDefault();
     setError('');
     setBusy(true);
     try {

@@ -54,6 +54,10 @@ export async function loadQuiz(quizId) {
   }
 }
 
+export const removeQuiz = (quizId) => run('readwrite', (store) => store.delete(quizId));
+export const allQuizzes = () => run('readonly', (store) => store.getAll());
+export const quizIds = () => run('readonly', (store) => store.getAllKeys());
+
 export function getActiveQuizId() {
   try {
     return (

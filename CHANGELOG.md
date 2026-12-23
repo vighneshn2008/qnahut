@@ -2,6 +2,40 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- The host password is checked by the quiz computer and kept only as a hash. Changing
+  it signs every remote out, and a phone remote can no longer change the quiz itself.
+
+### Added
+
+- A home page with your quizzes, ready-made games and the demo. The 3D tour plays the
+  first time the app starts, and shows a quiz being made: type, pick a theme, invite, play.
+- Quizzes are files: save, open, and choose Save, Don't save or Cancel when closing.
+- When the quiz master closes a quiz, teams are told, and keep their place and code
+  for three minutes in case it opens again.
+- Invite teams one at a time, so no team sees another team's code.
+- A page for screens and the remote, with a code for a separate projector computer.
+- A bar of slides on the desk.
+- Pass and bounce: after a wrong answer, a question can go to the next team or open to
+  the others, for fewer points if you like. Off by default, and in the demo quiz.
+- The desktop app updates itself, opens `.qnahut` files, puts the big screen on the
+  projector, keeps the computer awake during a quiz and recovers from a crash.
+- A website where scrolling tells that same story, with a stop to choose a theme,
+  a round to play, and a try at making your own question type and theme.
+- Guides to [making a question type](docs/question-types.md), [making a theme](docs/themes.md)
+  and [connecting any hardware](docs/physical-buzzers.md) over WebSocket, also on the website.
+
+### Changed
+
+- Connections recover by themselves within seconds, and a press during a dropout
+  still counts. Pictures and videos are sent once instead of with every change.
+- Buzzer rules belong to each question instead of the whole quiz.
+- New quizzes start with six teams.
+- Questions such as "Delete this?" use QNAHUT's own boxes.
+
 ## [2.0.0] - 2026-12-23
 
 ### Security

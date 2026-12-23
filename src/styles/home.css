@@ -1,0 +1,404 @@
+/* The home page: the studio up top, the quizzes as posters underneath. */
+.home {
+  position: relative;
+  min-height: 100vh;
+  margin-top: -64px;
+  overflow-x: clip;
+  background: var(--color-bg-void);
+}
+
+.home.no-3d .studio-canvas {
+  display: none;
+}
+
+/* Lifted, so the players stand above the shelves. */
+.home .studio-canvas {
+  top: -11vh;
+}
+
+.home-hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 66vh;
+  min-height: 430px;
+  padding: 80px max(5vw, 24px) 40px;
+}
+
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 62vw;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-bg-void) 94%, transparent) 40%,
+    transparent
+  );
+}
+
+.home-copy {
+  position: relative;
+  max-width: 560px;
+}
+
+.home h1,
+.home h2 {
+  font-family: 'Unbounded Variable', sans-serif;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.home h1 {
+  font-size: clamp(38px, 5vw, 76px);
+  font-weight: 780;
+  line-height: 1.02;
+}
+
+.home h2 {
+  margin-bottom: 18px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.home-shelves {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+  padding: 30px max(5vw, 24px) 40px;
+  background: var(--color-bg-void);
+}
+
+/* The stage runs into the shelves without an edge. */
+.home-shelves::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 22vh;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--color-bg-void));
+}
+
+.posters,
+.games {
+  display: grid;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.posters {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.poster {
+  --poster-back: var(--color-bg-void);
+  --poster-mid: var(--color-bg-raised);
+  --poster-light: var(--color-accent-primary);
+  --poster-side: var(--color-accent-secondary);
+  --poster-text: var(--color-text-primary);
+  --poster-font: 'Unbounded Variable';
+  position: relative;
+}
+
+.poster-open {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.poster-open > strong {
+  margin-top: 11px;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poster-open > span:last-child {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.poster-open em {
+  color: var(--color-accent-warn);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.poster-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 18px;
+  background: radial-gradient(110% 90% at 50% 115%, var(--poster-mid), var(--poster-back) 78%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poster-text) 14%, transparent);
+  color: var(--poster-text);
+  text-align: center;
+  transition:
+    transform 0.45s var(--spring),
+    box-shadow 0.3s ease;
+}
+
+.poster-art > span,
+.poster-art > img {
+  position: relative;
+}
+
+.poster-art > span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--poster-font), 'Unbounded Variable', sans-serif;
+  font-size: 25px;
+  font-weight: 750;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.poster-art > span.is-long {
+  font-size: 19px;
+}
+
+.poster-art > img {
+  max-width: 60%;
+  height: 40%;
+  object-fit: contain;
+}
+
+/* Three stage lights: one straight down, two that cross over the title when you point at a poster. */
+.poster-art i {
+  position: absolute;
+  top: -12%;
+  width: 46%;
+  height: 150%;
+  opacity: 0.3;
+  background: linear-gradient(var(--poster-light), transparent 72%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  transition:
+    rotate 0.7s var(--ease),
+    opacity 0.4s ease;
+}
+
+.poster-art i:first-child {
+  left: 0;
+  rotate: 6deg;
+}
+
+.poster-art i:nth-child(2) {
+  left: 27%;
+}
+
+.poster-art i:nth-child(3) {
+  right: 0;
+  rotate: -6deg;
+}
+
+.poster-open:hover .poster-art,
+.poster-open:focus-visible .poster-art {
+  box-shadow:
+    inset 0 0 0 2px var(--poster-light),
+    0 22px 44px color-mix(in srgb, var(--poster-back) 70%, #000);
+  transform: translateY(-6px) scale(1.02);
+}
+
+.poster-open:hover .poster-art i,
+.poster-open:focus-visible .poster-art i {
+  opacity: 0.6;
+}
+
+.poster-open:hover .poster-art i:first-child {
+  rotate: -20deg;
+}
+
+.poster-open:hover .poster-art i:nth-child(3) {
+  rotate: 20deg;
+}
+
+.poster.is-demo svg {
+  position: relative;
+  color: var(--color-accent-primary);
+}
+
+.poster-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.poster:hover .poster-tools,
+.poster:focus-within .poster-tools {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .poster-tools {
+    opacity: 1;
+  }
+}
+
+.poster-tools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-bg-void);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.poster-tools button:hover {
+  background: var(--color-text-primary);
+  color: var(--color-bg-void);
+}
+
+.games {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.games button {
+  --tone: color-mix(
+    in srgb,
+    var(--color-accent-primary) calc(100% - var(--n) * 14%),
+    var(--color-accent-secondary)
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 170px;
+  padding: 20px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--tone) 17%, var(--color-bg-void));
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.4s var(--spring);
+}
+
+.games svg {
+  margin-bottom: auto;
+  color: var(--tone);
+  transition: transform 0.4s var(--spring);
+}
+
+.games button:hover {
+  background: color-mix(in srgb, var(--tone) 30%, var(--color-bg-void));
+  transform: translateY(-4px);
+}
+
+.games button:hover svg {
+  transform: scale(1.25) rotate(-8deg);
+}
+
+.games strong {
+  font-size: 17px;
+}
+
+.games span {
+  color: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+
+.home-foot button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.home-foot button:hover {
+  color: var(--color-text-primary);
+}
+
+.home-drop {
+  position: fixed;
+  inset: 16px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--color-accent-primary);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--color-bg-void) 80%, transparent);
+  font-size: 28px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.home .landing-error {
+  margin-top: 16px;
+  color: var(--color-accent-secondary);
+}
+
+@media (max-width: 700px) {
+  .home-hero {
+    align-items: flex-end;
+    height: 74vh;
+  }
+
+  .home-hero::before {
+    width: 100%;
+    background: linear-gradient(transparent 20%, var(--color-bg-void) 85%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-art,
+  .poster-art i,
+  .games button,
+  .games svg {
+    transition: none;
+  }
+}
+
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 22px;
+  color: var(--color-text-primary);
+}

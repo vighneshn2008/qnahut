@@ -8,10 +8,13 @@ export default function StepQuestions({ draft, updateDraft }) {
   return (
     <QuestionBuilder
       items={draft.questions}
-      defaultTimer={draft.modes.defaultTimer}
+      modes={draft.modes}
       onAdd={(item, index) => change((items) => insertItem(items, item, index))}
       onUpdate={(id, patch) =>
         change((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+      }
+      onUpdateAll={(patch) =>
+        change((items) => items.map((item) => (item.isSlide ? item : { ...item, ...patch })))
       }
       onDelete={(id) => change((items) => items.filter((item) => item.id !== id))}
       onMove={(id, to) => change((items) => moveItem(items, id, to))}

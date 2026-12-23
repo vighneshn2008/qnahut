@@ -1,4 +1,6 @@
-import { Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Check as CheckIcon, Copy, Sparkles } from 'lucide-react';
+import { modesOf } from '../../../server/buzzer.js';
 import { PRESETS } from '../../live/presets.js';
 import Button from '../common/Button.jsx';
 import MediaUpload from '../common/MediaUpload.jsx';
@@ -16,7 +18,7 @@ const HTML_EXAMPLE = `<h2>Which animal is this?</h2>
 <h1 data-answer>Giraffe</h1>`;
 
 /** Everything about a slide that isn't written on the slide itself. */
-export default function ItemSettings({ form, patch }) {
+export default function ItemSettings({ form, patch, modes, onUpdateAll }) {
   const { isSlide } = form;
   const showsMedia = hasMedia(form.type);
   const isImageSlide = form.type === 'image-slide';
@@ -174,6 +176,12 @@ export default function ItemSettings({ form, patch }) {
             />
           </div>
 
+          <Rules
+            rules={modesOf({ modes }, form)}
+            onChange={(change) => patch({ modes: { ...form.modes, ...change } })}
+            onUseEverywhere={(rules) => onUpdateAll({ modes: rules })}
+          />
+
           <details className="more">
             <summary>More options</summary>
             <div className="stack gap-md">
@@ -235,6 +243,110 @@ export default function ItemSettings({ form, patch }) {
           </details>
         </>
       )}
+    </div>
+  );
+}
+
+/** How teams answer this question, and what the big screen shows beside it. */
+function Rules({ rules, onChange, onUseEverywhere }) {
+  const [copied, setCopied] = useState(false);
+  const answering = rules.requireTextAnswer ? 'typed' : rules.buzzer ? 'buzz' : 'aloud';
+
+  function change(next) {
+    setCopied(false);
+    onChange(next);
+  }
+
+  return (
+    <div className="rules stack gap-sm">
+      <Field label="Teams answer by" id="q-answering">
+        <select
+          id="q-answering"
+          className="select"
+          value={answering}
+          onChange={({ target }) =>
+            change({
+              requireTextAnswer: target.value === 'typed',
+              buzzer: target.value !== 'aloud',
+              // Without buzzers there is nothing to open again.
+              ...(target.value === 'aloud' && rules.passOn === 'open' && { passOn: '' }),
+            })
+          }
+        >
+          <option value="buzz">Buzzing</option>
+          <option value="typed">Typing on their phone</option>
+          <option value="aloud">Talking, no buzzers</option>
+        </select>
+      </Field>
+      {answering !== 'aloud' && (
+        <>
+          <Check
+            label={answering === 'typed' ? 'Every team can answer' : 'More than one team can buzz'}
+            checked={rules.allowMultipleBuzzes === true}
+            onChange={(allowMultipleBuzzes) => change({ allowMultipleBuzzes })}
+          />
+          <Check
+            label="Hide the question after the first buzz"
+            checked={rules.hideQuestionAfterBuzz === true}
+            onChange={(hideQuestionAfterBuzz) => change({ hideQuestionAfterBuzz })}
+          />
+        </>
+      )}
+      {answering !== 'typed' && (
+        <Field label="After a wrong answer" id="q-pass">
+          <select
+            id="q-pass"
+            className="select"
+            value={rules.passOn || ''}
+            onChange={({ target }) => change({ passOn: target.value })}
+          >
+            <option value="">The question is over</option>
+            {answering === 'buzz' && <option value="open">The other teams can buzz</option>}
+            <option value="next">The next team gets it</option>
+          </select>
+        </Field>
+      )}
+      {answering !== 'typed' && rules.passOn && (
+        <Field label="Points if right after passing" id="q-pass-points">
+          <input
+            id="q-pass-points"
+            type="number"
+            className="input"
+            placeholder="Same as before"
+            value={rules.passPoints ?? ''}
+            onChange={({ target }) =>
+              change({ passPoints: target.value === '' ? null : Number(target.value) })
+            }
+          />
+        </Field>
+      )}
+      <Check
+        label="Show the timer on the big screen"
+        checked={rules.projectorTimer !== false}
+        onChange={(projectorTimer) => change({ projectorTimer })}
+      />
+      <Check
+        label="Show the scores on the big screen"
+        checked={rules.projectorLeaderboard}
+        onChange={(projectorLeaderboard) => change({ projectorLeaderboard })}
+      />
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => {
+          const {
+            defaultTimer: _timer,
+            leaderboard: _old,
+            projectorBuzzer: _unused,
+            ...own
+          } = rules;
+          onUseEverywhere(own);
+          setCopied(true);
+        }}
+      >
+        {copied ? <CheckIcon size={16} /> : <Copy size={16} />}
+        {copied ? 'Every question now works this way' : 'Use this for every question'}
+      </button>
     </div>
   );
 }

@@ -1,19 +1,16 @@
-import { useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Eye,
-  Flag,
   Image as ImageIcon,
-  Info as InfoIcon,
   Maximize2,
   Pause,
   Play,
   RotateCcw,
   Video,
-  Zap,
 } from 'lucide-react';
+import { modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { questionDuration } from '../../state/quizReducer.js';
 import { formatTime } from '../../utils/format.js';
@@ -57,7 +54,7 @@ export default function MainPanel({ onManageQuestions }) {
   const critical = timer.remaining <= 5;
   const part = Math.min(1, timer.remaining / questionDuration(quiz));
   const waitsForReveal =
-    quiz.modes.hideQuestionAfterBuzz === true &&
+    modesOf(quiz).hideQuestionAfterBuzz === true &&
     quiz.buzzer.order.length > 0 &&
     quiz.projectorQuestionRevealed !== true;
   const showingAnswer = quiz.projectorView === 'answer';
@@ -160,47 +157,7 @@ export default function MainPanel({ onManageQuestions }) {
           Next <ChevronRight size={17} aria-hidden="true" />
         </Button>
       </div>
-
-      <ItemStrip />
     </Panel>
-  );
-}
-
-/** Every item in one scrolling line, with the current one kept in view. */
-function ItemStrip() {
-  const { quiz, gotoQuestion } = useQuiz();
-  const stripRef = useRef(null);
-  const { questions, currentQuestionIndex: index } = quiz;
-
-  useEffect(() => {
-    const strip = stripRef.current;
-    const chip = strip?.children[index];
-    if (chip) strip.scrollTo({ left: chip.offsetLeft - strip.clientWidth / 2, behavior: 'smooth' });
-  }, [index]);
-
-  let number = 0;
-  return (
-    <div className="item-strip" ref={stripRef} role="group" aria-label="Go to">
-      {questions.map((item, i) => {
-        if (!item.isSlide) number += 1;
-        const Icon = item.type === 'round-header' ? Flag : InfoIcon;
-        const name = item.isSlide ? item.text || 'Slide' : `Question ${number}`;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => gotoQuestion(i)}
-            className={`item-chip ${i === index ? 'is-current' : ''} ${item.tiebreaker ? 'is-tiebreaker' : ''}`}
-            aria-current={i === index}
-            aria-label={name}
-            title={item.tiebreaker ? `${name}: tiebreaker, skipped by Next` : name}
-          >
-            {item.isSlide ? <Icon size={14} aria-hidden="true" /> : number}
-            {item.tiebreaker && <Zap size={11} aria-hidden="true" />}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

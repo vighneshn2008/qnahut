@@ -110,16 +110,21 @@ export function createSlide(slideType = 'round-header', overrides = {}) {
   });
 }
 
+const DEFAULT_TEAMS = 6;
+
 /** A brand-new, empty quiz — the starting point for the setup wizard. */
 export function createEmptyQuiz() {
-  const firstTeam = createTeam('Team 1');
+  const teams = [];
+  while (teams.length < DEFAULT_TEAMS) {
+    teams.push(createTeam(`Team ${teams.length + 1}`, uniqueTeamCode(teams)));
+  }
   return {
     id: uid('quiz'),
     name: '',
     description: '',
     hostPassword: '',
     logoDataUrl: null,
-    teams: [firstTeam, createTeam('Team 2', uniqueTeamCode([firstTeam]))],
+    teams,
     // Buzzer/leaderboard/timer defaults — edited from the host dashboard's
     // quiz settings panel, not the setup wizard.
     modes: {
@@ -132,6 +137,8 @@ export function createEmptyQuiz() {
       projectorBuzzer: true,
       projectorLeaderboard: true,
       hideQuestionAfterBuzz: false,
+      passOn: '', // after a wrong answer: 'open' to every other team, or 'next' in line
+      passPoints: null, // what it is worth then; null keeps the question's own points
     },
     questions: [],
     currentQuestionIndex: 0,

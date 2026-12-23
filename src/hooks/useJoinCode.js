@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { fetchServerInfo } from '../utils/sync.js';
 
 /** This server's address as other devices on the network see it. */
 export function useShareOrigin() {
@@ -7,16 +8,18 @@ export function useShareOrigin() {
 
   useEffect(() => {
     let active = true;
-    fetch('/__qnahut-host')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!active || !data?.host) return;
-        const port = window.location.port ? `:${window.location.port}` : '';
-        setOrigin(`${window.location.protocol}//${data.host}${port}`);
-      })
-      .catch(() => {});
+    async function look() {
+      const data = await fetchServerInfo();
+      if (!active || !data?.host) return;
+      const port = window.location.port ? `:${window.location.port}` : '';
+      setOrigin(`${window.location.protocol}//${data.host}${port}`);
+    }
+    look();
+    // The address changes when the computer moves to another network.
+    const timer = window.setInterval(look, 5000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -48,8 +51,12 @@ export function useQrCode(text, width = 480) {
   return qr;
 }
 
-/** The link teams open to join this quiz, with its QR code. */
-export function useJoinCode(quizId) {
-  const link = `${useShareOrigin()}/join?quiz=${encodeURIComponent(quizId)}`;
+/**
+ * The link teams open to join this quiz, with its QR code. With a team's `code`
+ * scanning is enough; it sits after '#', so it is never sent in a request.
+ */
+export function useJoinCode(quizId, code) {
+  const base = `${useShareOrigin()}/join?quiz=${encodeURIComponent(quizId)}`;
+  const link = code ? `${base}#code=${encodeURIComponent(code)}` : base;
   return { link, qr: useQrCode(link) };
 }

@@ -15,20 +15,6 @@ const MIME_TYPES = {
   mov: 'video/quicktime',
 };
 
-let pendingImportedQuiz = null;
-
-export function setPendingImportedQuiz(quiz) {
-  pendingImportedQuiz = quiz;
-}
-
-export function getPendingImportedQuiz() {
-  return pendingImportedQuiz;
-}
-
-export function clearPendingImportedQuiz() {
-  pendingImportedQuiz = null;
-}
-
 function extensionFromDataUrl(dataUrl) {
   const match = /^data:([^;]+);base64,/.exec(dataUrl || '');
   const mime = match?.[1] || '';
@@ -63,6 +49,8 @@ export function packQuiz(quiz, theme) {
   // Packages get shared, so secrets and live-session details stay behind.
   const {
     hostPassword: _password,
+    passwordHash: _hash,
+    remoteEpoch: _remoteEpoch,
     accessToken: _token,
     syncRevision: _revision,
     buzzerEpoch: _epoch,
@@ -100,21 +88,8 @@ export function packQuiz(quiz, theme) {
     theme: theme || DEFAULT_THEME,
   };
 
-  zip.file('quiz.json', JSON.stringify(manifest, null, 2));
+  zip.file('quiz.json', JSON.stringify(manifest, null, 2), { compression: 'DEFLATE' });
   return zip;
-}
-
-/** Packs a quiz and hands it to the browser as a download. */
-export async function exportQuizPackage(quiz, theme) {
-  const blob = await packQuiz(quiz, theme).generateAsync({ type: 'blob' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(quiz.name || 'qnahut-quiz').toLowerCase().replace(/\s+/g, '-')}.qnahutpkg.zip`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 /** Zip entries carry no MIME type, so it comes from the file extension. */
@@ -124,7 +99,7 @@ async function entryToDataUrl(entry) {
   return `data:${type};base64,${await entry.async('base64')}`;
 }
 
-/** Reads a .zip package produced by exportQuizPackage and rehydrates it. */
+/** Reads a quiz file made by packQuiz. */
 export async function importQuizPackage(file) {
   let zip = null;
   let manifest;
@@ -165,6 +140,8 @@ export async function importQuizPackage(file) {
   const {
     accessToken: _token,
     syncRevision: _revision,
+    passwordHash: _hash,
+    remoteEpoch: _remoteEpoch,
     buzzerEpoch: _epoch,
     logoFile: _logoFile,
     live: _live,

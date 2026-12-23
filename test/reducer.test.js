@@ -4,7 +4,6 @@ import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
 import { PRESETS, presetAnswer, presetProblem, startPreset } from '../src/live/presets.js';
 import { insertItem, moveItem, roundAt } from '../src/state/runningOrder.js';
 import { currentPoints } from '../src/state/live.js';
-import { createDemoQuiz } from '../src/data/demoQuiz.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
 
 const make = () => ({
@@ -77,24 +76,6 @@ test('a slide has no running timer', () => {
   const state = make();
   state.questions[1] = createSlide('info');
   assert.equal(run(state, { type: 'NEXT_QUESTION', now: 0 }).timer.running, false);
-});
-
-test('the demo quiz has whole-number marks and nobody pre-connected', () => {
-  const demo = createDemoQuiz();
-  assert.ok(demo.questions.every((q) => Number.isInteger(q.pointsWrong)));
-  assert.ok(demo.teams.every((team) => !team.connected));
-});
-
-test('the demo introduces each round just before its questions', () => {
-  const { questions } = createDemoQuiz();
-  assert.equal(questions.length, 89);
-  assert.equal(questions[1].round, 1);
-  assert.equal(questions[1].isSlide, false);
-  const rounds = questions.map((q) => q.round);
-  assert.deepEqual(
-    rounds,
-    [...rounds].sort((a, b) => a - b),
-  );
 });
 
 const setup = (state, options, run = state.live?.run ?? 0) =>

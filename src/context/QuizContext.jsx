@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
-import { createDemoQuiz } from '../data/demoQuiz.js';
+import { importQuizPackage } from '../utils/quizPackage.js';
 import { createQuizStore, selectQuiz } from '../store/quizStore.js';
 import { publishableContent } from '../state/quizReducer.js';
 import * as storage from '../utils/storage.js';
@@ -232,7 +232,13 @@ function QuizStateProvider({ children, deepLink, startRole }) {
         const saved = await loadSavedQuiz(storage.getActiveQuizId());
         if (saved && roleRef.current === 'host') loadQuiz(saved);
       },
-      loadDemo: () => loadQuiz(createDemoQuiz()),
+      /** The demo is an ordinary package, built by scripts/make-demo-package.mjs. */
+      loadDemo: async () => {
+        const response = await fetch('/demo.qnahutpkg.zip');
+        if (!response.ok) throw new Error('The demo could not be opened.');
+        const { quiz: demo, theme } = await importQuizPackage(await response.blob());
+        loadQuiz({ ...demo, theme });
+      },
       reset: () => {
         publisher.reset();
         syncedRef.current = null;

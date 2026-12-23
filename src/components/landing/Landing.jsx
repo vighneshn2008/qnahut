@@ -165,9 +165,13 @@ export default function Landing() {
     endIntro();
   }
 
-  function handleTryDemo() {
-    loadDemo();
-    setView(VIEWS.HOST);
+  async function handleTryDemo() {
+    try {
+      await loadDemo();
+      setView(VIEWS.HOST);
+    } catch (error) {
+      setImportError(error.message);
+    }
   }
 
   async function handleImport(event) {

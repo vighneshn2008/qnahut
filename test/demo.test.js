@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createIndiaQuiz, INDIA_THEME } from '../scripts/demo/indiaQuiz.mjs';
+import { itemProblem } from '../src/components/builder/itemKinds.js';
+import { PRESETS } from '../src/live/presets.js';
+import { readingProblems } from '../src/utils/colour.js';
+import { importQuizPackage } from '../src/utils/quizPackage.js';
+import { ITEM_TYPES } from '../src/utils/quizFactory.js';
+
+const demo = createIndiaQuiz();
+
+test('the demo uses every kind of question, slide and game', () => {
+  const types = new Set(demo.questions.map(({ type }) => type));
+  assert.deepEqual(
+    [...ITEM_TYPES].filter((type) => !types.has(type)),
+    [],
+  );
+  const games = new Set(demo.questions.map(({ preset }) => preset));
+  assert.deepEqual(
+    Object.keys(PRESETS).filter((key) => !games.has(key)),
+    [],
+  );
+  assert.ok(demo.questions.some(({ tiebreaker }) => tiebreaker));
+});
+
+test('every demo question is finished and its theme can be read', () => {
+  for (const question of demo.questions) {
+    assert.equal(itemProblem(question) || '', '', question.text);
+    const ownScoring = ['grid', 'rapid'].includes(question.preset);
+    if (!question.isSlide && !ownScoring) assert.ok(question.answer, question.text);
+  }
+  assert.deepEqual(readingProblems(INDIA_THEME.colors), []);
+});
+
+test('the package that ships is the quiz in scripts/demo', async () => {
+  const file = new Blob([readFileSync(new URL('../public/demo.qnahutpkg.zip', import.meta.url))]);
+  const { quiz, theme } = await importQuizPackage(file);
+  // Run `npm run demo:package` when this fails.
+  assert.deepEqual(quiz.questions, demo.questions);
+  assert.equal(quiz.logoDataUrl, demo.logoDataUrl);
+  assert.deepEqual(theme, INDIA_THEME);
+});

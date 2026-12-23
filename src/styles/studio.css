@@ -2695,13 +2695,17 @@ textarea.slide-body:focus {
   gap: 3vw;
 }
 
-.is-split h1 {
+.show .is-split h1 {
   flex: 1;
-  font-size: min(3.1vw, 6vh);
+  font-size: min(3.3vw, 6vh);
   text-align: left;
 }
 
-.is-split h1.is-longest {
+.show .is-split h1.is-long {
+  font-size: min(2.6vw, 4.8vh);
+}
+
+.show .is-split h1.is-longest {
   font-size: min(2vw, 3.8vh);
 }
 

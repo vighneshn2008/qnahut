@@ -136,6 +136,16 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     return shown;
   }
 
+  /** One line, or two when a long name would have to be tiny. */
+  function nameLines(ctx, name, room) {
+    ctx.font = `750 72px ${FONT}`;
+    const spaces = [...name.matchAll(/ /g)].map(({ index }) => index);
+    if (!spaces.length || ctx.measureText(name).width <= room) return [name];
+    const off = (index) => Math.abs(index - name.length / 2);
+    const at = spaces.reduce((best, index) => (off(index) < off(best) ? index : best));
+    return [name.slice(0, at), name.slice(at + 1)];
+  }
+
   function drawFront(team, seat, tone) {
     const place = view === 'scores' ? rankOf(team) : 0;
     const stamp = [
@@ -173,13 +183,22 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     const room = width - left - 70;
     ctx.textAlign = 'center';
     ctx.fillStyle = text;
-    const name = fitText(ctx, team.name, 750, 112, 46, room);
-    ctx.fillText(name, middle, team.hideScore ? height / 2 : 140);
+    const lines = nameLines(ctx, team.name, room);
+    const longest = [...lines].sort((a, b) => b.length - a.length)[0];
+    const start = lines.length > 1 ? 84 : 112;
+    fitText(ctx, longest, 750, start, 46, room); // the same size for both lines
+    const size = Math.max(46, parseInt(ctx.font.match(/(\d+)px/)[1], 10));
+    const top = team.hideScore ? height / 2 : lines.length > 1 ? 126 : 140;
+    lines.forEach((line, i) => {
+      const y = top + (i - (lines.length - 1) / 2) * 84;
+      ctx.fillText(fitText(ctx, line, 750, size, 46, room), middle, y);
+    });
     if (!team.hideScore) {
       ctx.fillStyle = tone === 'idle' ? css('primary') : text;
       const score = Number(team.score) || 0;
       const line = place ? `${ordinal(place)}   ${score}` : `${score}`;
-      ctx.fillText(fitText(ctx, line, 800, 136, 60, room), middle, 286);
+      const most = lines.length > 1 ? 116 : 136;
+      ctx.fillText(fitText(ctx, line, 800, most, 60, room), middle, lines.length > 1 ? 300 : 286);
     }
     texture.needsUpdate = true;
   }

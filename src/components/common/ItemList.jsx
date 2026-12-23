@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Zap,
 } from 'lucide-react';
+import { PRESETS } from '../../live/presets.js';
 import QuestionForm from './QuestionForm.jsx';
 import Button from './Button.jsx';
 
@@ -17,7 +18,9 @@ function itemLabel(item) {
   if (item.type === 'round-header') return item.text || 'Round header';
   if (item.type === 'info') return item.text || 'Info slide';
   if (item.type === 'image-slide') return item.mediaLabel || 'Full-screen image';
-  if (item.type === 'html') return 'HTML question';
+  const preset = PRESETS[item.preset];
+  if (preset) return item.text === preset.name ? preset.name : `${preset.name}: ${item.text}`;
+  if (item.type === 'html') return item.text || 'HTML question';
   return item.text || `[${item.type}]`;
 }
 

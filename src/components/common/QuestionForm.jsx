@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { QUESTION_TYPES, SLIDE_TYPES, createQuestion } from '../../utils/quizFactory.js';
+import { PRESETS, finishPreset, presetProblem, startPreset } from '../../live/presets.js';
 import Button from './Button.jsx';
 import MediaUpload from './MediaUpload.jsx';
+import PresetFields from './PresetFields.jsx';
 
 const TYPE_LABELS = {
   text: 'Text question',
@@ -9,11 +12,23 @@ const TYPE_LABELS = {
   video: 'Video question',
   'image-only': 'Image only',
   'video-only': 'Video only',
-  html: 'Custom HTML',
+  html: 'Your own HTML',
   'round-header': 'Round header (slide)',
   info: 'Info slide',
   'image-slide': 'Full-screen image (slide)',
 };
+
+const GUIDE_URL = 'https://github.com/vighneshn2008/qnahut/blob/main/docs/html-questions.md';
+
+const PRESET_VALUE = 'preset:';
+
+const HTML_EXAMPLE = `<h2>Which animal is this?</h2>
+
+<p data-step="1" data-points="30">It sleeps standing up</p>
+<p data-step="2" data-points="20">It has a very long neck</p>
+<p data-step="3" data-points="10">It is the tallest animal alive</p>
+
+<h1 data-answer>Giraffe</h1>`;
 
 const TYPE_GROUPS = [
   { label: 'Questions', types: QUESTION_TYPES },
@@ -32,14 +47,21 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
     form.type,
   );
   const isImageSlide = form.type === 'image-slide';
-  const isHtml = form.type === 'html';
-  const needsText = !isSlide && !isHtml && !form.type.endsWith('-only');
+  const preset = form.type === 'html' ? PRESETS[form.preset] : null;
+  const isHtml = form.type === 'html' && !preset;
+  const needsText = !isSlide && !isHtml && !preset && !form.type.endsWith('-only');
 
   function patch(fields) {
     setForm((prev) => ({ ...prev, ...fields }));
   }
 
   function handleTypeChange(type) {
+    if (type.startsWith(PRESET_VALUE)) {
+      patch(startPreset(type.slice(PRESET_VALUE.length)));
+      return;
+    }
+    // Leaving a preset: its question, answer and data make no sense elsewhere.
+    if (form.preset) patch({ preset: '', data: null, text: '', answer: '' });
     const kind = (value) => (value.startsWith('video') ? 'video' : 'image');
     // A picture can't stay attached to a video question, or the reverse.
     const media = kind(type) === kind(form.type) ? {} : { mediaData: null, mediaLabel: '' };
@@ -47,16 +69,20 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
   }
 
   function handleSave() {
-    onSave({ ...form, isSlide, timer: form.timer > 0 ? Math.round(form.timer) : defaultTimer });
+    const done = preset ? finishPreset(form) : form;
+    onSave({ ...done, isSlide, timer: form.timer > 0 ? Math.round(form.timer) : defaultTimer });
   }
 
-  const canSave = isImageSlide
-    ? Boolean(form.mediaData)
-    : isSlide
-      ? form.text.trim().length > 0
-      : isHtml
-        ? form.htmlContent.trim().length > 0
-        : !needsText || form.text.trim().length > 0;
+  const problem = preset ? presetProblem(form) : '';
+  const canSave = preset
+    ? !problem
+    : isImageSlide
+      ? Boolean(form.mediaData)
+      : isSlide
+        ? form.text.trim().length > 0
+        : isHtml
+          ? form.htmlContent.trim().length > 0
+          : !needsText || form.text.trim().length > 0;
 
   return (
     <div className="stack gap-sm">
@@ -67,7 +93,7 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
         <select
           id="q-type"
           className="select"
-          value={form.type}
+          value={preset ? `${PRESET_VALUE}${form.preset}` : form.type}
           onChange={(e) => handleTypeChange(e.target.value)}
         >
           {TYPE_GROUPS.map((group) => (
@@ -79,8 +105,27 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
               ))}
             </optgroup>
           ))}
+          <optgroup label="Ready-made games">
+            {Object.entries(PRESETS).map(([key, { name }]) => (
+              <option key={key} value={`${PRESET_VALUE}${key}`}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
         </select>
       </div>
+
+      {preset && (
+        <Field label="Title on the big screen" id="q-heading">
+          <input
+            id="q-heading"
+            className="input"
+            value={form.text}
+            onChange={(e) => patch({ text: e.target.value })}
+          />
+        </Field>
+      )}
+      {preset && <PresetFields key={form.preset} form={form} patch={patch} />}
 
       {isSlide && !isImageSlide && (
         <>
@@ -137,14 +182,28 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
             id="q-html"
             className="textarea mono"
             rows={6}
-            placeholder="<div>Anything goes here — layouts, embeds, formatted text…</div>"
+            placeholder="<h2>Your question</h2>"
             value={form.htmlContent}
             onChange={(e) => patch({ htmlContent: e.target.value })}
           />
-          <p style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 6 }}>
-            Scripts are allowed — <span className="mono">&lt;script&gt;</span> tags run on the
-            projector, so you can add animations, counters, or embeds.
-          </p>
+          <div className="preset-about">
+            <p>
+              Mark parts with <code>data-step</code> to show them one at a time, or use{' '}
+              <code>qnahut</code> in a script to change scores.{' '}
+              <a href={GUIDE_URL} target="_blank" rel="noreferrer">
+                Read the guide
+              </a>
+            </p>
+            {!form.htmlContent.trim() && (
+              <Button
+                variant="ghost"
+                icon={Sparkles}
+                onClick={() => patch({ htmlContent: HTML_EXAMPLE, answer: 'Giraffe' })}
+              >
+                Fill in an example
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -203,14 +262,16 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
 
       {!isSlide && (
         <>
-          <Field label="Answer" id="q-answer">
-            <input
-              id="q-answer"
-              className="input"
-              value={form.answer}
-              onChange={(e) => patch({ answer: e.target.value })}
-            />
-          </Field>
+          {!preset?.ownAnswer && (
+            <Field label="Answer" id="q-answer">
+              <input
+                id="q-answer"
+                className="input"
+                value={form.answer}
+                onChange={(e) => patch({ answer: e.target.value })}
+              />
+            </Field>
+          )}
           <div className="form-row">
             <NumberField
               label="Seconds"
@@ -220,7 +281,7 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
               onChange={(timer) => patch({ timer })}
             />
             <NumberField
-              label="Points if right"
+              label={preset?.points?.right || 'Points if right'}
               id="q-points-correct"
               value={form.pointsCorrect}
               onChange={(pointsCorrect) => patch({ pointsCorrect })}
@@ -294,6 +355,8 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
           </details>
         </>
       )}
+
+      {problem && <p className="form-hint">{problem}</p>}
 
       <div className="row gap-sm" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
         {onCancel && (

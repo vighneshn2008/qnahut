@@ -42,24 +42,12 @@ export default function TopBar() {
 
   return (
     <header
-      className="row topbar"
+      className={`row topbar ${view === VIEWS.LANDING ? 'topbar-landing' : ''}`}
       onDoubleClick={handleTitleDoubleClick}
-      style={{
-        justifyContent: 'space-between',
-        padding: '14px 24px',
-        borderBottom: '1px solid var(--color-border)',
-        background: 'var(--color-bg-panel)',
-      }}
     >
-      <button
-        onClick={handleLogoClick}
-        className="row gap-sm"
-        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-      >
-        <img src="/logo.png" alt="QNAHUT logo" style={{ height: 22, width: 'auto' }} />
-        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18 }}>
-          QNAHUT
-        </span>
+      <button onClick={handleLogoClick} className="topbar-brand">
+        <img src="/logo.png" alt="" />
+        <span>QNAHUT</span>
       </button>
 
       <div className="row gap-md topbar-actions">

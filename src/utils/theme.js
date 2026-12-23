@@ -1,4 +1,20 @@
-import { DEFAULT_THEME } from '../data/defaultTheme.js';
+import { DEFAULT_EFFECTS, DEFAULT_THEME, EFFECT_OPTIONS } from '../data/defaultTheme.js';
+
+/** Keeps only known effect choices; anything else falls back to the default. */
+function mergeEffects(effects) {
+  const merged = { ...DEFAULT_EFFECTS };
+  for (const [key, options] of Object.entries(EFFECT_OPTIONS)) {
+    if (options.some(([value]) => value === effects?.[key])) merged[key] = effects[key];
+  }
+  const glow = Number(effects?.glow);
+  if (Number.isFinite(glow)) merged.glow = Math.min(100, Math.max(0, glow));
+  return merged;
+}
+
+/** A preset changes colours and effects; fonts, corners, image and sound stay. */
+export function applyPreset(theme, preset) {
+  return { ...theme, name: preset.name, colors: preset.colors, effects: preset.effects };
+}
 
 /** Shallow-merges an imported theme JSON on top of the default theme. */
 export function mergeTheme(imported) {
@@ -10,6 +26,7 @@ export function mergeTheme(imported) {
     radius: imported.radius || DEFAULT_THEME.radius,
     backgroundImage: imported.backgroundImage || DEFAULT_THEME.backgroundImage,
     buzzerSoundDataUrl: imported.buzzerSoundDataUrl || DEFAULT_THEME.buzzerSoundDataUrl,
+    effects: mergeEffects(imported.effects),
   };
 }
 
@@ -17,6 +34,7 @@ export function mergeTheme(imported) {
 export function themeToCssVars(theme) {
   const vars = {
     '--radius': theme.radius,
+    '--glow': theme.effects.glow / 100,
     '--font-display': theme.fonts.display,
     '--font-body': theme.fonts.body,
     '--font-mono': theme.fonts.mono,

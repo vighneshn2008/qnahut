@@ -2,35 +2,89 @@
  * Default theme tokens. A theme JSON file (imported from the UI) is
  * shallow-merged on top of this shape — see utils/theme.js#mergeTheme.
  */
+/** The visual effects a theme can choose, with the labels shown in the editor. */
+export const EFFECT_OPTIONS = {
+  background: [
+    ['curtain', 'Studio curtain'],
+    ['aurora', 'Soft colours'],
+    ['none', 'Plain'],
+  ],
+  surface: [
+    ['glass', 'Glass'],
+    ['solid', 'Solid'],
+    ['outline', 'Outline'],
+  ],
+  entrance: [
+    ['rise', 'Rise'],
+    ['flip', '3D flip'],
+    ['zoom', 'Zoom'],
+    ['slide', 'Slide'],
+  ],
+  buzzer: [
+    ['dome', 'Dome'],
+    ['arcade', 'Arcade key'],
+    ['ring', 'Light ring'],
+  ],
+  motion: [
+    ['full', 'Full'],
+    ['calm', 'Calm'],
+  ],
+};
+
+export const DEFAULT_EFFECTS = {
+  background: 'curtain',
+  surface: 'glass',
+  entrance: 'flip',
+  buzzer: 'dome',
+  motion: 'full',
+  glow: 60,
+};
+
 export const DEFAULT_THEME = {
-  name: 'Cyber Arena',
+  name: 'Studio Blue',
   colors: {
-    bgVoid: '#0A0C10',
-    bgPanel: '#12161F',
-    bgRaised: '#1B2130',
-    border: '#262D3D',
-    textPrimary: '#E8EDF5',
-    textMuted: '#7C8798',
-    accentPrimary: '#2DE2E6',
-    accentSecondary: '#FF3D8A',
-    accentWarn: '#FFB454',
-    accentSuccess: '#4ADE80',
+    bgVoid: '#080B33',
+    bgPanel: '#10165A',
+    bgRaised: '#1C2580',
+    border: '#3440A8',
+    textPrimary: '#F6F6FF',
+    textMuted: '#AEB6EE',
+    accentPrimary: '#FFD23F',
+    accentSecondary: '#FF4A3D',
+    accentWarn: '#FF9F45',
+    accentSuccess: '#3DDC97',
   },
   fonts: {
-    display: "'Space Grotesk', system-ui, sans-serif",
-    body: "'Inter', system-ui, sans-serif",
+    display: "'Unbounded Variable', system-ui, sans-serif",
+    body: "'Onest Variable', system-ui, sans-serif",
     mono: "'JetBrains Mono', 'Courier New', monospace",
   },
-  radius: '13px',
+  radius: '16px',
   backgroundImage: '',
   buzzerSoundDataUrl: '',
+  effects: DEFAULT_EFFECTS,
 };
 
 /** Ready-made looks shown in the theme editor. */
 export const THEME_PRESETS = [
+  DEFAULT_THEME,
   {
     ...DEFAULT_THEME,
     name: 'Cyber Arena',
+    colors: {
+      ...DEFAULT_THEME.colors,
+      bgVoid: '#0A0C10',
+      bgPanel: '#12161F',
+      bgRaised: '#1B2130',
+      border: '#262D3D',
+      textPrimary: '#E8EDF5',
+      textMuted: '#8D98AA',
+      accentPrimary: '#2DE2E6',
+      accentSecondary: '#FF3D8A',
+      accentWarn: '#FFB454',
+      accentSuccess: '#4ADE80',
+    },
+    effects: DEFAULT_EFFECTS,
   },
   {
     ...DEFAULT_THEME,
@@ -45,6 +99,7 @@ export const THEME_PRESETS = [
       accentSecondary: '#FF5CE1',
       accentSuccess: '#7CF29C',
     },
+    effects: DEFAULT_EFFECTS,
   },
   {
     ...DEFAULT_THEME,
@@ -59,6 +114,7 @@ export const THEME_PRESETS = [
       accentSecondary: '#6366F1',
       accentSuccess: '#2DD4BF',
     },
+    effects: { ...DEFAULT_EFFECTS, background: 'aurora' },
   },
   {
     ...DEFAULT_THEME,
@@ -73,6 +129,7 @@ export const THEME_PRESETS = [
       accentSecondary: '#FF3D3D',
       accentSuccess: '#4ADE80',
     },
+    effects: DEFAULT_EFFECTS,
   },
   {
     ...DEFAULT_THEME,
@@ -88,6 +145,7 @@ export const THEME_PRESETS = [
       accentSuccess: '#A3E635',
       accentWarn: '#FBBF24',
     },
+    effects: { ...DEFAULT_EFFECTS, background: 'aurora' },
   },
   {
     ...DEFAULT_THEME,
@@ -103,6 +161,7 @@ export const THEME_PRESETS = [
       accentSuccess: '#7CF29C',
       accentWarn: '#FFE3A3',
     },
+    effects: DEFAULT_EFFECTS,
   },
   {
     ...DEFAULT_THEME,
@@ -120,6 +179,7 @@ export const THEME_PRESETS = [
       accentWarn: '#D4D4D8',
       accentSuccess: '#E4E4E7',
     },
+    effects: { ...DEFAULT_EFFECTS, background: 'none' },
   },
   {
     ...DEFAULT_THEME,
@@ -137,11 +197,18 @@ export const THEME_PRESETS = [
       accentWarn: '#FCD34D',
       accentSuccess: '#6EE7B7',
     },
+    effects: DEFAULT_EFFECTS,
   },
 ];
 
 /** Font stacks offered in the theme editor. */
 export const FONT_SETS = [
+  {
+    label: 'Showtime',
+    display: "'Unbounded Variable', system-ui, sans-serif",
+    body: "'Onest Variable', system-ui, sans-serif",
+    mono: "'JetBrains Mono', 'Courier New', monospace",
+  },
   {
     label: 'Arena',
     display: "'Space Grotesk', system-ui, sans-serif",

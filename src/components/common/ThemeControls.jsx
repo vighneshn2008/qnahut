@@ -23,7 +23,7 @@ export default function ThemeControls({ onBuildTheme }) {
   }
 
   return (
-    <div className="row gap-sm">
+    <div className="row gap-sm theme-controls">
       <Palette size={16} aria-hidden="true" style={{ color: 'var(--color-text-muted)' }} />
       <span className="mono" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
         {theme.name}

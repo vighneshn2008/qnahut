@@ -71,23 +71,28 @@ your Wi-Fi.
   own clock, so the first press to reach it wins.
 - **Per-team buzzer lock** — once a team buzzes, their button locks until the
   host resets the buzzer; optionally let multiple teams buzz per question.
-- **Rich question types** — text, image, video, image-only, video-only, and
-  custom HTML (scripts allowed) for questions; round headers, info slides, and
-  full-screen image slides for non-scored interludes.
+- **A question builder like a slide program** — slides down the side, type
+  straight onto the slide, drag to reorder, drop in pictures.
+- **Every kind of question** — text, picture, video, seven ready-made games
+  (Connect, Who am I?, Blurred picture, Guess the sound, Put in order, Rapid
+  fire, Question grid) and [your own HTML](docs/html-questions.md), which can
+  reveal hints and change the score.
 - **Fast scoring** — one-tap correct / partial / zero / wrong per team, custom
   score entry, and **undo last action** — with an animated score pop on the
   projector.
-- **Broadcast-style projector** — question, timer, buzzer order, and a live
-  leaderboard with staggered entry animation and confetti on demand.
-- **Full theming** — curated theme presets, custom colors, background image,
-  custom logo, custom buzzer sound, and font presets — exported with the quiz.
+- **A 3D studio on the big screen** — every team sits at its own table, raises a
+  hand when it buzzes, cheers when it scores, and the top three get a winner
+  ceremony. Teams or individuals, with photos and an optional **About team** text
+  for the intro.
+- **Theme builder** — ready-made looks, live preview, a warning when text gets
+  hard to read, your own backdrop, logo, letters and buzzer sound.
 - **Quiz packages** — export everything (questions, slides, settings, theme,
   and every uploaded image/video) as one `.zip` to back up or move servers.
 - **Cheat-resistant** — team phones never receive questions, answers or codes.
 - **Real-time everywhere** — devices sync over WebSocket + a tiny built-in HTTP
   server; multiple quizzes can run from one server at once (unique quiz IDs).
-- **Built-in demo** — a fully populated 80-question / 8-round sample quiz you
-  can open instantly to try every feature before building your own.
+- **Built-in demo** — The Great India Quiz: 33 questions in six rounds that use
+  every feature. Open it instantly before building your own.
 - **Desktop app** — the same app ships as a Windows desktop build (Electron)
   with the sync server embedded, or runs as a plain Vite dev/preview server.
 
@@ -100,6 +105,8 @@ your Wi-Fi.
   the sync endpoints.
 - **`ws` (WebSocket) + native HTTP** — the room server in `server/`.
 - **`qrcode`** — QR codes for team join and phone remote links.
+- **`three`** — the 3D studio, loaded only where it is shown.
+- **`@dnd-kit`** — drag and drop in the question builder.
 - **`jszip`** — quiz package export/import as `.zip`.
 - **Electron + electron-builder** — optional desktop app / installer.
 
@@ -239,15 +246,16 @@ get icon-only controls to
 
 ## 📝 Question & slide types
 
-| Type                            | Scored? | Notes                                                                 |
-| ------------------------------- | ------- | --------------------------------------------------------------------- |
-| Text question                   | ✅      | Text with optional media.                                             |
-| Image question / Video question | ✅      | Uploaded file + optional text.                                        |
-| Image-only / Video-only         | ✅      | Full-bleed media, no question text.                                   |
-| Custom HTML                     | ✅      | Anything goes — embeds, animations, `<script>` runs on the projector. |
-| Round header (slide)            | ❌      | Title + body, e.g. "Round 2 — Picture round".                         |
-| Info slide                      | ❌      | Non-scored title + body.                                              |
-| Full-screen image slide         | ❌      | A pure image interludes between rounds.                               |
+| Type                            | Scored? | Notes                                                       |
+| ------------------------------- | ------- | ----------------------------------------------------------- |
+| Text question                   | ✅      | Text with optional media.                                   |
+| Image question / Video question | ✅      | Uploaded file + optional text.                              |
+| Image-only / Video-only         | ✅      | Full-bleed media, no question text.                         |
+| Ready-made games                | ✅      | Seven games. Fill in the boxes; clues can lower the points. |
+| Your own HTML                   | ✅      | Runs in a sandbox. See [the guide](docs/html-questions.md). |
+| Round header (slide)            | ❌      | Title + body, e.g. "Round 2 — Picture round".               |
+| Info slide                      | ❌      | Non-scored title + body.                                    |
+| Full-screen image slide         | ❌      | A pure image interludes between rounds.                     |
 
 Every scored question has its own timer, round number + round name, and
 scoring (correct / partial / wrong / zero points, plus an **allow partial**
@@ -287,10 +295,11 @@ type their answer instead of buzzing.
 
 ## 🎨 Themes & branding
 
-Pick a preset (Cyber Arena, Neon Noir, Deep Ocean, …) or craft your own in the
-theme editor: every surface color, fonts, corner radius, a background image,
-your quiz logo, and a custom buzzer sound (or use the built-in synthesized
-tone). Themes are stored with the quiz and travel with a quiz package export.
+Open **Theme** in the top bar. Start from a ready-made look, or change the four
+main colours and watch the preview. **Surprise me** makes a palette that is always
+readable, and **Fix it** repairs one that isn't. Letters, corners, movement, a
+background picture behind the teams and a buzzer sound are there too, and a theme
+can be saved, shared, or written by an AI chat. It travels with the quiz package.
 
 ---
 
@@ -301,7 +310,7 @@ modes, theme, logo, and every uploaded image/video — as one `.zip`, so you can
 back up or relocate a quiz. **Import** loads a package back in one step,
 including its theme.
 
-There's also a script that pre-builds the bundled demo quiz as a package:
+The demo is an ordinary package. After editing `scripts/demo`, rebuild it with:
 
 ```bash
 npm run demo:package
@@ -311,14 +320,15 @@ npm run demo:package
 
 ## 🎲 Demo quiz
 
-The app ships fully seeded — open it instantly to try every feature:
+Choose **Try the demo** on the first page. It opens **The Great India Quiz**:
 
-- **Quiz ID:** `demo`
-- **Host:** choose **Try the demo** on the landing page (no password)
-- **Team codes:** `1001` Team Alpha · `1002` Team Nova · `1003` Team Vector · `1004` Team Omega
-- **Projector/team/remote:** use the share links from the dashboard
-- **Content:** 80 questions across 8 rounds (text, image, video-only, HTML, …)
-  with mixed positive/negative/partial scoring and slides.
+- **Content:** 33 questions in six rounds, with all question types, slides and
+  games, two short films, sounds, and a tiebreaker
+- **Look:** its own Peacock theme with a skyline behind the teams
+- **Teams:** `1001` Night Owls · `1002` Monsoon Crew · `1003` Chai Break ·
+  `1004` Kabir, playing alone
+- **Host password:** none
+- **As a file:** `public/demo.qnahutpkg.zip`, which you can import like any other
 
 ---
 
@@ -350,8 +360,8 @@ Host machine
 ### Security notes
 
 Traffic is plain HTTP, so use it on a network you trust. A quiz can only be
-started from the computer running the server. Custom HTML questions can run
-scripts with the host's access: only import packages from people you trust.
+started from the computer running the server. HTML questions run in a sandbox and
+can only reach the quiz through the `qnahut` link.
 
 ---
 
@@ -386,15 +396,17 @@ qnahut/
 │   └── preload.cjs             # frameless window controls bridge
 ├── test/                       # node --test
 ├── scripts/
-│   └── make-demo-package.mjs   # demo quiz → .zip package
+│   ├── demo/                   # the demo quiz, its pictures and sounds
+│   └── make-demo-package.mjs   # demo quiz → public/demo.qnahutpkg.zip
 ├── docs/screenshots/           # README screenshots
 └── src/
     ├── context/                # quiz, navigation and theme providers
     ├── state/, store/          # reducer and Redux store
     ├── utils/                  # sync, storage, packages, theme
-    ├── data/                   # demo quiz and themes
+    ├── data/                   # themes and screen names
+    ├── live/                   # HTML questions: games, sandbox, qnahut link
     ├── hooks/                  # shortcuts, timer tick
-    └── components/             # landing, wizard, host, projector, join, team, remote
+    └── components/             # landing, stage, builder, wizard, host, projector, join, team, remote
 ```
 
 ---
@@ -410,7 +422,7 @@ qnahut/
 | `npm run desktop:dev`  | Vite + Electron together (hot, with embedded server)            |
 | `npm run desktop:dist` | Build a Windows installer (`release/`)                          |
 | `npm test`             | Server, reducer and package tests                               |
-| `npm run demo:package` | Write the demo quiz as a `.zip` package                         |
+| `npm run demo:package` | Rebuild the demo quiz package                                   |
 | `npm run lint`         | ESLint (warnings fail)                                          |
 | `npm run format`       | Prettier write                                                  |
 | `npm run format:check` | Prettier check                                                  |

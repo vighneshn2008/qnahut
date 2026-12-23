@@ -2,6 +2,35 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - Unreleased
+
+### Added
+
+- A 3D studio on the first page and behind every screen, with a camera intro,
+  spotlights, team intros and a winner ceremony.
+- A question builder laid out like a slide program, with drag and drop.
+- Seven ready-made games: Connect, Who am I?, Blurred picture, Guess the sound,
+  Put in order, Rapid fire and Question grid.
+- HTML questions can reveal hints, change points, run the clock and add scores
+  ([guide](docs/html-questions.md)).
+- Individuals as well as teams, with photos, a choice of players at the table and
+  an optional About team text.
+- The first player raises a hand when their team buzzes.
+- A theme's background picture hangs behind the teams.
+
+### Changed
+
+- The theme builder is new: live preview, Surprise me, and a warning with a fix
+  when text can't be read. The default look is now Midnight.
+- The demo is The Great India Quiz, opened from an ordinary quiz package.
+- HTML questions run in a sandbox. Pages that reached into the app itself must
+  use the `qnahut` link instead.
+
+### Fixed
+
+- Text beside a picture no longer spills off the board, and long team names fit
+  on their tables.
+
 ## [1.1.0] - 2026-12-23
 
 ### Security

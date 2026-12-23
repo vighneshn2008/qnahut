@@ -12,7 +12,7 @@ function loadSessionTheme() {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (!raw) return DEFAULT_THEME;
     const saved = JSON.parse(raw);
-    // Before 1.2 the default look was saved like a choice; move it to the new one.
+    // Before 2.0 the default look was saved like a choice; move it to the new one.
     if (!saved.effects && saved.name === 'Cyber Arena') return DEFAULT_THEME;
     return mergeTheme(saved);
   } catch {

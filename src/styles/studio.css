@@ -944,6 +944,7 @@ input[type='range'] {
 
 .team-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   padding: 12px 14px;
@@ -1025,6 +1026,48 @@ input[type='range'] {
   align-items: center;
   gap: 4px;
   min-height: 44px;
+}
+
+.team-about {
+  flex: 1 0 100%;
+}
+
+.team-about-toggle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.team-about-toggle svg {
+  flex: none;
+  transition: rotate 0.2s ease;
+}
+
+.team-about-toggle[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+
+.team-about-toggle span {
+  overflow: hidden;
+  margin-left: 6px;
+  color: color-mix(in srgb, var(--color-text-muted) 60%, var(--color-text-primary));
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.team-about .textarea {
+  width: 100%;
+  margin-top: 6px;
 }
 
 .team-dot {
@@ -2705,6 +2748,29 @@ textarea.slide-body:focus {
 
 .show-name.is-long {
   font-size: min(4.8vw, 10vh);
+}
+
+.show-about {
+  max-width: 38em;
+  max-height: 46vh;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: min(2vw, 3.7vh);
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.show-about.is-long {
+  font-size: min(1.6vw, 3vh);
+}
+
+.has-about .show-name {
+  font-size: min(5.4vw, 11vh);
+}
+
+.has-about .show-photo {
+  width: 20vh;
+  height: 20vh;
 }
 
 .show-photo {

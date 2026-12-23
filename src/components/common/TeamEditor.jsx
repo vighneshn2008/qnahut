@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
-import { Camera, Plus, Trash2, User, Users, X } from 'lucide-react';
+import { Camera, ChevronRight, Plus, Trash2, User, Users, X } from 'lucide-react';
 import { createTeam, uniqueTeamCode } from '../../utils/quizFactory.js';
 import { squarePhoto } from '../../utils/photo.js';
 import Button from './Button.jsx';
 import CommitInput from './CommitInput.jsx';
+
+/** About as much as a room can read while the team waves. */
+const ABOUT_LENGTH = 500;
 
 /**
  * The list of teams, used in the setup wizard and during the quiz.
@@ -71,6 +74,7 @@ function TeamRow({ team, showStatus, canRemove, onPatch, onPhoto, onRemove }) {
   const photoRef = useRef(null);
   const solo = team.kind === 'solo';
   const Icon = solo ? User : Users;
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   return (
     <li className="team-row">
@@ -156,6 +160,32 @@ function TeamRow({ team, showStatus, canRemove, onPatch, onPhoto, onRemove }) {
         >
           <Trash2 size={17} aria-hidden="true" />
         </Button>
+      </div>
+
+      <div className="team-about">
+        <button
+          type="button"
+          className="team-about-toggle"
+          aria-expanded={aboutOpen}
+          onClick={() => setAboutOpen((open) => !open)}
+        >
+          <ChevronRight size={16} aria-hidden="true" />
+          About team
+          {!aboutOpen && team.about && <span>{team.about}</span>}
+        </button>
+        {aboutOpen && (
+          <CommitInput
+            multiline
+            autoFocus
+            className="textarea"
+            rows={4}
+            maxLength={ABOUT_LENGTH}
+            aria-label={`About ${team.name}`}
+            placeholder="A few lines for the big screen when this team is introduced. Leave empty to skip."
+            value={team.about || ''}
+            onCommit={(about) => onPatch({ about })}
+          />
+        )}
       </div>
     </li>
   );

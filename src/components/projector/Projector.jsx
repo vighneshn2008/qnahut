@@ -21,6 +21,8 @@ import TeamStage from '../stage/TeamStage.jsx';
 
 const BUZZ_MOMENT_MS = 2600;
 const INTRO_MS = 3600;
+/** A team with an About text stays longer, so the room can read it. */
+const introMs = (team) => INTRO_MS + (team.about ? 1500 + team.about.length * 45 : 0);
 const MEDIA_TYPES = ['image', 'video', 'image-only', 'video-only'];
 const isVideo = (question) => question.type === 'video' || question.type === 'video-only';
 const timerSeconds = (timer) => timerSecondsLeft(timer, serverNow());
@@ -300,31 +302,26 @@ function LobbyView({ quiz }) {
 }
 
 function IntroView({ quiz, teamId, onTeam }) {
-  const idsRef = useRef(quiz.teams.map((team) => team.id));
+  const visitsRef = useRef(quiz.teams.map((team) => ({ id: team.id, ms: introMs(team) })));
   const [done, setDone] = useState(false);
 
   // One visit per team, then the whole line-up.
   useEffect(() => {
-    const ids = idsRef.current;
-    const timeouts = ids.map((id, i) =>
-      window.setTimeout(
-        () => {
-          onTeam(id);
-          playSting();
-        },
-        1200 + i * INTRO_MS,
-      ),
-    );
-    timeouts.push(
-      window.setTimeout(
-        () => {
-          onTeam(null);
-          setDone(true);
-          playCorrect();
-        },
-        1200 + ids.length * INTRO_MS,
-      ),
-    );
+    const timeouts = [];
+    const at = (ms, action) => timeouts.push(window.setTimeout(action, ms));
+    let time = 1200;
+    visitsRef.current.forEach(({ id, ms }) => {
+      at(time, () => {
+        onTeam(id);
+        playSting();
+      });
+      time += ms;
+    });
+    at(time, () => {
+      onTeam(null);
+      setDone(true);
+      playCorrect();
+    });
     return () => {
       timeouts.forEach((timeout) => window.clearTimeout(timeout));
       onTeam(null);
@@ -340,8 +337,11 @@ function IntroView({ quiz, teamId, onTeam }) {
     );
   }
   return (
-    <div className="show-caption" key={team.id}>
+    <div className={`show-caption ${team.about ? 'has-about' : ''}`} key={team.id}>
       <TeamName name={team.name} photo={team.photo} />
+      {team.about && (
+        <p className={`show-about ${team.about.length > 220 ? 'is-long' : ''}`}>{team.about}</p>
+      )}
     </div>
   );
 }

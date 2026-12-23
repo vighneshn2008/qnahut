@@ -9,7 +9,7 @@
 Questions on the projector, a buzzer on every phone, scores the moment you give them.
 One app, on your own Wi-Fi, with no accounts and no internet.
 
-[Download for Windows](https://github.com/vighneshn2008/qnahut/releases/latest) ·
+[Download for Windows or Mac](https://github.com/vighneshn2008/qnahut/releases/latest) ·
 [Run a quiz](#run-your-first-quiz) ·
 [Guides](#guides) ·
 [For developers](#for-developers)
@@ -28,6 +28,11 @@ app that keeps every screen in step. It is made for clubs, colleges, schools and
 The app isn't signed yet, so Windows may warn you. Choose **More info**, then
 **Run anyway**. If the firewall asks, choose **Allow**, or phones can't join.
 
+**Mac:** download the file ending in `-mac.dmg` from the same
+[latest release](https://github.com/vighneshn2008/qnahut/releases/latest), open it and drag
+QNAHUT to Applications. It runs on Intel and Apple chips. If the Mac refuses to open it,
+go to **System Settings**, then **Privacy & Security**, and choose **Open Anyway**.
+
 **Any computer with [Node.js](https://nodejs.org) 18 or newer:**
 
 ```bash
@@ -43,8 +48,8 @@ Then open `http://localhost:3000`.
 
 ![The home page: a 3D studio above your quizzes](docs/screenshots/13-home.png)
 
-Want a look first? Choose **Try the demo** for The Great India Quiz: 33 questions
-in six rounds, using every kind of question.
+Want a look first? Choose **Try the demo** for The Great India Quiz: 49 questions
+in eleven rounds, with real photos and every kind of question.
 
 1. **Create a quiz.** Name it, add the teams and build the questions.
 2. **Open the big screen** from your desk. The desktop app puts it on the projector.
@@ -70,7 +75,8 @@ Every team sits at its own table, raises a hand when it buzzes and cheers when i
 ![The desk: question, answer, timer, buzzes and scores](docs/screenshots/03-host-dashboard.png)
 
 Everything is on one page: your slides, the question and its answer, the timer, who
-buzzed, and the points. A wrong tap can be undone. After a wrong answer, a question can
+buzzed, and the points. A right or wrong answer has its own sound, and a wrong tap can
+be undone. After a wrong answer, a question can
 pass to the next team or open to the others.
 
 | Key     | What it does             |
@@ -88,20 +94,40 @@ pass to the next team or open to the others.
 | ![Join](docs/screenshots/11-team-join.png) | ![Buzzer](docs/screenshots/09-team-buzzer.png) | ![Buzzed first](docs/screenshots/10-team-buzzed.png) | ![Remote](docs/screenshots/12-remote-control.png) |
 
 The quiz computer decides who was first, never a phone's own clock. Phones never
-receive the questions or the answers. The remote is locked with your password.
+receive the questions or the answers. The remote moves the quiz on and gives points, and
+is locked with your password.
 
 ## What you can ask
 
 Build questions like slides: type on them, drag to reorder, drop in pictures.
 
-- **Text, pictures and video**, beside the question or filling the screen
-- **Seven ready-made games:** Connect, Who am I?, Blurred picture, Guess the sound,
-  Put in order, Rapid fire and Question grid
+- **Text, pictures and video**, beside the question or filling the screen. Paste a
+  YouTube or Vimeo link and it plays on the big screen only.
+- **Twenty ready-made games**, with no code to write:
+  - **Words:** Multiple choice, Crossword, Unscramble, Match the pairs
+  - **Clues:** Connect, Who am I?, Put in order
+  - **Pictures, films and sounds:** Blurred picture, Zoom out, Behind the tiles, Guess
+    the shadow, Memory test, Stop the film, Guess the sound
+  - **Party:** Top answers, Closest number, Spin the wheel, Pick a box, Rapid fire,
+    Question grid
 - **Slides** for rounds, information and full-screen pictures
 - **Your own HTML**, for anything else
 
 Each question has its own rules, timer and points, with negative marking and partial
-credit if you want them. Teams can also type answers instead of buzzing.
+credit if you want them. **Teams answer by** decides how a question is played:
+
+- **Buzzing:** the first team to press answers. After a wrong answer the question can
+  pass to the next team, or open to the others for fewer points.
+- **Typing:** every team writes an answer on its phone, and any number can be right.
+- **Pounce, then bounce:** a team that is sure types a secret answer first, for bigger
+  points and a bigger loss. The big screen shows who has pounced, never what they
+  wrote. Then the question goes to the teams that waited.
+
+### Turn a PPT into a quiz
+
+Choose **From PPT** on the home page and copy the request. Give it to any AI
+chat together with your slides, then paste the answer back. You get the questions,
+answers, rounds and points, and a theme to match.
 
 ## Make it yours
 
@@ -113,7 +139,7 @@ credit if you want them. Teams can also type answers instead of buzzing.
 ## Save it like any document
 
 A whole quiz, with its pictures, theme and scores, is one `.qnahut` file. Press
-`Ctrl` + `S` to save. Close with unsaved changes and QNAHUT asks: Save, Don't save or
+`Ctrl` + `S` to save (`Cmd` + `S` on a Mac). Close with unsaved changes and QNAHUT asks: Save, Don't save or
 Cancel. In the desktop app, double-click a file to open it. The password is never
 stored in the file.
 
@@ -122,7 +148,7 @@ so if you open it again they are back in with the same codes and nothing to scan
 
 ## Guides
 
-- [Make your own question type](docs/question-types.md), with a [full list](docs/html-questions.md) of what a question can do
+- [Question types](docs/question-types.md): every ready-made game, how to make your own, and 17 examples
 - [Make your own theme](docs/themes.md)
 - [Connect your own hardware](docs/physical-buzzers.md) as a buzzer, over WebSocket
 
@@ -144,31 +170,32 @@ can use another port if you set `QNAHUT_PORT`.
 
 **Updates**
 
-The desktop app looks for a new version when no quiz is open, and installs it only
-when you say so. Version 2.0.0 can't do this yet, so download the next one by hand.
+The desktop app looks for a new version when no quiz is open. On Windows it installs it
+when you say so. On a Mac it opens the download page. Version 2.0.0 can't do this yet, so download the next one by hand.
 
 **Is it private?**
 
-Quizzes stay on your computer. Only the desktop app uses the internet, to look for
-updates on GitHub. Traffic on your Wi-Fi isn't encrypted, so use a network you trust.
+Quizzes stay on your computer. The desktop app uses the internet to look for updates on
+GitHub, and so does a question that plays a video from YouTube or Vimeo. Traffic on your Wi-Fi isn't encrypted, so use a network you trust.
 
 ## For developers
 
 React 18, Redux Toolkit and Vite, with three.js for the studio, a small Node server
 using `ws`, and Electron for the desktop app. There is no database.
 
-| Command                | What it does                               |
-| ---------------------- | ------------------------------------------ |
-| `npm run dev`          | Start the app on port 3000                 |
-| `npm test`             | Run the tests                              |
-| `npm run lint`         | Check the code                             |
-| `npm run format`       | Tidy the formatting                        |
-| `npm run build`        | Build to `dist/`                           |
-| `npm run desktop`      | Build, then open the desktop app           |
-| `npm run desktop:dist` | Build the Windows installer in `release/`  |
-| `npm run site`         | Open the website on port 5190              |
-| `npm run site:build`   | Build the website to `site-dist/`          |
-| `npm run demo:package` | Rebuild the demo quiz from `scripts/demo/` |
+| Command                    | What it does                               |
+| -------------------------- | ------------------------------------------ |
+| `npm run dev`              | Start the app on port 3000                 |
+| `npm test`                 | Run the tests                              |
+| `npm run lint`             | Check the code                             |
+| `npm run format`           | Tidy the formatting                        |
+| `npm run build`            | Build to `dist/`                           |
+| `npm run desktop`          | Build, then open the desktop app           |
+| `npm run desktop:dist`     | Build the Windows installer in `release/`  |
+| `npm run desktop:dist:mac` | Build the Mac app in `release/`, on a Mac  |
+| `npm run site`             | Open the website on port 5190              |
+| `npm run site:build`       | Build the website to `site-dist/`          |
+| `npm run demo:package`     | Rebuild the demo quiz from `scripts/demo/` |
 
 ```
 server/         who may join, buzzes, live updates
@@ -177,7 +204,7 @@ src/live/       ready-made games and the sandbox for HTML questions
 src/state/      the quiz and its rules
 electron/       the desktop app
 site/           the website on GitHub Pages
-scripts/demo/   the demo quiz, its pictures and sounds
+scripts/demo/   the demo quiz, its photos (see photos/CREDITS.md) and sounds
 test/           tests
 ```
 

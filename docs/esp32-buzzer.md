@@ -6,6 +6,9 @@ board, a button and a light. There is nothing to install or switch on in the app
 - [What you need](#what-you-need)
 - [Wiring](#wiring)
 - [Set it up](#set-it-up)
+- [Settings](#settings)
+- [What the light says](#what-the-light-says)
+- [How it works](#how-it-works)
 - [The sketch](#the-sketch)
 - [If it doesn't work](#if-it-doesnt-work)
 
@@ -35,6 +38,24 @@ change `LIGHT_PIN`.
 3. Paste the sketch below and fill in the five lines at the top. For the address
    `http://192.168.1.20:3000/join`, the host is `192.168.1.20` and the port is `3000`.
 4. Give each buzzer its own team code, then upload.
+5. Wait until the light stays on. Press the button, and the team appears on your desk.
+
+## Settings
+
+They are at the top of the sketch.
+
+| Setting           | What it is                                                                     |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `WIFI_NAME`       | The Wi-Fi the quiz computer is on. It has to be 2.4 GHz                        |
+| `WIFI_PASSWORD`   | Its password                                                                   |
+| `QUIZ_HOST`       | The address of the quiz computer, without `http://`                            |
+| `QUIZ_PORT`       | The number after the colon, usually `3000`                                     |
+| `TEAM_CODE`       | The team this buzzer belongs to                                                |
+| `BUTTON_PIN`      | The pin of the button                                                          |
+| `LIGHT_PIN`       | The pin of the light                                                           |
+| `BIGGEST_MESSAGE` | Longer messages are skipped, so they can't fill the memory. Leave it at `4096` |
+
+## What the light says
 
 | Light          | Meaning                                         |
 | -------------- | ----------------------------------------------- |
@@ -44,6 +65,18 @@ change `LIGHT_PIN`.
 | Off            | Another team was first, or you are next in line |
 
 The light also stays on during slides and spoken rounds, when QNAHUT ignores presses.
+
+## How it works
+
+| Part            | What it does                                                                |
+| --------------- | --------------------------------------------------------------------------- |
+| `onPress`       | Runs the moment the button goes down, so a press is never missed            |
+| `joinQuiz`      | Swaps the team code for a key, then opens the live connection               |
+| `readFrame`     | Reads one message, skips the big ones and answers QNAHUT's "are you there?" |
+| `handleMessage` | Remembers the newest `epoch`, and whether your team was first               |
+| `loop`          | Joins again when the connection is lost, sends a press and sets the light   |
+
+Every message is explained in the [hardware guide](physical-buzzers.md#messages-you-get).
 
 ## The sketch
 

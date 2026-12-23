@@ -1,0 +1,92 @@
+<style>
+  .rows {
+    position: relative;
+    width: min(84cqw, 190cqh);
+    height: 78cqh;
+  }
+  .row {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    width: 100%;
+    height: calc(100% / var(--count) - 1.6cqh);
+    padding: 0 2cqw 0 0.8cqh;
+    border-radius: 1.2cqw;
+    background: color-mix(in srgb, var(--void) 45%, var(--raised));
+    font-size: min(2.7cqw, calc(40cqh / var(--count)));
+    font-weight: 600;
+    text-align: left;
+    transition:
+      top 0.9s cubic-bezier(0.4, 1.1, 0.4, 1),
+      background 0.5s ease;
+  }
+  .row b {
+    display: grid;
+    flex: none;
+    place-items: center;
+    height: calc(100% - 1.6cqh);
+    aspect-ratio: 1;
+    border-radius: 0.9cqw;
+    background: var(--accent);
+    color: var(--void);
+    font-family: var(--font-display);
+  }
+  .sorted .row {
+    background: color-mix(in srgb, var(--success) 26%, var(--panel));
+  }
+  .sorted .row b {
+    background: var(--success);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="rows" id="rows"></div>
+</div>
+<div data-host>
+  <p>Right order: <strong id="letters"></strong></p>
+</div>
+<script>
+  const items = (qnahut.data.items || []).map(({ text }) => text);
+  const rows = document.getElementById('rows');
+  rows.style.setProperty('--count', Math.max(items.length, 3));
+
+  // Mixed the same way on every screen: the order comes from the question's id.
+  let seed = [...qnahut.question.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7);
+  const random = () => {
+    seed = (seed * 48271 + 11) % 2147483647;
+    return seed / 2147483647;
+  };
+  seed %= 2147483647;
+  const mixed = items.map((_, i) => i);
+  for (let i = mixed.length - 1; i > 0; i -= 1) {
+    const other = Math.floor(random() * (i + 1));
+    [mixed[i], mixed[other]] = [mixed[other], mixed[i]];
+  }
+  // Never start in the right order.
+  if (mixed.every((item, place) => item === place)) mixed.push(mixed.shift());
+
+  const letterOf = (item) => String.fromCharCode(65 + mixed.indexOf(item));
+  document.getElementById('letters').textContent = items.map((_, i) => letterOf(i)).join(', ');
+
+  const lines = items.map((text, item) => {
+    const badge = h('b', '', letterOf(item));
+    const line = h('div', 'row', badge, h('span', '', text));
+    rows.append(line);
+    return { line, badge, item };
+  });
+
+  qnahut.setup({ showsAnswer: true });
+
+  qnahut.onChange(({ revealed, question }) => {
+    say(document.getElementById('title'), question.text);
+    rows.classList.toggle('sorted', revealed);
+    lines.forEach(({ line, badge, item }) => {
+      const place = revealed ? item : mixed.indexOf(item);
+      line.style.top = `calc(${place} * 100% / var(--count))`;
+      line.style.transitionDelay = revealed ? `${item * 0.12}s` : '0s';
+      badge.textContent = revealed ? item + 1 : letterOf(item);
+    });
+  });
+</script>

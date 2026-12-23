@@ -1,0 +1,96 @@
+<style>
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2.4cqh 1.6cqw;
+    width: 96cqw;
+  }
+  .card {
+    width: calc((100% - (var(--columns) - 1) * 1.6cqw) / var(--columns));
+    max-width: 30cqw;
+    height: calc((74cqh - (var(--rows) - 1) * 2.4cqh) / var(--rows));
+    perspective: 120cqw;
+  }
+  .inner {
+    position: relative;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.8s cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
+  .card.open .inner {
+    transform: rotateY(180deg);
+  }
+  .face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1cqw;
+    overflow: hidden;
+    border-radius: 1.6cqw;
+    backface-visibility: hidden;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .back {
+    background: color-mix(in srgb, var(--void) 60%, var(--raised));
+    color: color-mix(in srgb, var(--text) 35%, transparent);
+    font-size: min(7cqw, 20cqh);
+  }
+  .front {
+    transform: rotateY(180deg);
+    background: var(--text);
+    color: var(--void);
+    font-size: min(calc(11cqw / var(--columns)), 11cqh);
+  }
+  .front.picture {
+    padding: 0;
+  }
+  .front img {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    object-fit: contain;
+  }
+</style>
+<div class="stage" id="stage">
+  <h2 id="title"></h2>
+  <div class="cards" id="cards"></div>
+</div>
+<script>
+  const clues = qnahut.data.clues || [];
+  const rows = clues.length > 5 ? 2 : 1;
+  const holder = document.getElementById('cards');
+  holder.style.setProperty('--rows', rows);
+  holder.style.setProperty('--columns', Math.max(2, Math.ceil(clues.length / rows)));
+
+  const cards = clues.map(({ text, image }, i) => {
+    const front = h('div', image ? 'face front picture' : 'face front');
+    if (image) front.append(Object.assign(new Image(), { src: image, alt: text || '' }));
+    else front.append(text);
+    const card = h('div', 'card', h('div', 'inner', h('div', 'face back', `${i + 1}`), front));
+    holder.append(card);
+    return card;
+  });
+
+  qnahut.setup({
+    steps: clues.length,
+    stepName: 'clue',
+    points: fallingPoints(clues.length),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    cards.forEach((card, i) => {
+      card.style.transitionDelay = `${i * 0.1}s`;
+      card.classList.toggle('open', revealed || i < step);
+    });
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

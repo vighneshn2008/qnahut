@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
+import { PRESETS, finishPreset, presetProblem, startPreset } from '../src/live/presets.js';
 import { currentPoints } from '../src/state/live.js';
 import { createDemoQuiz } from '../src/data/demoQuiz.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
@@ -142,4 +143,14 @@ test('setup refuses nonsense and does not change anything twice', () => {
   assert.equal(state.live.points, null);
   assert.equal(state.live.keep, false);
   assert.equal(setup(state, { steps: 9999 }), state);
+});
+
+test('every ready-made question has a working example', () => {
+  for (const [key, preset] of Object.entries(PRESETS)) {
+    const blank = createQuestion(startPreset(key));
+    assert.notEqual(presetProblem(blank), '', `${key} should not save while empty`);
+    const form = { ...blank, ...preset.example() };
+    assert.equal(presetProblem(form), '', key);
+    assert.ok(finishPreset(form).data);
+  }
 });

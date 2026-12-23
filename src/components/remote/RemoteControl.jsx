@@ -4,7 +4,10 @@ import { useQuiz } from '../../context/QuizContext.jsx';
 import { PROJECTOR_VIEWS } from '../../data/projectorViews.js';
 import { formatTime, ordinal } from '../../utils/format.js';
 import { loginAsHost } from '../../utils/sync.js';
+import { usesFrame } from '../../live/frameDocument.js';
 import Button from '../common/Button.jsx';
+import LiveFrame from '../common/LiveFrame.jsx';
+import StepControls from '../common/StepControls.jsx';
 
 export default function RemoteControl() {
   const {
@@ -117,12 +120,17 @@ export default function RemoteControl() {
           <span>{question?.isSlide ? 'Slide' : question?.roundName || 'Question'}</span>
           <span>{question ? `${index + 1} of ${questions.length}` : 'No questions'}</span>
         </div>
-        {question?.text && <p className="remote-question">{question.text}</p>}
+        {usesFrame(question) ? (
+          <LiveFrame question={question} role="host" revealed={showingAnswer} />
+        ) : (
+          question?.text && <p className="remote-question">{question.text}</p>
+        )}
         {question?.answer && (
           <p className="now-answer">
             <span>Answer</span> {question.answer}
           </p>
         )}
+        <StepControls />
       </section>
 
       {buzzer.order.length > 0 && (

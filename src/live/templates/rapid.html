@@ -1,0 +1,125 @@
+<style>
+  .count {
+    margin: 0 0 4cqh;
+    font-size: min(2.3cqw, 7cqh);
+    opacity: 0.8;
+  }
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8cqw;
+    margin-top: 7cqh;
+  }
+  .marks i {
+    width: 2.2cqw;
+    height: 2.2cqw;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text) 16%, transparent);
+    transition: background 0.3s ease;
+  }
+  .marks i.right {
+    background: var(--success);
+  }
+  .marks i.wrong {
+    background: var(--danger);
+  }
+</style>
+<div class="stage">
+  <p class="count" id="count"></p>
+  <h1 id="line"></h1>
+  <div class="marks" id="marks"></div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  /* state: { teamId, playing, marks: ['right' | 'wrong', …], done } */
+  const items = qnahut.data.items || [];
+  const { points, wrong } = qnahut.question;
+  const count = document.getElementById('count');
+  const line = document.getElementById('line');
+  const controls = document.getElementById('controls');
+  const dots = items.map(() => {
+    const dot = h('i');
+    document.getElementById('marks').append(dot);
+    return dot;
+  });
+
+  qnahut.setup({ holdClock: true, keep: true, buzzers: false });
+
+  function mark(result) {
+    const { teamId, marks = [] } = qnahut.state;
+    const next = [...marks, result];
+    // The question on screen when time runs out still counts, then it is over.
+    const done = next.length === items.length || qnahut.seconds === 0;
+    const change = result === 'right' ? points : wrong;
+    if (change) qnahut.addScore(teamId, change, 'rapid fire');
+    if (done) qnahut.pauseTimer();
+    qnahut.setState({ marks: next, done });
+  }
+
+  function start() {
+    qnahut.setState({ playing: true, marks: [], done: false });
+    if (!qnahut.running) qnahut.startTimer();
+  }
+
+  function again() {
+    qnahut.setState({ teamId: null, playing: false, marks: [], done: false });
+    qnahut.resetTimer();
+  }
+
+  function draw() {
+    const { state, teams, seconds } = qnahut;
+    const { teamId, playing, marks = [], done } = state;
+    const team = teams.find(({ id }) => id === teamId);
+    const right = marks.filter((result) => result === 'right').length;
+    const item = items[marks.length];
+    const over = playing && (done || !item || (qnahut.isHost ? false : seconds === 0));
+
+    dots.forEach((dot, i) => {
+      dot.className = marks[i] || '';
+    });
+    document.getElementById('marks').hidden = !playing;
+    count.hidden = !team;
+
+    if (!team) say(line, qnahut.question.text || 'Rapid fire');
+    else if (!playing) {
+      count.textContent = 'Get ready';
+      say(line, team.name);
+    } else if (over) {
+      count.textContent = team.name;
+      say(line, `${right} right out of ${items.length}`, 'answer');
+    } else {
+      count.textContent = `${team.name} · ${marks.length + 1} of ${items.length}`;
+      say(line, item.q);
+    }
+
+    if (!qnahut.isHost) return;
+    // Rebuilt only when it changes, so a button never moves mid-click.
+    const mode = [team?.id, playing, over, marks.length, !team && teams.map((t) => t.name)].join();
+    if (controls.dataset.mode === mode) return;
+    controls.dataset.mode = mode;
+    if (!team) {
+      const choices = teams.map(({ id, name }) =>
+        button(name, () => qnahut.setState({ teamId: id })),
+      );
+      controls.replaceChildren(h('p', '', 'Whose turn is it?'), ...choices);
+    } else if (!playing) {
+      controls.replaceChildren(button('Start the clock', start, 'main'), button('Back', again));
+    } else if (over) {
+      controls.replaceChildren(button('Play again', again));
+    } else {
+      controls.replaceChildren(
+        h('p', '', 'Answer: ', h('strong', '', item.a || 'not entered')),
+        button('Right', () => mark('right'), 'right'),
+        button(wrong ? 'Wrong' : 'Wrong or pass', () => mark('wrong'), 'wrong'),
+      );
+    }
+  }
+
+  qnahut.onChange(draw);
+  qnahut.onTick(({ isHost, running, state }) => {
+    // The desk's own Start button, or Space, starts the round as well.
+    if (isHost && running && state.teamId && !state.playing) start();
+    else draw();
+  });
+</script>

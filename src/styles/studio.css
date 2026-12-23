@@ -1553,6 +1553,160 @@ input[type='range'] {
   }
 }
 
+/* ---- HTML questions and ready-made games ---- */
+.live-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color-scheme: dark;
+}
+
+.show-board-body .live-frame {
+  flex: 1;
+  min-height: 0;
+}
+
+.show-frame-filled {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--color-bg-void);
+}
+
+.show-frame-filled .live-frame {
+  height: 100%;
+}
+
+.show-behind {
+  visibility: hidden;
+}
+
+.show-worth {
+  margin: 0 auto 0 1vw;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.7vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  animation: viewFadeIn 0.5s ease;
+}
+
+.step-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step-controls p {
+  display: grid;
+  flex: 1;
+  color: var(--color-text-primary);
+}
+
+.step-controls span {
+  color: var(--color-accent-primary);
+}
+
+.form-hint {
+  color: color-mix(in srgb, var(--color-text-muted) 70%, var(--color-text-primary));
+  text-align: right;
+}
+
+.preset-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 6px 0;
+}
+
+.preset-about p {
+  flex: 1 1 260px;
+}
+
+.preset-about a {
+  color: var(--color-accent-primary);
+}
+
+.preset-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.preset-rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-rows .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.preset-pair {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preset-pair .input {
+  width: 100%;
+}
+
+.preset-picture {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+
+.preset-picture img {
+  height: 64px;
+  max-width: 140px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.preset-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin-bottom: 10px;
+  border-radius: var(--radius);
+}
+
+.input.preset-number {
+  width: 140px;
+}
+
+.preset-topic {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-bg-raised) 45%, transparent);
+}
+
+.preset-topic .order-number {
+  min-width: 2.2em;
+}
+
+@media (max-width: 700px) {
+  .preset-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---- The big screen ---- */
 .team-stage {
   display: block;

@@ -1,0 +1,169 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* 1rem follows the size of the board, so one design fits every screen. */
+  font-size: min(2.1vw, 5vh);
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+html[data-role='screen'] body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100vh;
+  overflow: hidden;
+  text-align: center;
+}
+
+html[data-role='host'] {
+  /* The desk makes the frame as tall as its content. */
+  overflow: hidden;
+  font-size: 2.1vw;
+}
+
+html[data-role='host'] body {
+  text-align: center;
+}
+
+html[data-role='screen'] [data-host],
+[data-off],
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 0.5em;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.6rem;
+}
+
+h2 {
+  font-size: 1.7rem;
+}
+
+p,
+li {
+  font-size: 1.4rem;
+}
+
+img,
+video {
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 0.6rem;
+}
+
+[data-step],
+[data-answer] {
+  animation: arrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+[data-answer] {
+  color: var(--success);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+
+/* The quiz master's buttons: a readable size on the desk and on a phone. */
+[data-host] {
+  font-size: 16px;
+}
+
+div[data-host] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 2px 4px;
+}
+
+[data-host] p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 17px;
+}
+
+[data-host] p strong {
+  color: var(--success);
+}
+
+button {
+  font: 600 16px var(--font-body);
+}
+
+[data-host] button,
+button[data-host] {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+[data-host] button:hover {
+  filter: brightness(1.2);
+}
+
+[data-host] button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-host] button.right {
+  background: var(--success);
+  color: var(--void);
+}
+
+[data-host] button.wrong {
+  background: var(--danger);
+  color: #fff;
+}
+
+[data-host] button.main {
+  background: var(--accent);
+  color: var(--void);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

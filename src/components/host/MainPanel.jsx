@@ -20,6 +20,9 @@ import { formatTime } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import LiveFrame from '../common/LiveFrame.jsx';
+import StepControls from '../common/StepControls.jsx';
+import { usesFrame } from '../../live/frameDocument.js';
 
 const FULLSCREEN_TYPES = ['image', 'video', 'image-only', 'video-only', 'html'];
 
@@ -73,7 +76,12 @@ export default function MainPanel({ onManageQuestions }) {
       </div>
 
       <div key={question.id} className="now-question">
-        <Preview question={question} />
+        {usesFrame(question) ? (
+          <LiveFrame question={question} role="host" revealed={showingAnswer} />
+        ) : (
+          <Preview question={question} />
+        )}
+        <StepControls />
         {!isSlide && question.answer && (
           <p className="now-answer">
             <span>Answer</span> {question.answer}

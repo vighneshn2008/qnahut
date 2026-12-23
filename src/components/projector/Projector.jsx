@@ -3,12 +3,15 @@ import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
+import { usesFrame } from '../../live/frameDocument.js';
+import { currentPoints, liveOf } from '../../state/live.js';
 import { questionDuration, timerSecondsLeft } from '../../state/quizReducer.js';
 import { formatTime, ordinal } from '../../utils/format.js';
 import { serverNow } from '../../utils/sync.js';
 import { playBuzz, playCorrect, playDrumRoll, playFanfare, playSting } from '../../utils/sound.js';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import LiveFrame from '../common/LiveFrame.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 
 /**
@@ -61,7 +64,10 @@ function Show({ quiz }) {
 
   const view = resolveView(quiz);
   const question = quiz.questions[quiz.currentQuestionIndex];
-  const isBoard = view === 'question' || view === 'slide';
+  const framed = view === 'question' || view === 'answer' ? usesFrame(question) : false;
+  // Some HTML questions reveal the answer on their own board.
+  const drawsAnswer = framed && view === 'answer' && liveOf(quiz).showsAnswer;
+  const isBoard = view === 'question' || view === 'slide' || drawsAnswer;
   const fillsScreen =
     isBoard &&
     (question.type === 'image-slide' ||
@@ -91,8 +97,19 @@ function Show({ quiz }) {
 
   const no3d = stage === null;
   let content;
-  if (focusId && view !== 'intro' && view !== 'buzzer') {
+  const buzzMoment = Boolean(focusId) && view !== 'intro' && view !== 'buzzer';
+  if (buzzMoment && !framed) {
     content = <BuzzMoment team={announced} />;
+  } else if (framed && (view === 'question' || drawsAnswer)) {
+    // Kept in place behind a buzz, so its animations and sound don't start over.
+    content = (
+      <>
+        <div className={buzzMoment ? 'show-behind' : undefined}>
+          <QuestionView key={question.id} quiz={quiz} question={question} revealed={drawsAnswer} />
+        </div>
+        {buzzMoment && <BuzzMoment team={announced} />}
+      </>
+    );
   } else {
     switch (view) {
       case 'lobby':
@@ -339,12 +356,15 @@ function SlideView({ question }) {
   );
 }
 
-function QuestionView({ quiz, question }) {
-  const hidden = isHidden(quiz, question);
+function QuestionView({ quiz, question, revealed = false }) {
+  const hidden = revealed ? '' : isHidden(quiz, question);
+  const framed = usesFrame(question);
+  const frame = framed && <LiveFrame question={question} role="screen" revealed={revealed} />;
   const isHtml = question.type === 'html';
   const hasMedia = MEDIA_TYPES.includes(question.type);
 
   if (!hidden && question.fullscreenMedia) {
+    if (framed) return <div className="show-frame-filled question-enter">{frame}</div>;
     if (isHtml) {
       return (
         <HtmlBlock
@@ -361,14 +381,20 @@ function QuestionView({ quiz, question }) {
     .filter((item) => !item.isSlide).length;
   const winner = quiz.teams.find((team) => team.id === quiz.buzzer?.order[0]?.teamId);
   const showsText = Boolean(question.text) && !isHtml;
+  const points = currentPoints(quiz);
 
   return (
-    <section className="show-board question-enter">
+    <section className={`show-board question-enter ${revealed ? 'show-board-answer' : ''}`}>
       <div className="show-board-top">
         <span className="show-tag">
           {question.tiebreaker ? 'Tiebreaker' : `Question ${number}`}
           {question.roundName && <small>{question.roundName}</small>}
         </span>
+        {liveOf(quiz).points && (
+          <span key={points.right} className="show-worth">
+            {points.right} points
+          </span>
+        )}
         {quiz.modes.projectorTimer !== false && <Clock quiz={quiz} />}
       </div>
       {hidden ? (
@@ -379,7 +405,8 @@ function QuestionView({ quiz, question }) {
         </div>
       ) : (
         <div className={`show-board-body ${hasMedia && showsText ? 'is-split' : ''}`}>
-          {isHtml && <HtmlBlock html={question.htmlContent} className="show-html" />}
+          {frame}
+          {isHtml && !framed && <HtmlBlock html={question.htmlContent} className="show-html" />}
           {showsText && <h1 className={textSize(question.text)}>{question.text}</h1>}
           {hasMedia && <Media question={question} />}
         </div>

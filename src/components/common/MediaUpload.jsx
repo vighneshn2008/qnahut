@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import Button from './Button.jsx';
 
-function readFileAsDataUrl(file) {
+export function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);

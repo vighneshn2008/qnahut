@@ -1,5 +1,6 @@
 import { uid } from '../utils/id.js';
 import { applySetup, emptyLive, liveOf, mergeLiveState } from './live.js';
+import { insertItem, moveItem } from './runningOrder.js';
 import { hasDuplicateTeamIdentifiers } from '../utils/quizFactory.js';
 
 export const initialQuizState = null;
@@ -71,6 +72,17 @@ function withQuestions(state, questions, now) {
   return { ...next, timer: { ...next.timer, running: false, endsAt: null } };
 }
 
+/** What an HTML question's page is built from. */
+const FRAME_FIELDS = [
+  'htmlContent',
+  'preset',
+  'data',
+  'text',
+  'answer',
+  'pointsCorrect',
+  'pointsWrong',
+];
+
 const roundScore = (value) => Math.round(value * 100) / 100;
 
 export function quizReducer(state = initialQuizState, action) {
@@ -134,8 +146,13 @@ export function quizReducer(state = initialQuizState, action) {
     case 'UPDATE_THEME':
       return { ...state, theme: action.payload };
 
-    case 'ADD_QUESTION':
-      return { ...state, questions: [...state.questions, action.payload] };
+    case 'ADD_QUESTION': {
+      const { item, index } = action.payload;
+      const questions = insertItem(state.questions, item, index);
+      // The first item of an empty quiz goes on screen; any other waits its turn.
+      if (state.questions.length === 0) return { ...state, questions };
+      return withQuestions(state, questions, action.now);
+    }
 
     case 'UPDATE_QUESTION':
       return {
@@ -145,7 +162,7 @@ export function quizReducer(state = initialQuizState, action) {
           const { patch } = action.payload;
           const next = { ...q, ...patch };
           // A new edit number tells open frames to load the changed content.
-          if ('htmlContent' in patch || 'data' in patch) next.edit = (q.edit || 0) + 1;
+          if (FRAME_FIELDS.some((field) => field in patch)) next.edit = (q.edit || 0) + 1;
           return next;
         }),
       };
@@ -158,13 +175,8 @@ export function quizReducer(state = initialQuizState, action) {
       );
 
     case 'MOVE_QUESTION': {
-      const { id, direction } = action.payload;
-      const index = state.questions.findIndex((q) => q.id === id);
-      const swapWith = index + direction;
-      if (index < 0 || swapWith < 0 || swapWith >= state.questions.length) return state;
-      const questions = [...state.questions];
-      [questions[index], questions[swapWith]] = [questions[swapWith], questions[index]];
-      return withQuestions(state, questions, action.now);
+      const questions = moveItem(state.questions, action.payload.id, action.payload.to);
+      return questions === state.questions ? state : withQuestions(state, questions, action.now);
     }
 
     case 'GOTO_QUESTION': {

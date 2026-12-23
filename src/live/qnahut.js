@@ -16,7 +16,9 @@
 
   function ask(name, ...args) {
     // The big screen runs the same script, so it stays quiet instead of failing.
-    if (isHost) window.parent.postMessage({ qnahut: name, args }, '*');
+    // The question builder's preview only wants to know the steps and points.
+    if (isHost || (boot.preview && name === 'setup'))
+      window.parent.postMessage({ qnahut: name, args }, '*');
   }
 
   const qnahut = {

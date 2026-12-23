@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
-import { PRESETS, finishPreset, presetProblem, startPreset } from '../src/live/presets.js';
+import { PRESETS, presetAnswer, presetProblem, startPreset } from '../src/live/presets.js';
+import { insertItem, moveItem, roundAt } from '../src/state/runningOrder.js';
 import { currentPoints } from '../src/state/live.js';
 import { createDemoQuiz } from '../src/data/demoQuiz.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
@@ -41,9 +42,10 @@ test('reordering and deleting keep the same question on screen', () => {
   const [first, current] = start.questions;
   const moved = run(start, {
     type: 'MOVE_QUESTION',
-    payload: { id: current.id, direction: -1 },
+    payload: { id: current.id, to: 2 },
     now: 0,
   });
+  assert.equal(moved.currentQuestionIndex, 2);
   assert.equal(moved.questions[moved.currentQuestionIndex].id, current.id);
   const deleted = run(start, { type: 'DELETE_QUESTION', payload: first.id, now: 0 });
   assert.equal(deleted.questions[deleted.currentQuestionIndex].id, current.id);
@@ -151,6 +153,31 @@ test('every ready-made question has a working example', () => {
     assert.notEqual(presetProblem(blank), '', `${key} should not save while empty`);
     const form = { ...blank, ...preset.example() };
     assert.equal(presetProblem(form), '', key);
-    assert.ok(finishPreset(form).data);
+    assert.equal(typeof presetAnswer(form), 'string');
   }
+});
+
+test('a question added before the one on screen does not change the screen', () => {
+  const start = { ...make(), currentQuestionIndex: 1 };
+  const item = createQuestion({ text: 'New' });
+  const added = run(start, { type: 'ADD_QUESTION', payload: { item, index: 0 }, now: 0 });
+  assert.equal(added.questions[0].id, item.id);
+  assert.equal(added.currentQuestionIndex, 2);
+});
+
+test('items move to where they are dropped, in both directions', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const order = (list) => list.map(({ id }) => id).join('');
+  assert.equal(order(moveItem(items, 'a', 2)), 'bcad');
+  assert.equal(order(moveItem(items, 'd', 1)), 'adbc');
+  assert.equal(order(moveItem(items, 'a', 99)), 'bcda');
+  assert.equal(moveItem(items, 'b', 1), items);
+  assert.equal(order(insertItem(items, { id: 'x' }, 1)), 'axbcd');
+});
+
+test('a new question joins its round, and one after a round title starts the next', () => {
+  const items = [createQuestion({ round: 2, roundName: 'Music' }), createSlide('round-header')];
+  assert.deepEqual(roundAt(items, 1), { round: 2, roundName: 'Music' });
+  assert.deepEqual(roundAt(items, 2), { round: 3, roundName: '' });
+  assert.deepEqual(roundAt([], 0), { round: 1, roundName: '' });
 });

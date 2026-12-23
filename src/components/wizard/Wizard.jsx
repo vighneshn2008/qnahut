@@ -50,7 +50,13 @@ function readInitialDraft() {
 const STEPS = [
   { key: 'basics', label: 'Basics', title: 'Name your quiz', Component: StepBasics },
   { key: 'teams', label: 'Teams', title: 'Who is playing?', Component: StepTeams },
-  { key: 'questions', label: 'Questions', title: 'Add your questions', Component: StepQuestions },
+  {
+    key: 'questions',
+    label: 'Questions',
+    title: 'Add your questions',
+    Component: StepQuestions,
+    wide: true,
+  },
   { key: 'review', label: 'Ready', title: 'Ready to go', Component: StepReview },
 ];
 
@@ -67,10 +73,10 @@ export default function Wizard() {
   }, []);
 
   function updateDraft(patch) {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    setDraft((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }));
   }
 
-  const { Component, title } = STEPS[stepIndex];
+  const { Component, title, wide } = STEPS[stepIndex];
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === STEPS.length - 1;
   const hasBasics = draft.name.trim().length > 0 && draft.hostPassword.trim().length > 0;
@@ -92,7 +98,7 @@ export default function Wizard() {
   }
 
   return (
-    <main className="wizard">
+    <main className={`wizard ${wide ? 'is-wide' : ''}`}>
       <ol className="wizard-steps">
         {STEPS.map((step, index) => (
           <li key={step.key}>

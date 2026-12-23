@@ -277,10 +277,10 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       updateTheme: (payload) => {
         if (roleRef.current === 'host') dispatch({ type: 'UPDATE_THEME', payload });
       },
-      addQuestion: (payload) => dispatch({ type: 'ADD_QUESTION', payload }),
+      addQuestion: (item, index) => dispatchNow('ADD_QUESTION', { item, index }),
       updateQuestion: (id, patch) => dispatch({ type: 'UPDATE_QUESTION', payload: { id, patch } }),
       deleteQuestion: (id) => dispatchNow('DELETE_QUESTION', id),
-      moveQuestion: (id, direction) => dispatchNow('MOVE_QUESTION', { id, direction }),
+      moveQuestion: (id, to) => dispatchNow('MOVE_QUESTION', { id, to }),
       gotoQuestion: (index) => dispatchNow('GOTO_QUESTION', index),
       nextQuestion: () => dispatchNow('NEXT_QUESTION'),
       prevQuestion: () => dispatchNow('PREV_QUESTION'),

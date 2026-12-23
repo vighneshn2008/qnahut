@@ -251,9 +251,8 @@ export function presetProblem({ preset: key, data, answer }) {
   return preset.problem(preset.clean(data), answer || '');
 }
 
-/** Drops empty rows and fills in the answer the desk shows. */
-export function finishPreset(form) {
-  const preset = PRESETS[form.preset];
-  const data = preset.clean(form.data);
-  return { ...form, data, answer: preset.answer ? preset.answer(data) : form.answer };
+/** The answer the desk shows, for games that work it out from what was filled in. */
+export function presetAnswer({ preset: key, data, answer }) {
+  const preset = PRESETS[key];
+  return preset?.answer ? preset.answer(preset.clean(data)) : answer;
 }

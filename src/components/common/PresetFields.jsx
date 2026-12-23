@@ -20,7 +20,8 @@ export default function PresetFields({ form, patch }) {
       !window.confirm('Replace what you have written with the example?')
     )
       return;
-    patch(preset.example());
+    const { answer = '', ...example } = preset.example();
+    patch({ ...example, answer });
   }
 
   return (
@@ -50,7 +51,7 @@ export default function PresetFields({ form, patch }) {
   );
 }
 
-function FilePicker({ accept, label, icon, read, onChange, onError }) {
+function FilePicker({ accept, label, icon, iconOnly = false, read, onChange, onError }) {
   const inputRef = useRef(null);
 
   async function handleFile(event) {
@@ -66,8 +67,14 @@ function FilePicker({ accept, label, icon, read, onChange, onError }) {
 
   return (
     <>
-      <Button icon={icon} onClick={() => inputRef.current?.click()}>
-        {label}
+      <Button
+        icon={icon}
+        className={iconOnly ? 'btn-icon' : ''}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
+        onClick={() => inputRef.current?.click()}
+      >
+        {!iconOnly && label}
       </Button>
       <input ref={inputRef} type="file" accept={accept} hidden onChange={handleFile} />
     </>
@@ -152,7 +159,8 @@ function CluesEditor({ field, value, onChange, onError }) {
             {field.pictures && (
               <FilePicker
                 accept="image/*"
-                label="Picture"
+                label="Use a picture instead"
+                iconOnly
                 icon={ImageIcon}
                 read={fitPicture}
                 onChange={(image) => set({ image, text: '' })}

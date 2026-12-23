@@ -144,9 +144,10 @@ function launch() {
       } catch (error) {
         dialog.showErrorBox(
           'QNAHUT could not start',
-          error.code === 'EADDRINUSE'
-            ? `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`
-            : error.message,
+          {
+            EADDRINUSE: `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`,
+            EACCES: `Windows or your antivirus blocked port ${appPort}. Allow QNAHUT in your firewall or antivirus and open it again, or set QNAHUT_PORT to a different number.`,
+          }[error.code] || error.message,
         );
         app.quit();
         return;

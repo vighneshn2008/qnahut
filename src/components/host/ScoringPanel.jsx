@@ -1,120 +1,106 @@
 import { useEffect, useRef, useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { ordinal } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 
-function signed(n) {
-  return n > 0 ? `+${n}` : `${n}`;
-}
+const signed = (value) => (value > 0 ? `+${value}` : `${value}`);
 
 export default function ScoringPanel() {
   const { quiz, applyScore, undoScore } = useQuiz();
-  const [customScores, setCustomScores] = useState({});
-  const [popped, setPopped] = useState({});
-  const prevScores = useRef({});
   const question = quiz.questions[quiz.currentQuestionIndex];
-
-  // Flash a quick scale + colour pop whenever a team's score changes.
-  useEffect(() => {
-    quiz.teams.forEach((team) => {
-      const prev = prevScores.current[team.id];
-      if (prev !== undefined && prev !== team.score) {
-        const direction = team.score > prev ? 'up' : 'down';
-        setPopped((p) => ({ ...p, [team.id]: direction }));
-        setTimeout(() => {
-          setPopped((p) => {
-            const next = { ...p };
-            delete next[team.id];
-            return next;
-          });
-        }, 550);
-      }
-      prevScores.current[team.id] = team.score;
-    });
-  }, [quiz.teams]);
-
-  function handleCustom(teamId) {
-    const value = Number(customScores[teamId]);
-    if (!value) return;
-    applyScore(teamId, value, 'custom');
-    setCustomScores((prev) => ({ ...prev, [teamId]: '' }));
-  }
-
-  if (!question) {
-    return (
-      <Panel title="Scoring">
-        <p>Nothing loaded yet.</p>
-      </Panel>
-    );
-  }
-
-  if (question.isSlide) {
-    return (
-      <Panel title="Scoring">
-        <p>This is a slide — nothing to score. Move to the next question when ready.</p>
-      </Panel>
-    );
-  }
+  const canScore = Boolean(question) && !question.isSlide;
+  const last = quiz.scoreEvents.at(-1);
+  const lastTeam = quiz.teams.find((team) => team.id === last?.teamId);
 
   return (
     <Panel
-      title="Scoring"
+      title="Scores"
       action={
-        <Button
-          variant="ghost"
-          icon={Undo2}
-          onClick={undoScore}
-          disabled={quiz.scoreEvents.length === 0}
-        >
-          Undo last
+        <Button variant="ghost" icon={Undo2} onClick={undoScore} disabled={!last}>
+          {lastTeam ? `Undo ${signed(last.delta)} ${lastTeam.name}` : 'Undo'}
         </Button>
       }
     >
-      <div className="stack gap-sm">
+      <ul className="score-list">
         {quiz.teams.map((team) => (
-          <div key={team.id} className="row gap-sm wrap panel-raised" style={{ padding: 10 }}>
-            <span className="grow" style={{ fontSize: 14, fontWeight: 500 }}>
-              {team.name}
-            </span>
-            <span
-              className={`mono badge ${popped[team.id] ? `score-pop score-pop-${popped[team.id]}` : ''}`}
-            >
-              {team.score} pts
-            </span>
-            <Button
-              variant="primary"
-              onClick={() => applyScore(team.id, question.pointsCorrect, 'correct')}
-            >
-              {signed(question.pointsCorrect)}
-            </Button>
-            {question.allowPartial && (
-              <Button
-                variant="warn"
-                onClick={() => applyScore(team.id, question.pointsPartial, 'partial')}
-              >
-                {signed(question.pointsPartial)}
-              </Button>
-            )}
-            <Button onClick={() => applyScore(team.id, 0, 'zero')}>0</Button>
-            <Button
-              variant="danger"
-              onClick={() => applyScore(team.id, question.pointsWrong, 'wrong')}
-            >
-              {signed(question.pointsWrong)}
-            </Button>
-            <input
-              type="number"
-              className="input"
-              placeholder="Custom"
-              style={{ width: 80 }}
-              value={customScores[team.id] || ''}
-              onChange={(e) => setCustomScores((prev) => ({ ...prev, [team.id]: e.target.value }))}
-            />
-            <Button onClick={() => handleCustom(team.id)}>Apply</Button>
-          </div>
+          <ScoreRow
+            key={team.id}
+            team={team}
+            place={quiz.buzzer.order.findIndex((entry) => entry.teamId === team.id)}
+            question={canScore ? question : null}
+            onScore={(delta, label) => applyScore(team.id, delta, label)}
+          />
         ))}
-      </div>
+      </ul>
     </Panel>
   );
+}
+
+function ScoreRow({ team, place, question, onScore }) {
+  const [custom, setCustom] = useState('');
+  const change = useScoreChange(team.score);
+
+  function handleCustom(event) {
+    event.preventDefault();
+    const value = Number(custom);
+    if (!value) return;
+    onScore(value, 'custom');
+    setCustom('');
+  }
+
+  return (
+    <li className={`score-row ${place === 0 ? 'is-first' : ''}`}>
+      <span className="score-name">
+        {team.photo && <img src={team.photo} alt="" />}
+        <span>{team.name}</span>
+        {place >= 0 && <small>{place === 0 ? 'Buzzed first' : `${ordinal(place + 1)} buzz`}</small>}
+      </span>
+      <strong className={change ? `score-pop score-pop-${change}` : ''}>{team.score}</strong>
+      {question && (
+        <span className="score-buttons">
+          <Button className="btn-right" onClick={() => onScore(question.pointsCorrect, 'correct')}>
+            {signed(question.pointsCorrect)}
+          </Button>
+          {question.allowPartial && (
+            <Button onClick={() => onScore(question.pointsPartial, 'partial')}>
+              {signed(question.pointsPartial)}
+            </Button>
+          )}
+          <Button className="btn-wrong" onClick={() => onScore(question.pointsWrong, 'wrong')}>
+            {signed(question.pointsWrong)}
+          </Button>
+        </span>
+      )}
+      <form onSubmit={handleCustom}>
+        <input
+          type="number"
+          step="any"
+          className="input"
+          placeholder="Other"
+          aria-label={`Other points for ${team.name}, then Enter`}
+          title="Type points, then press Enter"
+          value={custom}
+          onChange={(event) => setCustom(event.target.value)}
+        />
+      </form>
+    </li>
+  );
+}
+
+/** 'up' or 'down' for a moment after a score changes. */
+function useScoreChange(score) {
+  const previous = useRef(score);
+  const [change, setChange] = useState('');
+
+  useEffect(() => {
+    if (previous.current === score) return undefined;
+    setChange(score > previous.current ? 'up' : 'down');
+    previous.current = score;
+    const timeout = window.setTimeout(() => setChange(''), 550);
+    return () => window.clearTimeout(timeout);
+  }, [score]);
+
+  return change;
 }

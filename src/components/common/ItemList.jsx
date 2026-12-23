@@ -71,25 +71,24 @@ export default function ItemList({ items, defaultTimer, onAdd, onUpdate, onDelet
 
   return (
     <div className="stack gap-md">
-      {items.length === 0 && (
-        <p style={{ fontSize: 13 }}>Nothing in the running order yet. Add your first item below.</p>
-      )}
+      {items.length === 0 && <p>Nothing here yet. Add a question, a round title or a picture.</p>}
 
-      <ol className="stack gap-sm" style={{ listStyle: 'none', padding: 0 }}>
+      <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+        Add a question or slide
+      </Button>
+
+      <ol className="order-list">
         {items.map((item, index) => (
-          <li key={item.id} className="row gap-sm panel-raised" style={{ padding: 10 }}>
-            <span className="badge mono">{index + 1}</span>
+          <li key={item.id} className={item.isSlide ? 'is-slide' : ''}>
+            <span className="order-number">{index + 1}</span>
             <ItemIcon item={item} />
-            <span className="grow" style={{ fontSize: 13 }}>
-              {itemLabel(item)}
-            </span>
-            {!item.isSlide && <span className="badge">Round {item.round}</span>}
-            {!item.isSlide && <span className="badge">+{item.pointsCorrect} pts</span>}
+            <span className="grow">{itemLabel(item)}</span>
             {item.tiebreaker && (
-              <span className="badge badge-success">
-                <Zap size={11} aria-hidden="true" /> Tiebreaker
+              <span className="order-note">
+                <Zap size={13} aria-hidden="true" /> Tiebreaker
               </span>
             )}
+            {!item.isSlide && <span className="order-note">{item.pointsCorrect} points</span>}
             <Button
               variant="ghost"
               className="btn-icon"
@@ -127,10 +126,6 @@ export default function ItemList({ items, defaultTimer, onAdd, onUpdate, onDelet
           </li>
         ))}
       </ol>
-
-      <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-        Add to running order
-      </Button>
     </div>
   );
 }

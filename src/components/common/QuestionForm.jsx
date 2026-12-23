@@ -203,157 +203,95 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
 
       {!isSlide && (
         <>
-          <div className="row gap-sm wrap">
-            <div style={{ flex: 1, minWidth: 100 }}>
-              <label className="label" htmlFor="q-timer">
-                Timer (s)
-              </label>
-              <input
-                id="q-timer"
-                type="number"
-                min={1}
-                className="input"
-                value={form.timer || ''}
-                onChange={(e) => patch({ timer: Number(e.target.value) })}
-              />
-            </div>
-            <div style={{ flex: 1, minWidth: 100 }}>
-              <label className="label" htmlFor="q-round">
-                Round #
-              </label>
-              <input
-                id="q-round"
-                type="number"
-                className="input"
-                value={form.round}
-                onChange={(e) => patch({ round: Number(e.target.value) })}
-              />
-            </div>
-            <div style={{ flex: 2, minWidth: 140 }}>
-              <label className="label" htmlFor="q-round-name">
-                Round name
-              </label>
-              <textarea
-                id="q-round-name"
-                className="textarea"
-                rows={2}
-                placeholder="e.g. Picture round"
-                value={form.roundName}
-                onChange={(e) => patch({ roundName: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="panel-raised" style={{ padding: 12 }}>
-            <p className="label" style={{ marginBottom: 10 }}>
-              Scoring for this question
-            </p>
-            <div className="row gap-sm wrap">
-              <div style={{ flex: 1, minWidth: 110 }}>
-                <label className="label" htmlFor="q-points-correct">
-                  Correct
-                </label>
-                <input
-                  id="q-points-correct"
-                  type="number"
-                  className="input"
-                  value={form.pointsCorrect}
-                  onChange={(e) => patch({ pointsCorrect: Number(e.target.value) })}
-                />
-              </div>
-              <div style={{ flex: 1, minWidth: 110 }}>
-                <label className="label" htmlFor="q-points-wrong">
-                  Wrong
-                </label>
-                <input
-                  id="q-points-wrong"
-                  type="number"
-                  className="input"
-                  value={form.pointsWrong}
-                  onChange={(e) => patch({ pointsWrong: Number(e.target.value) })}
-                />
-              </div>
-              {form.allowPartial && (
-                <div style={{ flex: 1, minWidth: 110 }}>
-                  <label className="label" htmlFor="q-points-partial">
-                    Partial
-                  </label>
-                  <input
-                    id="q-points-partial"
-                    type="number"
-                    className="input"
-                    value={form.pointsPartial}
-                    onChange={(e) => patch({ pointsPartial: Number(e.target.value) })}
-                  />
-                </div>
-              )}
-            </div>
-            <label className="row gap-sm" style={{ cursor: 'pointer', marginTop: 10 }}>
-              <input
-                type="checkbox"
-                checked={form.allowPartial}
-                onChange={(e) => patch({ allowPartial: e.target.checked })}
-              />
-              Allow partial marking
-            </label>
-          </div>
-
-          <div>
-            <label className="label" htmlFor="q-answer">
-              Answer
-            </label>
-            <textarea
+          <Field label="Answer" id="q-answer">
+            <input
               id="q-answer"
-              className="textarea"
-              rows={2}
+              className="input"
               value={form.answer}
               onChange={(e) => patch({ answer: e.target.value })}
             />
+          </Field>
+          <div className="form-row">
+            <NumberField
+              label="Seconds"
+              id="q-timer"
+              min={1}
+              value={form.timer || ''}
+              onChange={(timer) => patch({ timer })}
+            />
+            <NumberField
+              label="Points if right"
+              id="q-points-correct"
+              value={form.pointsCorrect}
+              onChange={(pointsCorrect) => patch({ pointsCorrect })}
+            />
+            <NumberField
+              label="Points if wrong"
+              id="q-points-wrong"
+              value={form.pointsWrong}
+              onChange={(pointsWrong) => patch({ pointsWrong })}
+            />
           </div>
 
-          <div className="row gap-md wrap">
-            <label className="row gap-sm" style={{ cursor: 'pointer' }}>
-              <input
-                type="checkbox"
+          <details className="more">
+            <summary>More options</summary>
+            <div className="stack gap-md">
+              <div className="form-row">
+                <NumberField
+                  label="Round number"
+                  id="q-round"
+                  value={form.round}
+                  onChange={(round) => patch({ round })}
+                />
+                <Field label="Round name" id="q-round-name">
+                  <input
+                    id="q-round-name"
+                    className="input"
+                    placeholder="Picture round"
+                    value={form.roundName}
+                    onChange={(e) => patch({ roundName: e.target.value })}
+                  />
+                </Field>
+                <Field label="Show the answer" id="q-show-answer">
+                  <select
+                    id="q-show-answer"
+                    className="select"
+                    value={form.showAnswer}
+                    onChange={(e) => patch({ showAnswer: e.target.value })}
+                  >
+                    <option value="after-scoring">After scoring</option>
+                    <option value="on-timer-end">When the timer ends</option>
+                    <option value="manual">Only when I choose</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="form-row">
+                <Check
+                  label="Allow part marks"
+                  checked={form.allowPartial}
+                  onChange={(allowPartial) => patch({ allowPartial })}
+                />
+                {form.allowPartial && (
+                  <NumberField
+                    label="Part marks"
+                    id="q-points-partial"
+                    value={form.pointsPartial}
+                    onChange={(pointsPartial) => patch({ pointsPartial })}
+                  />
+                )}
+              </div>
+              <Check
+                label="Hide the question when the timer ends"
                 checked={form.hideAfterTimer === true}
-                onChange={(e) => patch({ hideAfterTimer: e.target.checked })}
+                onChange={(hideAfterTimer) => patch({ hideAfterTimer })}
               />
-              Hide question when timer ends
-            </label>
-            <label
-              className="row gap-sm"
-              style={{ cursor: 'pointer' }}
-              title="Skips this question in the normal Next/Previous flow — it's only reachable by clicking it directly in the question nav strip."
-            >
-              <input
-                type="checkbox"
+              <Check
+                label="Tiebreaker: Next skips it, and you open it yourself if you need it"
                 checked={form.tiebreaker}
-                onChange={(e) => patch({ tiebreaker: e.target.checked })}
+                onChange={(tiebreaker) => patch({ tiebreaker })}
               />
-              Tiebreaker (skip in sequence, jump to it from the nav)
-            </label>
-
-            <div>
-              <label
-                className="label"
-                htmlFor="q-show-answer"
-                style={{ marginBottom: 0, display: 'inline', marginRight: 8 }}
-              >
-                Reveal answer
-              </label>
-              <select
-                id="q-show-answer"
-                className="select"
-                style={{ width: 'auto', display: 'inline-block' }}
-                value={form.showAnswer}
-                onChange={(e) => patch({ showAnswer: e.target.value })}
-              >
-                <option value="after-scoring">After scoring</option>
-                <option value="on-timer-end">When the timer ends</option>
-                <option value="manual">Only when the host chooses</option>
-              </select>
             </div>
-          </div>
+          </details>
         </>
       )}
 
@@ -364,9 +302,43 @@ export default function QuestionForm({ question, defaultTimer = 30, onSave, onCa
           </Button>
         )}
         <Button variant="primary" onClick={handleSave} disabled={!canSave}>
-          {question ? 'Save' : 'Add to running order'}
+          {question ? 'Save' : 'Add'}
         </Button>
       </div>
     </div>
+  );
+}
+
+function Field({ label, id, children }) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function NumberField({ label, id, onChange, ...rest }) {
+  return (
+    <Field label={label} id={id}>
+      <input
+        id={id}
+        type="number"
+        className="input"
+        onChange={(event) => onChange(Number(event.target.value))}
+        {...rest}
+      />
+    </Field>
+  );
+}
+
+function Check({ label, checked, onChange }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
   );
 }

@@ -97,6 +97,9 @@ export function createStudioKit(
         level: { value: 1 },
         base: { value: palette.void },
         glow: { value: palette.raised },
+        picture: { value: null },
+        pictureSize: { value: new THREE.Vector2(1, 1) },
+        hung: { value: 0 },
       },
       vertexShader: `
         varying vec3 vPos;
@@ -106,8 +109,10 @@ export function createStudioKit(
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: `
-        uniform float level;
+        uniform float level, hung;
         uniform vec3 base, glow;
+        uniform sampler2D picture;
+        uniform vec2 pictureSize;
         varying vec3 vPos;
         void main() {
           vec2 p = (vPos.xy - vec2(0.0, 5.0)) / vec2(11.0, 6.0);
@@ -118,7 +123,13 @@ export function createStudioKit(
           fold = mix(0.62, 1.22, fold * fold * (3.0 - 2.0 * fold));
           // A little noise keeps the gradient free of banding.
           float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-          gl_FragColor = vec4(base * 0.75 + glow * pool * fold * 0.68 + (grain - 0.5) / 255.0, 1.0);
+          vec3 cloth = base * 0.75 + glow * pool * fold * 0.68;
+          if (hung > 0.5) {
+            // The theme's picture stands on the floor and mirrors past its edges.
+            vec2 at = vec2(vPos.x, vPos.y) / pictureSize + vec2(0.5, 0.0);
+            cloth = texture2D(picture, at).rgb * (0.3 + 0.7 * level);
+          }
+          gl_FragColor = vec4(cloth + (grain - 0.5) / 255.0, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -127,6 +138,34 @@ export function createStudioKit(
   const wall = mesh(new THREE.PlaneGeometry(120, 90), wallMaterial, scene, [0, 45, -9]);
   wall.castShadow = false;
   wall.receiveShadow = false;
+
+  let hanging = '';
+  /** Hangs a picture in place of the curtain, or brings the curtain back. */
+  function setBackdrop(src, onReady = () => {}) {
+    const wanted = src || '';
+    if (wanted === hanging) return;
+    hanging = wanted;
+    const { uniforms } = wallMaterial;
+    uniforms.hung.value = 0;
+    onReady();
+    if (!wanted) return;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      if (hanging !== wanted) return;
+      const texture = track(new THREE.Texture(image));
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.needsUpdate = true;
+      uniforms.picture.value?.dispose();
+      uniforms.picture.value = texture;
+      const tall = 19;
+      uniforms.pictureSize.value.set((tall * image.width) / image.height || tall, tall);
+      uniforms.hung.value = 1;
+      onReady();
+    };
+    image.src = wanted;
+  }
 
   /* ---- Light ---- */
   const key = new THREE.SpotLight(0xffffff, 460, 50, 0.52, 0.65, 1.7);
@@ -400,6 +439,7 @@ export function createStudioKit(
     band,
     dummy,
     wallMaterial,
+    setBackdrop,
     key,
     rimA,
     rimB,

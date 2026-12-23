@@ -198,7 +198,7 @@ export default function ThemeDialog({ onClose }) {
           <Section title="Picture and sound">
             <FileOrLink
               label="Background picture"
-              hint="Behind the working pages and full-screen questions."
+              hint="Behind the teams on the big screen, and behind the working pages."
               accept="image/*"
               value={theme.backgroundImage}
               onChange={(backgroundImage) => patch({ backgroundImage })}

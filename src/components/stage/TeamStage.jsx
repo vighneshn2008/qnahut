@@ -73,6 +73,7 @@ export default function TeamStage({
   }, [stage, paused]);
 
   useEffect(() => stage?.setColors(colors), [stage, colors]);
+  useEffect(() => stage?.setBackdrop(theme.backgroundImage), [stage, theme.backgroundImage]);
   useEffect(() => stage?.setShare(share), [stage, share]);
   useEffect(() => stage?.setFocus(focusId), [stage, focusId]);
 

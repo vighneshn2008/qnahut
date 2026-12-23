@@ -83,3 +83,15 @@ test('the demo quiz has whole-number marks and nobody pre-connected', () => {
   assert.ok(demo.questions.every((q) => Number.isInteger(q.pointsWrong)));
   assert.ok(demo.teams.every((team) => !team.connected));
 });
+
+test('the demo introduces each round just before its questions', () => {
+  const { questions } = createDemoQuiz();
+  assert.equal(questions.length, 89);
+  assert.equal(questions[1].round, 1);
+  assert.equal(questions[1].isSlide, false);
+  const rounds = questions.map((q) => q.round);
+  assert.deepEqual(
+    rounds,
+    [...rounds].sort((a, b) => a - b),
+  );
+});

@@ -65,6 +65,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
   roleRef.current = role;
   /** The content the server is known to have, so echoes aren't sent back. */
   const syncedRef = useRef(null);
+  const savedRef = useRef(null);
   const deferredRef = useRef(null);
   const socketRef = useRef(null);
 
@@ -170,17 +171,19 @@ function QuizStateProvider({ children, deepLink, startRole }) {
     }
 
     const content = publishableContent(quiz);
-    if (content === syncedRef.current) return;
-    syncedRef.current = content;
-
     const { buzzer, ...rest } = quiz;
-    if (role === 'host') {
+    // Saved with its revision, so a reload resumes without a false conflict.
+    const version = `${quiz.syncRevision}|${content}`;
+    if (role === 'host' && version !== savedRef.current) {
+      savedRef.current = version;
       storage
         .saveQuiz({ ...rest, teams: rest.teams.map((team) => ({ ...team, connected: false })) })
         .catch(() =>
           setSyncError('This quiz could not be saved in the browser. Export a package to keep it.'),
         );
     }
+    if (content === syncedRef.current) return;
+    syncedRef.current = content;
     publisher.publish(rest, buzzer);
   }, [publisher, quiz, receiveState, role]);
 

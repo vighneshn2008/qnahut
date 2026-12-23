@@ -278,7 +278,7 @@ export function createDemoQuiz() {
     mediaData: svgDataUrl('QNAHUT', '#2DE2E6', '#FF3D8A', '#0A0C10'),
     round: 8,
     roundName: 'Grand Finale',
-  });
+  }, 8, 'Grand Finale');
   [
     ['In which year did the first Moon landing happen?', '1969', 20, false],
     ['What is the name of the loudest natural sound ever recorded?', null, 0, false],
@@ -334,7 +334,8 @@ export function createDemoQuiz() {
       projectorLeaderboard: true,
       hideQuestionAfterBuzz: false,
     },
-    questions: [...headers, ...questions],
+    // Each round's header, then that round's questions.
+    questions: headers.flatMap((h) => [h, ...questions.filter((q) => q.round === h.round)]),
     currentQuestionIndex: 0,
     timer: { remaining: 25, running: false },
     buzzer: { locked: false, order: [], answers: {} },

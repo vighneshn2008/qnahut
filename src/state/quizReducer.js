@@ -253,9 +253,7 @@ export function publishableContent(quiz) {
   const { syncRevision: _revision, buzzer: _buzzer, timer, teams, ...rest } = quiz;
   return JSON.stringify({
     ...rest,
-    timer: timer?.endsAt
-      ? { endsAt: timer.endsAt }
-      : { remaining: timer?.remaining, endsAt: null },
+    timer: timer?.endsAt ? { endsAt: timer.endsAt } : { remaining: timer?.remaining, endsAt: null },
     teams: teams?.map(({ connected: _connected, ...team }) => team),
   });
 }

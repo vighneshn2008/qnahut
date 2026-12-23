@@ -159,14 +159,16 @@ export default function RemoteControl() {
         >
           <span
             className="mono"
-            style={{ fontSize: 40, fontWeight: 700, lineHeight: 1, color: 'var(--color-accent-primary)' }}
+            style={{
+              fontSize: 40,
+              fontWeight: 700,
+              lineHeight: 1,
+              color: 'var(--color-accent-primary)',
+            }}
           >
             {formatTime(quiz.timer.remaining)}
           </span>
-          <span
-            className="row gap-sm"
-            style={{ fontSize: 13, color: 'var(--color-text-muted)' }}
-          >
+          <span className="row gap-sm" style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
             {quiz.timer.running && (
               <span
                 className="badge"
@@ -251,8 +253,7 @@ export default function RemoteControl() {
             }}
           >
             {VIEW_BUTTONS.map(({ view, Icon, title }) => {
-              const isActive =
-                view === 'reveal' ? activeView === 'answer' : activeView === view;
+              const isActive = view === 'reveal' ? activeView === 'answer' : activeView === view;
               return (
                 <button
                   key={view}
@@ -343,10 +344,7 @@ export default function RemoteControl() {
                 return (
                   <span key={`${entry.teamId}-${entry.time}`} className="badge mono">
                     #{i + 1} {team?.name || '?'}
-                    <span style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>
-                      {' '}
-                      {delta}
-                    </span>
+                    <span style={{ color: 'var(--color-text-muted)', fontSize: 11 }}> {delta}</span>
                   </span>
                 );
               })}

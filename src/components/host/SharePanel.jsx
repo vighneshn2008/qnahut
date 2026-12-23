@@ -98,7 +98,13 @@ export default function SharePanel() {
       )}
 
       <div className="row gap-sm" style={{ marginBottom: 16 }}>
-        <input ref={linkRef} className="input mono" readOnly value={joinLink} style={{ fontSize: 12 }} />
+        <input
+          ref={linkRef}
+          className="input mono"
+          readOnly
+          value={joinLink}
+          style={{ fontSize: 12 }}
+        />
         <Button
           variant="ghost"
           className="btn-icon"

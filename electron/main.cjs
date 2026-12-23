@@ -26,7 +26,10 @@ async function startLocalServer() {
     const filePath = path.join(distDirectory, pathname);
     const relative = path.relative(distDirectory, filePath);
     const isFile =
-      relative && !relative.startsWith('..') && !path.isAbsolute(relative) && path.extname(relative);
+      relative &&
+      !relative.startsWith('..') &&
+      !path.isAbsolute(relative) &&
+      path.extname(relative);
     const target = isFile ? filePath : indexFile;
     fs.readFile(target, (error, content) => {
       if (error) {

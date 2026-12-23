@@ -1,7 +1,8 @@
 import os from 'node:os';
 
 // Adapters that exist on many Windows laptops but that phones cannot reach.
-const VIRTUAL_ADAPTER = /vethernet|virtualbox|vmware|wsl|hyper-v|docker|vbox|tailscale|zerotier|tun|tap/i;
+const VIRTUAL_ADAPTER =
+  /vethernet|virtualbox|vmware|wsl|hyper-v|docker|vbox|tailscale|zerotier|tun|tap/i;
 const PRIVATE_ADDRESS = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 /** The address other devices on the Wi-Fi are most likely able to reach. */

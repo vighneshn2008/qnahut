@@ -25,13 +25,13 @@ opens the page on their phones.
 
 ## 🎯 One app. Every piece of the show.
 
-| Instead of juggling… | QNAHUT does it |
-|---|---|
-| **PowerPoint** + a clicker | A question deck with per-question timers, images, video and HTML, answer reveals, and a **big-screen projector view**. Driven from the host dashboard. |
-| **A separate scoreboard app** | A live, animated **leaderboard** with one-tap correct / partial / wrong scoring, custom points, undo, and confetti on the shared screen. |
-| **A buzzer app** | Real **team buzzers on phones**, timestamped by the server (not the phone) so the first press wins — even on flaky Wi-Fi. |
-| **A phone remote / controller** | A password-protected **phone remote** that runs the whole quiz: timer, next question, buzzer reset, reveal answer, and projector views. |
-| **Manual bookkeeping & moving files** | Everything — quiz, teams, scores, theme, and uploads — exports to **one `.zip`** and imports back in one step. |
+| Instead of juggling…                  | QNAHUT does it                                                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **PowerPoint** + a clicker            | A question deck with per-question timers, images, video and HTML, answer reveals, and a **big-screen projector view**. Driven from the host dashboard. |
+| **A separate scoreboard app**         | A live, animated **leaderboard** with one-tap correct / partial / wrong scoring, custom points, undo, and confetti on the shared screen.               |
+| **A buzzer app**                      | Real **team buzzers on phones**, timestamped by the server (not the phone) so the first press wins — even on flaky Wi-Fi.                              |
+| **A phone remote / controller**       | A password-protected **phone remote** that runs the whole quiz: timer, next question, buzzer reset, reveal answer, and projector views.                |
+| **Manual bookkeeping & moving files** | Everything — quiz, teams, scores, theme, and uploads — exports to **one `.zip`** and imports back in one step.                                         |
 
 No other software needed. Open the app on the room's laptop, and the host desk,
 the projector, every team's phone, and the host's own phone all stay in sync on
@@ -41,19 +41,19 @@ your Wi-Fi.
 
 ## Screenshot gallery
 
-| Surface | Screenshot |
-|---|---|
-| New-quiz wizard | ![Setup wizard](docs/screenshots/02-wizard.png) |
-| Host dashboard | ![Host dashboard](docs/screenshots/03-host-dashboard.png) |
-| Projector — question | ![Projector question](docs/screenshots/04-projector-question.png) |
-| Projector — leaderboard | ![Projector leaderboard](docs/screenshots/05-projector-leaderboard.png) |
-| Projector — timer | ![Projector timer](docs/screenshots/06-projector-timer.png) |
-| Projector — buzzer (idle) | ![Projector buzzer](docs/screenshots/07-projector-buzzer.png) |
-| Projector — buzzer (locked) | ![Projector buzzed](docs/screenshots/08-projector-buzzer-buzzed.png) |
-| Team phone — buzzer | ![Team buzzer](docs/screenshots/09-team-buzzer.png) |
-| Team phone — buzzed | ![Team buzzed](docs/screenshots/10-team-buzzed.png) |
-| Team phone — join screen | ![Team join](docs/screenshots/11-team-join.png) |
-| Phone remote control | ![Remote control](docs/screenshots/12-remote-control.png) |
+| Surface                       | Screenshot                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| New-quiz wizard               | ![Setup wizard](docs/screenshots/02-wizard.png)                              |
+| Host dashboard                | ![Host dashboard](docs/screenshots/03-host-dashboard.png)                    |
+| Projector — question          | ![Projector question](docs/screenshots/04-projector-question.png)            |
+| Projector — leaderboard       | ![Projector leaderboard](docs/screenshots/05-projector-leaderboard.png)      |
+| Projector — timer             | ![Projector timer](docs/screenshots/06-projector-timer.png)                  |
+| Projector — buzzer (idle)     | ![Projector buzzer](docs/screenshots/07-projector-buzzer.png)                |
+| Projector — buzzer (locked)   | ![Projector buzzed](docs/screenshots/08-projector-buzzer-buzzed.png)         |
+| Team phone — buzzer           | ![Team buzzer](docs/screenshots/09-team-buzzer.png)                          |
+| Team phone — buzzed           | ![Team buzzed](docs/screenshots/10-team-buzzed.png)                          |
+| Team phone — join screen      | ![Team join](docs/screenshots/11-team-join.png)                              |
+| Phone remote control          | ![Remote control](docs/screenshots/12-remote-control.png)                    |
 | Remote — full-screen question | ![Remote full-screen question](docs/screenshots/13-remote-question-full.png) |
 
 ---
@@ -163,26 +163,26 @@ Start a new quiz from the landing page. The wizard walks you through:
 
 ![Host dashboard](docs/screenshots/03-host-dashboard.png)
 
-| Area | What it does |
-|---|---|
-| **Main panel** | Current question, media, timer controls (Start / Pause / Reset), next / previous question, **reveal answer**. |
-| **Scoring panel** | One-tap scoring per team for the current question, a custom score field, and **Undo last**. |
-| **Sidebar** | Per-question status, current index, team list with connection dots. |
-| **Share panel** | LAN address + QR for the join page, and the team codes. |
-| **Projector view** | Choose what the big screen shows, and open the projector window. |
-| **Manage running order** | Add, edit, delete, duplicate, or reorder questions and slides. |
-| **Settings** | Modes (leaderboard, buzzer, text-answer, multiple buzzes, projector widgets), theme, logo, timer default, quiz package export/import. |
-| **Remote panel** | QR link to open the phone remote, which asks for the host password. |
+| Area                     | What it does                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Main panel**           | Current question, media, timer controls (Start / Pause / Reset), next / previous question, **reveal answer**.                         |
+| **Scoring panel**        | One-tap scoring per team for the current question, a custom score field, and **Undo last**.                                           |
+| **Sidebar**              | Per-question status, current index, team list with connection dots.                                                                   |
+| **Share panel**          | LAN address + QR for the join page, and the team codes.                                                                               |
+| **Projector view**       | Choose what the big screen shows, and open the projector window.                                                                      |
+| **Manage running order** | Add, edit, delete, duplicate, or reorder questions and slides.                                                                        |
+| **Settings**             | Modes (leaderboard, buzzer, text-answer, multiple buzzes, projector widgets), theme, logo, timer default, quiz package export/import. |
+| **Remote panel**         | QR link to open the phone remote, which asks for the host password.                                                                   |
 
 **Keyboard shortcuts** (host dashboard):
 
-| Key | Action |
-|---|---|
-| `Space` | Start / pause the timer |
-| `N` | Next question |
-| `P` | Previous question |
-| `B` | Reset the buzzer |
-| `L` | Switch the projector to the leaderboard |
+| Key     | Action                                  |
+| ------- | --------------------------------------- |
+| `Space` | Start / pause the timer                 |
+| `N`     | Next question                           |
+| `P`     | Previous question                       |
+| `B`     | Reset the buzzer                        |
+| `L`     | Switch the projector to the leaderboard |
 
 ### The projector
 
@@ -239,15 +239,15 @@ get icon-only controls to
 
 ## 📝 Question & slide types
 
-| Type | Scored? | Notes |
-|---|---|---|
-| Text question | ✅ | Text with optional media. |
-| Image question / Video question | ✅ | Uploaded file + optional text. |
-| Image-only / Video-only | ✅ | Full-bleed media, no question text. |
-| Custom HTML | ✅ | Anything goes — embeds, animations, `<script>` runs on the projector. |
-| Round header (slide) | ❌ | Title + body, e.g. "Round 2 — Picture round". |
-| Info slide | ❌ | Non-scored title + body. |
-| Full-screen image slide | ❌ | A pure image interludes between rounds. |
+| Type                            | Scored? | Notes                                                                 |
+| ------------------------------- | ------- | --------------------------------------------------------------------- |
+| Text question                   | ✅      | Text with optional media.                                             |
+| Image question / Video question | ✅      | Uploaded file + optional text.                                        |
+| Image-only / Video-only         | ✅      | Full-bleed media, no question text.                                   |
+| Custom HTML                     | ✅      | Anything goes — embeds, animations, `<script>` runs on the projector. |
+| Round header (slide)            | ❌      | Title + body, e.g. "Round 2 — Picture round".                         |
+| Info slide                      | ❌      | Non-scored title + body.                                              |
+| Full-screen image slide         | ❌      | A pure image interludes between rounds.                               |
 
 Every scored question has its own timer, round number + round name, and
 scoring (correct / partial / wrong / zero points, plus an **allow partial**
@@ -382,19 +382,19 @@ qnahut/
 
 ## 🛠 npm scripts
 
-| Script | What it does |
-|---|---|
-| `npm run dev` | Vite dev server (default port 5173, add `--port <n>` to change) |
-| `npm run build` | Production build to `dist/` |
-| `npm run preview` | Preview the production build |
-| `npm run desktop` | `build` then launch the Electron app |
-| `npm run desktop:dev` | Vite + Electron together (hot, with embedded server) |
-| `npm run desktop:dist` | Build a Windows installer (`release/`) |
-| `npm test` | Server, reducer and package tests |
-| `npm run demo:package` | Write the demo quiz as a `.zip` package |
-| `npm run lint` | ESLint (warnings fail) |
-| `npm run format` | Prettier write |
-| `npm run format:check` | Prettier check |
+| Script                 | What it does                                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `npm run dev`          | Vite dev server (default port 5173, add `--port <n>` to change) |
+| `npm run build`        | Production build to `dist/`                                     |
+| `npm run preview`      | Preview the production build                                    |
+| `npm run desktop`      | `build` then launch the Electron app                            |
+| `npm run desktop:dev`  | Vite + Electron together (hot, with embedded server)            |
+| `npm run desktop:dist` | Build a Windows installer (`release/`)                          |
+| `npm test`             | Server, reducer and package tests                               |
+| `npm run demo:package` | Write the demo quiz as a `.zip` package                         |
+| `npm run lint`         | ESLint (warnings fail)                                          |
+| `npm run format`       | Prettier write                                                  |
+| `npm run format:check` | Prettier check                                                  |
 
 ---
 

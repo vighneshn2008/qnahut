@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
-import {
-  createEmptyQuiz,
-  createTeam,
-  teamsProblem,
-} from '../../utils/quizFactory.js';
+import { createEmptyQuiz, createTeam, teamsProblem } from '../../utils/quizFactory.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { clearPendingImportedQuiz, getPendingImportedQuiz } from '../../utils/quizPackage.js';
 import Button from '../common/Button.jsx';
@@ -132,11 +128,7 @@ export default function Wizard() {
           Back
         </Button>
         {isLast ? (
-          <Button
-            variant="primary"
-            onClick={handleCreate}
-            disabled={Boolean(problem)}
-          >
+          <Button variant="primary" onClick={handleCreate} disabled={Boolean(problem)}>
             Create quiz
           </Button>
         ) : (

@@ -24,10 +24,7 @@ const make = () => ({
 const run = (state, ...actions) => actions.reduce(quizReducer, state);
 
 test('moving on hides the previous answer and starts the clock', () => {
-  const state = run(
-    { ...make(), projectorView: 'answer' },
-    { type: 'NEXT_QUESTION', now: 1000 },
-  );
+  const state = run({ ...make(), projectorView: 'answer' }, { type: 'NEXT_QUESTION', now: 1000 });
   assert.equal(state.projectorView, 'question');
   assert.deepEqual(state.timer, { remaining: 20, running: true, endsAt: 21000 });
 });

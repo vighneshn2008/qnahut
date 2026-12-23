@@ -7,7 +7,8 @@ export default function StepTeams({ draft, updateDraft }) {
 
   function setTeamCount(count) {
     const teams = [...draft.teams];
-    while (teams.length < count) teams.push(createTeam(`Team ${teams.length + 1}`, uniqueTeamCode(teams)));
+    while (teams.length < count)
+      teams.push(createTeam(`Team ${teams.length + 1}`, uniqueTeamCode(teams)));
     while (teams.length > Math.max(2, count)) teams.pop();
     updateDraft({ teams });
   }
@@ -101,9 +102,7 @@ export default function StepTeams({ draft, updateDraft }) {
           </div>
         ))}
       </div>
-      {problem && (
-        <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13 }}>{problem}</p>
-      )}
+      {problem && <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13 }}>{problem}</p>}
     </div>
   );
 }

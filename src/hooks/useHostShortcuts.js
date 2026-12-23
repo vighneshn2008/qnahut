@@ -46,5 +46,14 @@ export function useHostShortcuts(enabled = true) {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [enabled, quiz, timerStart, timerPause, nextQuestion, prevQuestion, resetBuzzer, setProjectorView]);
+  }, [
+    enabled,
+    quiz,
+    timerStart,
+    timerPause,
+    nextQuestion,
+    prevQuestion,
+    resetBuzzer,
+    setProjectorView,
+  ]);
 }

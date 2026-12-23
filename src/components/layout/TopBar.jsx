@@ -87,7 +87,11 @@ export default function TopBar() {
               title={maximized ? 'Restore' : 'Maximize'}
               aria-label={maximized ? 'Restore' : 'Maximize'}
             >
-              {maximized ? <Copy size={14} aria-hidden="true" /> : <Square size={13} aria-hidden="true" />}
+              {maximized ? (
+                <Copy size={14} aria-hidden="true" />
+              ) : (
+                <Square size={13} aria-hidden="true" />
+              )}
             </button>
             <button
               type="button"

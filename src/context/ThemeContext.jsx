@@ -20,16 +20,19 @@ export function ThemeProvider({ children }) {
   const { quiz, role, updateTheme } = useQuiz();
   const [theme, setThemeState] = useState(() => mergeTheme(quiz?.theme || loadSessionTheme()));
 
-  const setTheme = useCallback((nextTheme) => {
-    const mergedTheme = mergeTheme(nextTheme);
-    setThemeState(mergedTheme);
-    if (quiz) updateTheme(mergedTheme);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
-    } catch {
-      // The current tab still uses the theme if storage is unavailable.
-    }
-  }, [quiz, updateTheme]);
+  const setTheme = useCallback(
+    (nextTheme) => {
+      const mergedTheme = mergeTheme(nextTheme);
+      setThemeState(mergedTheme);
+      if (quiz) updateTheme(mergedTheme);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
+      } catch {
+        // The current tab still uses the theme if storage is unavailable.
+      }
+    },
+    [quiz, updateTheme],
+  );
 
   const resetTheme = useCallback(() => {
     setTheme(DEFAULT_THEME);

@@ -99,11 +99,9 @@ const postJson = (url, payload) =>
     body: JSON.stringify(payload),
   });
 
-export const joinQuiz = (quizId, identifier) =>
-  postJson('/__qnahut-join', { quizId, identifier });
+export const joinQuiz = (quizId, identifier) => postJson('/__qnahut-join', { quizId, identifier });
 
-export const loginAsHost = (quizId, password) =>
-  postJson('/__qnahut-login', { quizId, password });
+export const loginAsHost = (quizId, password) => postJson('/__qnahut-login', { quizId, password });
 
 export const fetchActiveQuiz = () => requestJson('/__qnahut-active').catch(() => null);
 

@@ -198,8 +198,7 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
     }
 
     const epoch = Number(quiz.buzzerEpoch) || 0;
-    const nextBuzzer =
-      !room || epoch > room.buzzer.epoch ? buzzerFrom(buzzer, epoch) : room.buzzer;
+    const nextBuzzer = !room || epoch > room.buzzer.epoch ? buzzerFrom(buzzer, epoch) : room.buzzer;
     room = {
       hostKey,
       quiz: { ...quiz, buzzerEpoch: nextBuzzer.epoch },

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Trophy, Zap, RotateCcw, Wifi, WifiOff, Minus, Plus } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { createTeam, hasDuplicateTeamIdentifiers, uniqueTeamCode } from '../../utils/quizFactory.js';
+import {
+  createTeam,
+  hasDuplicateTeamIdentifiers,
+  uniqueTeamCode,
+} from '../../utils/quizFactory.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import CommitInput from '../common/CommitInput.jsx';

@@ -113,8 +113,8 @@ export default function RemotePanel() {
         </>
       ) : (
         <p style={{ fontSize: 13, margin: 0 }}>
-          Give yourself next/previous, timer and buzzer controls on a phone —
-          handy when you walk the room.
+          Give yourself next/previous, timer and buzzer controls on a phone — handy when you walk
+          the room.
         </p>
       )}
     </Panel>

@@ -166,8 +166,16 @@ a {
   inset: -120px -15% auto;
   height: 720px;
   background:
-    radial-gradient(640px 420px at 18% 8%, color-mix(in srgb, var(--color-accent-primary) 14%, transparent), transparent 70%),
-    radial-gradient(720px 460px at 82% 12%, color-mix(in srgb, var(--color-accent-secondary) 12%, transparent), transparent 70%);
+    radial-gradient(
+      640px 420px at 18% 8%,
+      color-mix(in srgb, var(--color-accent-primary) 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      720px 460px at 82% 12%,
+      color-mix(in srgb, var(--color-accent-secondary) 12%, transparent),
+      transparent 70%
+    );
   filter: blur(6px);
   z-index: 0;
 }
@@ -190,11 +198,7 @@ a {
 }
 
 .landing-hero h1 span {
-  background: linear-gradient(
-    100deg,
-    var(--color-accent-primary),
-    var(--color-accent-secondary)
-  );
+  background: linear-gradient(100deg, var(--color-accent-primary), var(--color-accent-secondary));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -234,11 +238,7 @@ a {
 }
 
 .landing-actions .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(
-    100deg,
-    var(--color-accent-primary),
-    var(--color-accent-secondary)
-  );
+  background: linear-gradient(100deg, var(--color-accent-primary), var(--color-accent-secondary));
   border-color: transparent;
   transform: translateY(-2px);
   box-shadow:
@@ -679,11 +679,7 @@ a {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--color-accent-primary),
-    var(--color-accent-secondary)
-  );
+  background: linear-gradient(90deg, var(--color-accent-primary), var(--color-accent-secondary));
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.3s ease;
@@ -1327,7 +1323,11 @@ a {
 
 /* Gradient headline text (winner / screen titles). */
 .projector-winner {
-  background: linear-gradient(130deg, var(--color-accent-primary) 10%, var(--color-accent-secondary) 90%);
+  background: linear-gradient(
+    130deg,
+    var(--color-accent-primary) 10%,
+    var(--color-accent-secondary) 90%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

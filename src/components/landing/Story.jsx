@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown } from 'lucide-react';
 import { THEME_PRESETS } from '../../data/defaultTheme.js';
 import { applyPreset, themeToCssVars } from '../../utils/theme.js';
 import { Rise, RisingTitle } from '../common/Rise.jsx';
@@ -11,7 +10,7 @@ import TapedMess from './TapedMess.jsx';
 import ThemeSwatches from './ThemeSwatches.jsx';
 
 // How long the taped-together mess is shown, and how long the page then scrolls by itself.
-const MESS_FOR = 3000;
+const MESS_FOR = 6000;
 const GLIDE_FOR = 2400;
 
 /** One part of the story: the copy stays at the side while the studio acts it out. */
@@ -177,9 +176,6 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
               <div className="landing-actions">{actions}</div>
             </div>
             <TapedMess scrubbed />
-            <p className="landing-hint" aria-hidden="true">
-              Scroll <ArrowDown size={20} />
-            </p>
           </div>
         </section>
 

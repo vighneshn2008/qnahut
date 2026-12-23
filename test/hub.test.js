@@ -15,7 +15,7 @@ const sockets = [];
 const quiz = (overrides = {}) => ({
   id: 'quiz-1',
   name: 'Night',
-  // A desk from before 2.1 may still send the password itself.
+  // A desk from before 2.0.1 may still send the password itself.
   hostPassword: 'secret',
   passwordHash: HASH,
   modes: { buzzer: true, allowMultipleBuzzes: false, requireTextAnswer: false },

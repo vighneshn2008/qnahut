@@ -447,20 +447,6 @@
   transition: none;
 }
 
-.landing-hint {
-  position: absolute;
-  bottom: 26px;
-  z-index: 6;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 650;
-  opacity: calc(1 - var(--tear, 0) * 8);
-  pointer-events: none;
-}
-
 /* The scrolled story: one section per scene, each pinned for a few screens. */
 .story {
   color: var(--color-text-primary);

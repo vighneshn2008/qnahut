@@ -263,7 +263,7 @@ export function DocumentProvider({ children }) {
           }
           const kept = await storage.loadQuiz(known.id);
           if (kept) {
-            // Saved before 2.1, so there is no earlier save to compare it with.
+            // Saved before 2.0.1, so there is no earlier save to compare it with.
             await open(kept, known, { isSaved: known.savedMark === undefined });
           } else if (known.file) await openLink(known.file);
           else throw new Error('That quiz is no longer on this computer.');

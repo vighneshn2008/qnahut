@@ -15,5 +15,5 @@ module.exports = {
     'react-refresh/only-export-components': 'off',
     'no-unused-vars': ['warn', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
   },
-  ignorePatterns: ['dist', 'node_modules'],
+  ignorePatterns: ['dist', 'site-dist', 'node_modules'],
 };

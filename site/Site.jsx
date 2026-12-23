@@ -1,0 +1,274 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Download, Smartphone, Star } from 'lucide-react';
+import logo from '../public/logo.png';
+import Button from '../src/components/common/Button.jsx';
+import { Rise, RisingTitle } from '../src/components/common/Rise.jsx';
+import Story from '../src/components/landing/Story.jsx';
+import { DEFAULT_THEME, FONT_SETS } from '../src/data/defaultTheme.js';
+import { themeToCssVars } from '../src/utils/theme.js';
+import HardwareBuzzer from './HardwareBuzzer.jsx';
+import JoinDialog from './JoinDialog.jsx';
+import OwnQuestion from './OwnQuestion.jsx';
+import OwnTheme, { OWN_THEME } from './OwnTheme.jsx';
+import PlayRound from './PlayRound.jsx';
+import Shot from './Shot.jsx';
+
+const REPO = 'https://github.com/vighneshn2008/qnahut';
+const DOWNLOAD = `${REPO}/releases/latest`;
+
+// The story above says what each does; these only show it.
+const PICTURES = [
+  [
+    'question',
+    'A picture question on the projector',
+    'A picture question about a monument, with four teams at their desks below it',
+  ],
+  [
+    'buzzed',
+    'The moment somebody buzzes',
+    'Two players of Monsoon Crew with a hand up, next to the words Buzzed first',
+  ],
+  [
+    'scores',
+    'The podiums between questions',
+    'Four teams standing on podiums of different heights, with confetti under the winners',
+  ],
+  [
+    'desk',
+    'Your desk',
+    'The quiz master’s desk, with a bar of slides, the current question, the order of buzzes and the scores',
+  ],
+  [
+    'phone-first',
+    'A team’s phone',
+    'A team’s phone after pressing first: two players above a large round button that says Buzz',
+  ],
+];
+
+const STEPS = [
+  ['Install', 'QNAHUT goes on the one computer that runs the quiz. It’s free, with no account.'],
+  ['Write', 'Add your questions like slides, or open the India demo quiz and look around.'],
+  ['Plug in', 'Connect a projector or TV. The big screen fills it by itself.'],
+  ['Call them up', 'Each team scans its own code, and its phone is a buzzer.'],
+];
+
+const QUESTIONS = [
+  [
+    'Does it need the internet?',
+    <>Not during the quiz. The phones and the computer only need the same Wi-Fi, or a hotspot.</>,
+  ],
+  [
+    'Do teams install anything?',
+    <>No. They scan a code with the camera and the buzzer opens in their browser.</>,
+  ],
+  [
+    'What if a phone loses its connection?',
+    <>It connects again by itself, and the team is back where it was with its points.</>,
+  ],
+  [
+    'Why does Windows warn me about the installer?',
+    <>
+      It isn’t signed with a paid certificate. Choose <strong>More info</strong>, then{' '}
+      <strong>Run anyway</strong>. All the code is <a href={REPO}>open to read</a>.
+    </>,
+  ],
+  [
+    'Does it run on a Mac?',
+    <>
+      The installer is for Windows. On a Mac or Linux you can run it from the{' '}
+      <a href={`${REPO}#readme`}>source code</a>. Teams can use any phone.
+    </>,
+  ],
+];
+
+const isPhone = () => window.matchMedia('(pointer: coarse) and (max-width: 860px)').matches;
+
+export default function Site() {
+  const [theme, setTheme] = useState(DEFAULT_THEME);
+  // There are pictures of every ready-made theme; a visitor's own keeps the last of them.
+  const [pictures, setPictures] = useState(DEFAULT_THEME.name);
+  const [font, setFont] = useState(FONT_SETS[0]);
+  const [joining, setJoining] = useState(false);
+  // Someone on a phone is here to join. Someone at a computer is here to host.
+  const [joinFirst] = useState(isPhone);
+  const [isPastTour, setPastTour] = useState(false);
+  const bodyRef = useRef(null);
+  const cssVars = useMemo(() => themeToCssVars(theme), [theme]);
+
+  // The bar floats over the 3D studio, but needs a ground over plain text.
+  useEffect(() => {
+    const check = () => setPastTour(bodyRef.current.getBoundingClientRect().top < 64);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, []);
+
+  function changeTheme(next) {
+    setTheme(next);
+    if (next.name !== OWN_THEME) setPictures(next.name);
+  }
+
+  const download = (
+    <a key="download" className={`btn btn-big ${joinFirst ? '' : 'btn-primary'}`} href={DOWNLOAD}>
+      <Download size={20} aria-hidden="true" /> Download for Windows
+    </a>
+  );
+  const join = (
+    <Button
+      key="join"
+      className="btn-big"
+      variant={joinFirst ? 'primary' : undefined}
+      icon={Smartphone}
+      iconSize={20}
+      onClick={() => setJoining(true)}
+    >
+      Join with a code
+    </Button>
+  );
+  const star = (
+    <a key="star" className="btn btn-big" href={REPO}>
+      <Star size={20} aria-hidden="true" />
+      <span>
+        Star <span className="site-wide">on GitHub</span>
+      </span>
+    </a>
+  );
+  const actions = joinFirst ? [join, download, star] : [download, star, join];
+
+  return (
+    <div className="app-root site" id="top" style={cssVars} data-motion={theme.effects.motion}>
+      <header className={`site-bar ${isPastTour ? 'is-solid' : ''}`}>
+        <a className="topbar-brand" href="#top">
+          <img src={logo} alt="" />
+          <span>QNAHUT</span>
+        </a>
+        <nav aria-label="On this page">
+          <a href="#play">Play a round</a>
+          <a href="#show">The show</a>
+          <a href="#start">Get started</a>
+          <a href="#customize">Customize</a>
+        </nav>
+        <button type="button" onClick={() => setJoining(true)}>
+          Join with a code
+        </button>
+      </header>
+
+      <Story
+        font={font}
+        setFont={setFont}
+        theme={theme}
+        setTheme={changeTheme}
+        actions={actions}
+        logo={logo}
+      >
+        <div className="site-body" ref={bodyRef}>
+          <PlayRound />
+          <Show pictures={pictures} />
+          <Steps />
+          <OwnQuestion guide="guides/questions.html" />
+          <OwnTheme theme={theme} setTheme={changeTheme} font={font} setFont={setFont} />
+          <Hardware />
+          <Faq />
+          <Finale>{actions}</Finale>
+        </div>
+      </Story>
+      {joining && <JoinDialog onClose={() => setJoining(false)} />}
+    </div>
+  );
+}
+
+function Show({ pictures }) {
+  return (
+    <section className="site-band site-show" id="show" aria-labelledby="show-title">
+      <RisingTitle id="show-title">What it looks like on the night</RisingTitle>
+      <ul className="site-pictures">
+        {PICTURES.map(([name, title, alt]) => (
+          <Rise as="li" key={name} className={`is-${name}`}>
+            <Shot
+              name={name}
+              themeName={pictures}
+              alt={alt}
+              {...(name === 'phone-first' && { width: 430, height: 900 })}
+            />
+            <h3>{title}</h3>
+          </Rise>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Steps() {
+  return (
+    <section className="site-band site-steps" id="start" aria-labelledby="start-title">
+      <RisingTitle id="start-title">Four steps to the first question</RisingTitle>
+      <ol>
+        {STEPS.map(([title, text], index) => (
+          <Rise as="li" key={title} turn={index * 1.6}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Rise>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Hardware() {
+  return (
+    <section className="site-band site-hardware" aria-labelledby="hardware-title">
+      <HardwareBuzzer />
+      <div>
+        <RisingTitle id="hardware-title">Want a button you can slam?</RisingTitle>
+        <Rise turn={2}>
+          Connect any hardware over WebSocket. It joins on the same Wi-Fi and buzzes like any phone,
+          and the guide shows every message it needs.
+        </Rise>
+        <a className="btn btn-big" href="guides/hardware.html">
+          Read the hardware guide <ArrowRight size={18} aria-hidden="true" />
+        </a>
+      </div>
+    </section>
+  );
+}
+
+function Faq() {
+  return (
+    <section className="site-band site-faq" aria-labelledby="faq-title">
+      <RisingTitle id="faq-title">FAQ</RisingTitle>
+      <div>
+        {QUESTIONS.map(([title, answer], index) => (
+          <details key={title} open={index === 0}>
+            <summary>{title}</summary>
+            <p>{answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Finale({ children }) {
+  return (
+    <footer className="site-finale">
+      <Spotlights />
+      <RisingTitle>The stage is yours</RisingTitle>
+      <div className="landing-actions">{children}</div>
+      <p>
+        QNAHUT is free and open source. <a href={REPO}>Code</a>
+        <a href={`${REPO}/releases`}>All versions</a>
+        <a href={`${REPO}/issues`}>Report a problem</a>
+      </p>
+    </footer>
+  );
+}
+
+function Spotlights() {
+  return (
+    <div className="site-lights" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}

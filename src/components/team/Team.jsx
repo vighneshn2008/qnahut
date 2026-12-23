@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
-import Panel from '../common/Panel.jsx';
+import TeamStage from '../stage/TeamStage.jsx';
 
 export default function Team() {
   const { quiz, teamSession, online, buzz, submitTeamAnswer, enterRole, leaveTeam } = useQuiz();
@@ -12,12 +11,16 @@ export default function Team() {
 
   const team = quiz?.teams.find((t) => t.id === teamSession?.teamId);
   const buzzer = quiz?.buzzer || { order: [], answers: {}, locked: false };
-  const myEntry = buzzer.order.find((entry) => entry.teamId === team?.id);
-  const alreadyBuzzed = Boolean(myEntry);
+  const place = buzzer.order.findIndex((entry) => entry.teamId === team?.id);
+  const alreadyBuzzed = place >= 0;
   const hasAnswered = team ? buzzer.answers[team.id] !== undefined : false;
   const requiresTextAnswer = quiz?.modes.requireTextAnswer === true;
   const isSlide = quiz?.currentIsSlide === true;
   const canBuzz = online && !isSlide && !buzzer.locked && !alreadyBuzzed;
+  const onStage = useMemo(
+    () => (team ? [{ ...team, buzzed: alreadyBuzzed }] : []),
+    [team, alreadyBuzzed],
+  );
 
   useEffect(() => {
     enterRole('team');
@@ -28,30 +31,24 @@ export default function Team() {
     setAnswerDraft('');
   }, [quiz?.buzzerEpoch]);
 
-  if (!teamSession) {
+  if (!teamSession || !team) {
     return (
-      <main className="container" style={{ maxWidth: 420 }}>
-        <Panel>
-          <p>You have not joined a team yet.</p>
-          <Button variant="primary" onClick={() => setView(VIEWS.JOIN)} style={{ marginTop: 12 }}>
+      <main className="phone phone-message">
+        <h1>{teamSession ? 'Connecting to the quiz…' : 'You have not joined a team yet'}</h1>
+        {teamSession ? (
+          <Button onClick={leaveTeam}>Join a different quiz</Button>
+        ) : (
+          <Button variant="primary" onClick={() => setView(VIEWS.JOIN)}>
             Enter a code
           </Button>
-        </Panel>
+        )}
       </main>
     );
   }
 
-  if (!team) {
-    return (
-      <main className="container" style={{ maxWidth: 420 }}>
-        <Panel>
-          <p>Connecting to the quiz…</p>
-          <Button variant="ghost" onClick={leaveTeam} style={{ marginTop: 12 }}>
-            Join a different quiz
-          </Button>
-        </Panel>
-      </main>
-    );
+  function handleBuzz() {
+    navigator.vibrate?.(60);
+    buzz();
   }
 
   function handleSubmitAnswer(event) {
@@ -59,90 +56,73 @@ export default function Team() {
     submitTeamAnswer(answerDraft);
   }
 
-  function statusMessage() {
-    if (!online) return 'Reconnecting…';
-    if (isSlide) return 'Waiting for the next question.';
-    if (hasAnswered) return 'Answer submitted — waiting for the host.';
-    if (alreadyBuzzed) return 'You buzzed — waiting for the host.';
-    if (buzzer.locked) return 'Buzzer locked.';
-    return requiresTextAnswer ? 'Type your answer and submit.' : 'Ready — tap when you know it.';
+  function handleLeave() {
+    if (window.confirm(`Leave ${team.name}? You can join again with your code.`)) leaveTeam();
   }
 
+  function statusMessage() {
+    if (!online) return 'Reconnecting…';
+    if (isSlide) return 'Next question coming up';
+    if (hasAnswered) return 'Answer sent';
+    if (place === 0 && !requiresTextAnswer) return 'You’re first! Answer now';
+    if (alreadyBuzzed) return `You buzzed. Number ${place + 1} in line`;
+    if (buzzer.locked) return 'Another team was first';
+    return requiresTextAnswer ? 'Type your answer' : 'Tap when you know it';
+  }
+
+  const usesBuzzer = quiz.modes.buzzer || requiresTextAnswer;
+  const showsForm =
+    requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || place >= 0);
+
   return (
-    <main className="container team-screen" style={{ maxWidth: 420, textAlign: 'center' }}>
-      <Panel style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 20, marginBottom: 4 }}>{team.name}</h2>
-        <p style={{ marginBottom: 14 }}>
-          Score: <span className="mono">{team.score}</span>
-        </p>
+    <main className="phone">
+      <h1 className="phone-team">
+        <span>{team.name}</span>
+        <strong>{team.score}</strong>
+      </h1>
+      <TeamStage teams={onStage} view="solo" className="phone-stage" />
 
-        {quiz.modes.buzzer || requiresTextAnswer ? (
-          <>
-            {!requiresTextAnswer && (
-              <button
-                type="button"
-                onClick={buzz}
-                disabled={!canBuzz}
-                className={canBuzz ? 'pulse buzz-ready' : ''}
-                style={{
-                  width: 'min(200px, 60vw)',
-                  height: 'min(200px, 60vw)',
-                  clipPath: 'var(--clip-hexadecagon)',
-                  border: 'none',
-                  margin: '0 auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  background: canBuzz ? 'var(--color-accent-secondary)' : 'var(--color-bg-raised)',
-                  color: canBuzz ? 'var(--color-bg-void)' : 'var(--color-text-muted)',
-                  fontSize: 22,
-                  fontWeight: 700,
-                  fontFamily: 'var(--font-display)',
-                  cursor: canBuzz ? 'pointer' : 'not-allowed',
-                }}
-              >
-                <Zap size={36} aria-hidden="true" />
-                BUZZ
-              </button>
-            )}
-
-            <p
-              role="status"
-              style={{ marginTop: 14, fontSize: 15, color: 'var(--color-text-primary)' }}
+      {usesBuzzer ? (
+        <div className="phone-controls">
+          <p role="status" className="team-status">
+            {statusMessage()}
+          </p>
+          {!requiresTextAnswer && (
+            <button
+              type="button"
+              // Pressing down counts, not letting go. A click without a pointer is the keyboard.
+              onPointerDown={canBuzz ? handleBuzz : undefined}
+              onClick={(event) => event.detail === 0 && handleBuzz()}
+              disabled={!canBuzz}
+              className={`buzzer ${alreadyBuzzed ? 'is-mine' : ''}`}
             >
-              {statusMessage()}
-            </p>
+              <span className="buzzer-cap">BUZZ</span>
+            </button>
+          )}
+          {showsForm && (
+            <form onSubmit={handleSubmitAnswer} className="phone-form">
+              <input
+                className="input"
+                aria-label="Your answer"
+                placeholder="Your answer"
+                value={answerDraft}
+                onChange={(e) => setAnswerDraft(e.target.value)}
+                maxLength={500}
+                autoFocus
+              />
+              <Button type="submit" variant="primary" block disabled={!answerDraft.trim()}>
+                Send answer
+              </Button>
+            </form>
+          )}
+        </div>
+      ) : (
+        <p className="team-status">Watch the big screen</p>
+      )}
 
-            {requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || myEntry) && (
-              <form
-                onSubmit={handleSubmitAnswer}
-                className="stack gap-sm"
-                style={{ marginTop: 12 }}
-              >
-                <input
-                  className="input"
-                  placeholder="Your answer"
-                  value={answerDraft}
-                  onChange={(e) => setAnswerDraft(e.target.value)}
-                  maxLength={500}
-                  autoFocus
-                />
-                <Button type="submit" variant="primary" block disabled={!answerDraft.trim()}>
-                  Submit answer
-                </Button>
-              </form>
-            )}
-          </>
-        ) : (
-          <p>Buzzer mode is off for this quiz. Watch the shared screen for updates.</p>
-        )}
-
-        <Button variant="ghost" onClick={leaveTeam} style={{ marginTop: 16 }}>
-          Leave team
-        </Button>
-      </Panel>
+      <Button variant="ghost" className="phone-leave" onClick={handleLeave}>
+        Leave team
+      </Button>
     </main>
   );
 }

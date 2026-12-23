@@ -22,6 +22,8 @@ export function createTeam(name, code = generateTeamCode(), email = '') {
     name,
     code,
     email,
+    kind: 'team', // 'solo' for one person playing alone
+    photo: null, // small square data URL, shown on the table
     score: 0,
     connected: false,
   };

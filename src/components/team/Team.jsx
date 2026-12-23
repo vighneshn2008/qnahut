@@ -70,7 +70,7 @@ export default function Team() {
     return requiresTextAnswer ? 'Type your answer' : 'Tap when you know it';
   }
 
-  const usesBuzzer = quiz.modes.buzzer || requiresTextAnswer;
+  const usesBuzzer = (quiz.modes.buzzer || requiresTextAnswer) && !quiz.buzzersOff;
   const showsForm =
     requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || place >= 0);
 

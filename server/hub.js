@@ -124,6 +124,8 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       questions: [],
       currentQuestionIndex: 0,
       currentIsSlide: Boolean(quiz.questions?.[quiz.currentQuestionIndex]?.isSlide),
+      // Some HTML questions, such as Rapid fire, are played out loud.
+      buzzersOff: quiz.live?.buzzers === false,
       buzzerEpoch: room.buzzer.epoch,
       teams: quiz.teams
         .filter((team) => team.id === client.teamId)

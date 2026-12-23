@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
+import { currentPoints } from '../src/state/live.js';
 import { createDemoQuiz } from '../src/data/demoQuiz.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
 
@@ -91,4 +92,54 @@ test('the demo introduces each round just before its questions', () => {
     rounds,
     [...rounds].sort((a, b) => a - b),
   );
+});
+
+const setup = (state, options, run = state.live?.run ?? 0) =>
+  quizReducer(state, { type: 'LIVE_SETUP', payload: { run, options } });
+
+test('each new clue lowers the points, clears the buzz and restarts the clock', () => {
+  let state = setup(make(), { steps: 3, points: [30, 20, 10], freshStart: true });
+  assert.equal(currentPoints(state).right, 30);
+  state = { ...state, buzzer: { locked: true, order: [{ teamId: 'x', time: 1 }], answers: {} } };
+  state = quizReducer(state, { type: 'LIVE_STEP', payload: 1, now: 5000 });
+  assert.equal(currentPoints(state).right, 20);
+  assert.equal(state.buzzer.order.length, 0);
+  assert.equal(state.buzzerEpoch, 1);
+  assert.equal(state.timer.endsAt, 15000);
+  for (let i = 0; i < 5; i += 1)
+    state = quizReducer(state, { type: 'LIVE_STEP', payload: 1, now: 1 });
+  assert.equal(state.live.step, 3);
+});
+
+test('the next question starts clean, and late messages from the old one are ignored', () => {
+  let state = setup(make(), { steps: 3, points: [30, 20, 10] });
+  state = quizReducer(state, { type: 'NEXT_QUESTION', now: 0 });
+  assert.equal(currentPoints(state).right, 10);
+  assert.equal(setup(state, { points: 99 }, 0), state);
+  assert.equal(
+    quizReducer(state, { type: 'LIVE_STATE', payload: { run: 0, patch: { a: 1 } } }),
+    state,
+  );
+});
+
+test('a question that asks to be kept is remembered with its clock stopped', () => {
+  let state = setup(make(), { keep: true, holdClock: true });
+  assert.equal(state.timer.running, false);
+  state = quizReducer(state, {
+    type: 'LIVE_STATE',
+    payload: { run: state.live.run, patch: { used: ['0-1'] } },
+  });
+  state = quizReducer(state, { type: 'NEXT_QUESTION', now: 0 });
+  assert.deepEqual(state.live.state, {});
+  state = quizReducer(state, { type: 'PREV_QUESTION', now: 0 });
+  assert.deepEqual(state.live.state, { used: ['0-1'] });
+  assert.equal(state.timer.running, false);
+});
+
+test('setup refuses nonsense and does not change anything twice', () => {
+  const state = setup(make(), { steps: 9999, points: ['x', NaN], wrong: 'no', keep: 'yes' });
+  assert.equal(state.live.steps, 60);
+  assert.equal(state.live.points, null);
+  assert.equal(state.live.keep, false);
+  assert.equal(setup(state, { steps: 9999 }), state);
 });

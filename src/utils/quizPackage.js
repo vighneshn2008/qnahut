@@ -67,6 +67,8 @@ export async function exportQuizPackage(quiz, theme) {
     syncRevision: _revision,
     buzzerEpoch: _epoch,
     buzzer: _buzzer,
+    live: _live,
+    savedLive: _savedLive,
     ...shareable
   } = quiz;
 
@@ -161,6 +163,8 @@ export async function importQuizPackage(file) {
     syncRevision: _revision,
     buzzerEpoch: _epoch,
     logoFile: _logoFile,
+    live: _live,
+    savedLive: _savedLive,
     ...imported
   } = manifest.quiz;
   const teams =

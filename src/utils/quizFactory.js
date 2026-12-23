@@ -59,6 +59,8 @@ export function createQuestion(overrides = {}) {
     text: '',
     body: '', // long-form text for info/round-header slides
     htmlContent: '', // raw markup for the 'html' question type
+    preset: '', // key of a ready-made HTML question, see src/live/presets.js
+    data: null, // what the host filled in for that preset
     mediaLabel: '',
     mediaData: null, // base64 data URL for an uploaded image/video, if any
     imageFit: 'contain',

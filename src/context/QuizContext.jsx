@@ -285,6 +285,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       nextQuestion: () => dispatchNow('NEXT_QUESTION'),
       prevQuestion: () => dispatchNow('PREV_QUESTION'),
       timerStart: () => dispatchNow('TIMER_START'),
+      timerStartFrom: (seconds) => dispatchNow('TIMER_START', seconds),
       timerPause: () => dispatchNow('TIMER_PAUSE'),
       timerReset: () => dispatchNow('TIMER_RESET'),
       timerTick: () => dispatchNow('TIMER_TICK'),
@@ -294,6 +295,9 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       buzz: () => socketRef.current?.send({ type: 'BUZZ', epoch: quizRef.current?.buzzerEpoch }),
       submitTeamAnswer: (text) =>
         socketRef.current?.send({ type: 'ANSWER', epoch: quizRef.current?.buzzerEpoch, text }),
+      stepLive: (direction) => dispatchNow('LIVE_STEP', direction),
+      setupLive: (run, options) => dispatch({ type: 'LIVE_SETUP', payload: { run, options } }),
+      setLiveState: (run, patch) => dispatch({ type: 'LIVE_STATE', payload: { run, patch } }),
       applyScore: (teamId, delta, label) =>
         dispatch({ type: 'SCORE_APPLY', payload: { teamId, delta, label } }),
       undoScore: () => dispatch({ type: 'SCORE_UNDO' }),

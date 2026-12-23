@@ -1,4 +1,5 @@
 import { uid } from '../utils/id.js';
+import { applySetup, emptyLive, liveOf, mergeLiveState } from './live.js';
 import { hasDuplicateTeamIdentifiers } from '../utils/quizFactory.js';
 
 export const initialQuizState = null;
@@ -29,11 +30,18 @@ function timerForItem(quiz, index, now) {
 /** Puts a different item on screen, with a fresh timer and buzzer. */
 function showItem(state, index, now) {
   const revealed = state.projectorView === 'answer' || state.projectorView === 'answers';
+  const leaving = liveOf(state);
+  const leavingId = state.questions[state.currentQuestionIndex]?.id;
+  const savedLive = leaving.keep ? { ...state.savedLive, [leavingId]: leaving } : state.savedLive;
+  const live = { ...emptyLive(), ...savedLive?.[state.questions[index]?.id], run: leaving.run + 1 };
+  const timer = timerForItem(state, index, now);
   return {
     ...state,
     currentQuestionIndex: index,
+    live,
+    ...(savedLive && { savedLive }),
     buzzerEpoch: (state.buzzerEpoch || 0) + 1,
-    timer: timerForItem(state, index, now),
+    timer: live.holdClock ? { ...timer, running: false, endsAt: null } : timer,
     buzzer: emptyBuzzer(),
     // Never carry the previous answer over to the next question.
     projectorView: revealed ? 'question' : state.projectorView,
@@ -132,9 +140,14 @@ export function quizReducer(state = initialQuizState, action) {
     case 'UPDATE_QUESTION':
       return {
         ...state,
-        questions: state.questions.map((q) =>
-          q.id === action.payload.id ? { ...q, ...action.payload.patch } : q,
-        ),
+        questions: state.questions.map((q) => {
+          if (q.id !== action.payload.id) return q;
+          const { patch } = action.payload;
+          const next = { ...q, ...patch };
+          // A new edit number tells open frames to load the changed content.
+          if ('htmlContent' in patch || 'data' in patch) next.edit = (q.edit || 0) + 1;
+          return next;
+        }),
       };
 
     case 'DELETE_QUESTION':
@@ -166,10 +179,45 @@ export function quizReducer(state = initialQuizState, action) {
       return index === state.currentQuestionIndex ? state : showItem(state, index, action.now);
     }
 
+    /* What an HTML question asks for. `run` drops messages from the previous one. */
+    case 'LIVE_SETUP': {
+      const live = liveOf(state);
+      if (action.payload.run !== live.run) return state;
+      const next = applySetup(live, action.payload.options);
+      if (JSON.stringify(next) === JSON.stringify(live)) return state;
+      if (live.ready || !next.holdClock) return { ...state, live: next };
+      const timer = { remaining: questionDuration(state), running: false, endsAt: null };
+      return { ...state, live: next, timer };
+    }
+
+    case 'LIVE_STATE': {
+      const live = liveOf(state);
+      if (action.payload.run !== live.run) return state;
+      const next = mergeLiveState(live, action.payload.patch);
+      return next === live ? state : { ...state, live: next };
+    }
+
+    case 'LIVE_STEP': {
+      const live = liveOf(state);
+      const step = Math.max(1, Math.min(live.steps, live.step + action.payload));
+      if (step === live.step) return state;
+      const next = { ...state, live: { ...live, step } };
+      if (!live.freshStart || step < live.step) return next;
+      return {
+        ...next,
+        buzzerEpoch: (state.buzzerEpoch || 0) + 1,
+        buzzer: emptyBuzzer(),
+        timer: timerForItem(state, state.currentQuestionIndex, action.now),
+        projectorView: 'question',
+      };
+    }
+
     case 'TIMER_START': {
-      if (state.timer.running) return state;
+      const seconds = Math.min(3600, Math.round(Number(action.payload) || 0));
+      if (state.timer.running && seconds <= 0) return state;
       // Starting a finished timer runs the full time again.
-      const remaining = state.timer.remaining > 0 ? state.timer.remaining : questionDuration(state);
+      const left = state.timer.remaining > 0 ? state.timer.remaining : questionDuration(state);
+      const remaining = seconds > 0 ? seconds : left;
       return {
         ...state,
         timer: { remaining, running: true, endsAt: action.now + remaining * 1000 },

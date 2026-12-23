@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { currentPoints } from '../../state/live.js';
 import { ordinal } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
@@ -11,6 +12,7 @@ export default function ScoringPanel() {
   const { quiz, applyScore, undoScore } = useQuiz();
   const question = quiz.questions[quiz.currentQuestionIndex];
   const canScore = Boolean(question) && !question.isSlide;
+  const points = currentPoints(quiz);
   const last = quiz.scoreEvents.at(-1);
   const lastTeam = quiz.teams.find((team) => team.id === last?.teamId);
 
@@ -29,7 +31,7 @@ export default function ScoringPanel() {
             key={team.id}
             team={team}
             place={quiz.buzzer.order.findIndex((entry) => entry.teamId === team.id)}
-            question={canScore ? question : null}
+            points={canScore ? { ...points, allowPartial: question.allowPartial } : null}
             onScore={(delta, label) => applyScore(team.id, delta, label)}
           />
         ))}
@@ -38,7 +40,7 @@ export default function ScoringPanel() {
   );
 }
 
-function ScoreRow({ team, place, question, onScore }) {
+function ScoreRow({ team, place, points, onScore }) {
   const [custom, setCustom] = useState('');
   const change = useScoreChange(team.score);
 
@@ -58,19 +60,21 @@ function ScoreRow({ team, place, question, onScore }) {
         {place >= 0 && <small>{place === 0 ? 'Buzzed first' : `${ordinal(place + 1)} buzz`}</small>}
       </span>
       <strong className={change ? `score-pop score-pop-${change}` : ''}>{team.score}</strong>
-      {question && (
+      {points && (
         <span className="score-buttons">
-          <Button className="btn-right" onClick={() => onScore(question.pointsCorrect, 'correct')}>
-            {signed(question.pointsCorrect)}
+          <Button className="btn-right" onClick={() => onScore(points.right, 'correct')}>
+            {signed(points.right)}
           </Button>
-          {question.allowPartial && (
-            <Button onClick={() => onScore(question.pointsPartial, 'partial')}>
-              {signed(question.pointsPartial)}
+          {points.allowPartial && (
+            <Button onClick={() => onScore(points.partial, 'partial')}>
+              {signed(points.partial)}
             </Button>
           )}
-          <Button className="btn-wrong" onClick={() => onScore(question.pointsWrong, 'wrong')}>
-            {signed(question.pointsWrong)}
-          </Button>
+          {points.wrong !== 0 && (
+            <Button className="btn-wrong" onClick={() => onScore(points.wrong, 'wrong')}>
+              {signed(points.wrong)}
+            </Button>
+          )}
         </span>
       )}
       <form onSubmit={handleCustom}>

@@ -15,7 +15,7 @@ export function isLocked(buzzer, modes = {}) {
 
 function acceptsInput(quiz, teamId) {
   const item = quiz.questions?.[quiz.currentQuestionIndex];
-  if (item?.isSlide) return false;
+  if (item?.isSlide || quiz.live?.buzzers === false) return false;
   return Boolean(quiz.teams?.some((team) => team.id === teamId));
 }
 

@@ -2,6 +2,37 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-23
+
+### Added
+
+- A Mac version, for both Intel and Apple chips, with its own download button on the website.
+- The phone remote can give points: Right, Wrong and Undo for the team answering,
+  or for any team you choose.
+- Pounce, then bounce: sure teams secretly type an answer first, for bigger points
+  and a bigger risk, then the question goes to the others. Choose it under
+  "Teams answer by"; the big screen lists who has pounced.
+- The big screen plays a sound for a right and a wrong answer.
+- From PPT: copy a request for any AI chat, then paste its answer or open the file it
+  makes to get the whole quiz. The website has the same request.
+- Thirteen more ready-made games, with no code to write: Multiple choice, Crossword (it
+  lays itself out), Unscramble, Match the pairs, Zoom out, Behind the tiles, Guess the
+  shadow, Memory test, Stop the film, Top answers, Closest number, Spin the wheel and
+  Pick a box.
+- Video questions play YouTube and Vimeo links, on the big screen only.
+- One [question types](docs/question-types.md) page explains every setting, value and
+  command, with 17 examples. On the website, most of them can be tried on the page.
+
+### Changed
+
+- The demo quiz has real photos, a new theme, three teams, every ready-made game, and
+  rounds for pounce and typed answers.
+- Sounds and films on the big screen start without a click there first.
+- Words on the big screen stay easy to read over any background picture.
+- The guides to [themes](docs/themes.md) and [hardware](docs/physical-buzzers.md) explain
+  every setting and every message, with more examples.
+- Text pops into place instead of rising.
+
 ## [2.0.1] - 2026-12-23
 
 ### Security
@@ -50,7 +81,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Seven ready-made games: Connect, Who am I?, Blurred picture, Guess the sound,
   Put in order, Rapid fire and Question grid.
 - HTML questions can reveal hints, change points, run the clock and add scores
-  ([guide](docs/html-questions.md)).
+  ([guide](docs/question-types.md)).
 - Individuals as well as teams, with photos, a choice of players at the table and
   an optional About team text.
 - The first player raises a hand when their team buzzes.

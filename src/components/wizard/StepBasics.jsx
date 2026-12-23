@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Palette, Upload, X } from 'lucide-react';
 import Button from '../common/Button.jsx';
-import ThemeControls from '../common/ThemeControls.jsx';
-import ThemeBuilder from './ThemeBuilder.jsx';
+import ThemeDialog from '../common/ThemeDialog.jsx';
+import { useTheme } from '../../context/ThemeContext.jsx';
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -15,7 +15,8 @@ function readFileAsDataUrl(file) {
 
 export default function StepBasics({ draft, updateDraft }) {
   const logoInputRef = useRef(null);
-  const [showThemeBuilder, setShowThemeBuilder] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const { theme } = useTheme();
 
   async function handleLogoChange(event) {
     const file = event.target.files?.[0];
@@ -23,10 +24,6 @@ export default function StepBasics({ draft, updateDraft }) {
     if (!file) return;
     const dataUrl = await readFileAsDataUrl(file);
     updateDraft({ logoDataUrl: dataUrl });
-  }
-
-  if (showThemeBuilder) {
-    return <ThemeBuilder onClose={() => setShowThemeBuilder(false)} />;
   }
 
   return (
@@ -124,8 +121,11 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
 
       <div>
-        <label className="label">Theme</label>
-        <ThemeControls onBuildTheme={() => setShowThemeBuilder(true)} />
+        <span className="label">Theme</span>
+        <Button icon={Palette} onClick={() => setThemeOpen(true)}>
+          {theme.name}. Change it
+        </Button>
+        {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
       </div>
     </div>
   );

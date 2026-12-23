@@ -1,3 +1,4 @@
+import { isHex } from './colour.js';
 import { DEFAULT_EFFECTS, DEFAULT_THEME, EFFECT_OPTIONS } from '../data/defaultTheme.js';
 
 /** Keeps only known effect choices; anything else falls back to the default. */
@@ -11,6 +12,14 @@ function mergeEffects(effects) {
   return merged;
 }
 
+/** Only real colours, so a mistake in a shared theme can't leave a page unreadable. */
+function mergeColors(colors) {
+  const known = Object.entries(DEFAULT_THEME.colors);
+  return Object.fromEntries(
+    known.map(([key, fallback]) => [key, isHex(colors?.[key]) ? colors[key] : fallback]),
+  );
+}
+
 /** A preset changes colours and effects; fonts, corners, image and sound stay. */
 export function applyPreset(theme, preset) {
   return { ...theme, name: preset.name, colors: preset.colors, effects: preset.effects };
@@ -20,8 +29,9 @@ export function applyPreset(theme, preset) {
 export function mergeTheme(imported) {
   if (!imported || typeof imported !== 'object') return DEFAULT_THEME;
   return {
-    name: imported.name || DEFAULT_THEME.name,
-    colors: { ...DEFAULT_THEME.colors, ...(imported.colors || {}) },
+    // The default look had another name before 1.2.
+    name: (imported.name !== 'Studio Blue' && imported.name) || DEFAULT_THEME.name,
+    colors: mergeColors(imported.colors),
     fonts: { ...DEFAULT_THEME.fonts, ...(imported.fonts || {}) },
     radius: imported.radius || DEFAULT_THEME.radius,
     backgroundImage: imported.backgroundImage || DEFAULT_THEME.backgroundImage,

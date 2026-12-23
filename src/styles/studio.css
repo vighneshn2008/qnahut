@@ -2320,6 +2320,226 @@ textarea.slide-body:focus {
   }
 }
 
+/* ---- The theme builder ---- */
+.theme-dialog {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 28px;
+  min-height: 0;
+}
+
+.theme-settings {
+  display: grid;
+  align-content: start;
+  gap: 30px;
+  min-height: 0;
+  padding: 4px 12px 20px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.theme-settings section {
+  display: grid;
+  gap: 14px;
+}
+
+.theme-settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+}
+
+.theme-settings h3 {
+  font-size: 20px;
+}
+
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 14px;
+}
+
+.look {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.look .slide {
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s ease;
+}
+
+.look:hover .slide {
+  outline-color: var(--color-border);
+}
+
+.look[aria-pressed='true'] .slide {
+  outline-color: var(--color-accent-primary);
+}
+
+.look .slide-tag {
+  display: none;
+}
+
+.look .slide-text {
+  font-size: 9cqw;
+}
+
+/* The card carries its own theme, so its name takes the page's colour. */
+.look > span {
+  color: var(--page-text);
+  font-size: 15px;
+}
+
+.theme-dialog {
+  --page-text: var(--color-text-primary);
+}
+
+.colour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.colour {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: calc(var(--radius) * 0.9);
+  background: color-mix(in srgb, var(--color-bg-raised) 60%, transparent);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.colour input {
+  flex: none;
+  width: 46px;
+  height: 42px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--color-text-primary) 35%, transparent);
+  border-radius: calc(var(--radius) * 0.6);
+  background: none;
+  cursor: pointer;
+}
+
+.colour input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colour input::-webkit-color-swatch {
+  border: 0;
+}
+
+.theme-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--radius);
+  /* Its own colours, as the theme's are what can't be read. */
+  background: #fff;
+  color: #14141c;
+  font-weight: 550;
+}
+
+.theme-warning .btn {
+  background: #14141c;
+  color: #fff;
+}
+
+.font-choice {
+  display: grid;
+  gap: 2px;
+  padding: 11px 16px;
+  text-align: left;
+}
+
+.font-choice strong {
+  font-size: 18px;
+}
+
+.theme-range input {
+  width: min(320px, 100%);
+  accent-color: var(--color-accent-primary);
+}
+
+.file-or-link .input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.theme-preview {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.theme-preview-row {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+
+.theme-preview .buzzer {
+  margin: 14px auto 30px;
+}
+
+.theme-preview-scores {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme-preview-scores li {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--color-bg-raised);
+}
+
+.theme-preview-scores .is-right {
+  background: var(--color-accent-success);
+  color: var(--color-bg-void);
+}
+
+.theme-preview-scores span {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .theme-dialog {
+    display: flex;
+    flex: none;
+    flex-direction: column-reverse;
+  }
+
+  .theme-settings {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .theme-preview-row {
+    display: none;
+  }
+}
+
 /* ---- The big screen ---- */
 .team-stage {
   display: block;
@@ -3017,11 +3237,6 @@ textarea.slide-body:focus {
 
   .panel {
     padding: 18px;
-  }
-
-  /* Colours stay in Settings, where there is room. */
-  .topbar .theme-controls {
-    display: none;
   }
 
   .topbar-actions .btn {

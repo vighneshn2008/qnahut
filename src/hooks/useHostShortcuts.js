@@ -22,7 +22,7 @@ export function useHostShortcuts(enabled = true) {
       // Leave browser shortcuts (Ctrl+P, Ctrl+L…), typing and held keys alone.
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) return;
-      if (event.target.isContentEditable) return;
+      if (event.target.isContentEditable || document.querySelector('[role="dialog"]')) return;
       switch (event.key.toLowerCase()) {
         case ' ':
           event.preventDefault();

@@ -41,7 +41,7 @@ export const DEFAULT_EFFECTS = {
 };
 
 export const DEFAULT_THEME = {
-  name: 'Studio Blue',
+  name: 'Midnight Gold',
   colors: {
     bgVoid: '#080B33',
     bgPanel: '#10165A',

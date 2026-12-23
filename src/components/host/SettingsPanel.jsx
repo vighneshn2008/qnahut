@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Download, Upload, X, Settings as SettingsIcon } from 'lucide-react';
+import { Download, Palette, Upload, X, Settings as SettingsIcon } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { exportQuizPackage, importQuizPackage } from '../../utils/quizPackage.js';
 import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
-import ThemePanel from './ThemePanel.jsx';
+import ThemeDialog from '../common/ThemeDialog.jsx';
 import CommitInput from '../common/CommitInput.jsx';
 
 export default function SettingsPanel({ onClose }) {
@@ -16,6 +16,7 @@ export default function SettingsPanel({ onClose }) {
   const packageInputRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [themeOpen, setThemeOpen] = useState(false);
 
   async function handleLogoFile(event) {
     const file = event.target.files?.[0];
@@ -62,6 +63,8 @@ export default function SettingsPanel({ onClose }) {
       setBusy(false);
     }
   }
+
+  if (themeOpen) return <ThemeDialog onClose={() => setThemeOpen(false)} />;
 
   return (
     <Modal title="Quiz settings" onClose={onClose} width={560}>
@@ -150,7 +153,11 @@ export default function SettingsPanel({ onClose }) {
           </div>
         </Panel>
 
-        <ThemePanel />
+        <Panel title="Look">
+          <Button icon={Palette} onClick={() => setThemeOpen(true)}>
+            {theme.name}. Change it
+          </Button>
+        </Panel>
 
         <Panel title="Quiz logo">
           <div className="row gap-sm">

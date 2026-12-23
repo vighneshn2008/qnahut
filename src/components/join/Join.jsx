@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { joinQuiz, loadTeamSession, readDeepLink } from '../../utils/sync.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
-import Panel from '../common/Panel.jsx';
+import TeamStage from '../stage/TeamStage.jsx';
 
 export default function Join() {
   const { enterRole, joinAsTeam } = useQuiz();
@@ -11,7 +11,16 @@ export default function Join() {
   const [identifier, setIdentifier] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState(null);
   const { quizId } = readDeepLink();
+
+  // The table shows the code as it is typed; an email stays private.
+  const code = identifier.trim();
+  const name = code && !code.includes('@') && code.length <= 8 ? code : 'Your team';
+  const guests = useMemo(
+    () => [{ id: 'guest', name, kind: 'team', look: 5, score: 0, hideScore: true }],
+    [name],
+  );
 
   useEffect(() => {
     enterRole('team');
@@ -28,39 +37,42 @@ export default function Join() {
     setError('');
     setBusy(true);
     try {
-      joinAsTeam(await joinQuiz(quizId, identifier.trim()));
+      joinAsTeam(await joinQuiz(quizId, code));
       setView(VIEWS.TEAM);
     } catch (joinError) {
+      stage?.sigh('guest');
       setError(joinError.message);
       setBusy(false);
     }
   }
 
   return (
-    <main className="container" style={{ maxWidth: 420 }}>
-      <Panel title="Join a quiz">
-        <form onSubmit={handleSubmit} className="stack gap-md">
-          <div>
-            <label className="label" htmlFor="team-identifier">
-              Team code or email
-            </label>
-            <input
-              id="team-identifier"
-              className="input"
-              style={{ fontSize: 18, textAlign: 'center' }}
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              placeholder="e.g. 1234 or team@example.com"
-              autoFocus
-            />
-          </div>
-          <p style={{ fontSize: 13 }}>Enter the code or email given by the host.</p>
-          {error && <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13 }}>{error}</p>}
-          <Button type="submit" variant="primary" block disabled={busy || !identifier.trim()}>
-            Join
-          </Button>
-        </form>
-      </Panel>
+    <main className="phone">
+      <TeamStage teams={guests} view="solo" className="phone-stage" onStage={setStage} />
+      <form onSubmit={handleSubmit} className="phone-form">
+        <h1>Take your seat</h1>
+        <label className="label" htmlFor="team-identifier">
+          Team code or email from the quiz master
+        </label>
+        <input
+          id="team-identifier"
+          className="input phone-code"
+          value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
+          placeholder="1234"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoFocus
+        />
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" block disabled={busy || !code}>
+          {busy ? 'Joining…' : 'Join'}
+        </Button>
+      </form>
     </main>
   );
 }

@@ -1,15 +1,46 @@
-import { DEFAULT_THEME } from '../data/defaultTheme.js';
+import { isHex } from './colour.js';
+import { DEFAULT_EFFECTS, DEFAULT_THEME, EFFECT_OPTIONS } from '../data/defaultTheme.js';
+
+/** Saved themes may still carry what the default look used to be called. */
+const OLD_DEFAULT_NAMES = ['Studio Blue', 'Midnight Gold'];
+
+/** Keeps only known effect choices; anything else falls back to the default. */
+function mergeEffects(effects) {
+  const merged = { ...DEFAULT_EFFECTS };
+  for (const [key, options] of Object.entries(EFFECT_OPTIONS)) {
+    if (options.some(([value]) => value === effects?.[key])) merged[key] = effects[key];
+  }
+  const glow = Number(effects?.glow);
+  if (Number.isFinite(glow)) merged.glow = Math.min(100, Math.max(0, glow));
+  return merged;
+}
+
+/** Only real colours, so a mistake in a shared theme can't leave a page unreadable. */
+function mergeColors(colors) {
+  const known = Object.entries(DEFAULT_THEME.colors);
+  return Object.fromEntries(
+    known.map(([key, fallback]) => [key, isHex(colors?.[key]) ? colors[key] : fallback]),
+  );
+}
+
+/** A preset changes colours and effects; fonts, corners, image and sound stay. */
+export function applyPreset(theme, preset) {
+  return { ...theme, name: preset.name, colors: preset.colors, effects: preset.effects };
+}
 
 /** Shallow-merges an imported theme JSON on top of the default theme. */
 export function mergeTheme(imported) {
   if (!imported || typeof imported !== 'object') return DEFAULT_THEME;
   return {
-    name: imported.name || DEFAULT_THEME.name,
-    colors: { ...DEFAULT_THEME.colors, ...(imported.colors || {}) },
+    name: OLD_DEFAULT_NAMES.includes(imported.name)
+      ? DEFAULT_THEME.name
+      : imported.name || DEFAULT_THEME.name,
+    colors: mergeColors(imported.colors),
     fonts: { ...DEFAULT_THEME.fonts, ...(imported.fonts || {}) },
     radius: imported.radius || DEFAULT_THEME.radius,
     backgroundImage: imported.backgroundImage || DEFAULT_THEME.backgroundImage,
     buzzerSoundDataUrl: imported.buzzerSoundDataUrl || DEFAULT_THEME.buzzerSoundDataUrl,
+    effects: mergeEffects(imported.effects),
   };
 }
 
@@ -17,6 +48,7 @@ export function mergeTheme(imported) {
 export function themeToCssVars(theme) {
   const vars = {
     '--radius': theme.radius,
+    '--glow': theme.effects.glow / 100,
     '--font-display': theme.fonts.display,
     '--font-body': theme.fonts.body,
     '--font-mono': theme.fonts.mono,

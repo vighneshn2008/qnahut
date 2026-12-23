@@ -1,29 +1,30 @@
+import { useEffect, useRef } from 'react';
 import {
-  Play,
-  Pause,
-  RotateCcw,
   ChevronLeft,
   ChevronRight,
-  Settings,
-  Eye,
   ClipboardList,
-  Image as ImageIcon,
-  Video,
-  Zap,
+  Eye,
   Flag,
+  Image as ImageIcon,
   Info as InfoIcon,
   Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Video,
+  Zap,
 } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { questionDuration } from '../../state/quizReducer.js';
+import { formatTime } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import LiveFrame from '../common/LiveFrame.jsx';
+import StepControls from '../common/StepControls.jsx';
+import { usesFrame } from '../../live/frameDocument.js';
 
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
+const FULLSCREEN_TYPES = ['image', 'video', 'image-only', 'video-only', 'html'];
 
 export default function MainPanel({ onManageQuestions }) {
   const {
@@ -33,266 +34,206 @@ export default function MainPanel({ onManageQuestions }) {
     timerReset,
     nextQuestion,
     prevQuestion,
-    gotoQuestion,
     revealProjectorQuestion,
     setProjectorView,
     updateQuestion,
   } = useQuiz();
-  const question = quiz.questions[quiz.currentQuestionIndex];
-  const isSlide = question?.isSlide;
-  const supportsFullscreen = ['image', 'video', 'image-only', 'video-only', 'html'].includes(
-    question?.type,
-  );
+  const { questions, currentQuestionIndex: index, timer } = quiz;
+  const question = questions[index];
+
+  if (!question) {
+    return (
+      <Panel>
+        <h2 className="host-question">No questions yet</h2>
+        <p style={{ margin: '10px 0 18px' }}>Add your first question to start.</p>
+        <Button variant="primary" onClick={onManageQuestions}>
+          Add questions
+        </Button>
+      </Panel>
+    );
+  }
+
+  const { isSlide } = question;
+  const critical = timer.remaining <= 5;
+  const part = Math.min(1, timer.remaining / questionDuration(quiz));
+  const waitsForReveal =
+    quiz.modes.hideQuestionAfterBuzz === true &&
+    quiz.buzzer.order.length > 0 &&
+    quiz.projectorQuestionRevealed !== true;
+  const showingAnswer = quiz.projectorView === 'answer';
 
   return (
-    <Panel
-      title={`Item ${quiz.currentQuestionIndex + 1} of ${quiz.questions.length || 0}`}
-      action={
-        <Button variant="ghost" onClick={onManageQuestions} icon={Settings}>
-          Manage running order
-        </Button>
-      }
-    >
-      {!question ? (
-        <p>Nothing in the running order yet — add questions or slides from the manager.</p>
-      ) : isSlide ? (
-        <div key={question.id} className="question-enter stack gap-sm" style={{ marginBottom: 16 }}>
-          {question.type === 'image-slide' ? (
-            <MediaPreview
-              type="image"
-              src={question.mediaData}
-              label={question.mediaLabel || 'Image'}
-              fit={question.imageFit}
-            />
-          ) : (
-            <>
-              <h2 style={{ fontSize: 22, whiteSpace: 'pre-wrap' }}>{question.text}</h2>
-              {question.body && <p style={{ whiteSpace: 'pre-wrap' }}>{question.body}</p>}
-            </>
-          )}
-          <p style={{ fontSize: 12 }}>
-            This slide is not timed or scored — use Next when ready to move on.
+    <Panel className="now">
+      <div className="now-top">
+        <span>
+          {isSlide ? 'Slide' : `Round ${question.round}`}
+          {!isSlide && question.roundName && ` · ${question.roundName}`}
+          {question.tiebreaker && ' · Tiebreaker'}
+        </span>
+        <span>
+          {index + 1} of {questions.length}
+        </span>
+      </div>
+
+      <div key={question.id} className="now-question">
+        {usesFrame(question) ? (
+          <LiveFrame question={question} role="host" revealed={showingAnswer} />
+        ) : (
+          <Preview question={question} />
+        )}
+        <StepControls />
+        {!isSlide && question.answer && (
+          <p className="now-answer">
+            <span>Answer</span> {question.answer}
           </p>
-        </div>
-      ) : (
-        <>
-          <div
-            key={question.id}
-            className="question-enter stack gap-sm"
-            style={{ marginBottom: 16 }}
-          >
-            {question.type === 'html' ? (
-              <HtmlBlock html={question.htmlContent} />
-            ) : (
-              question.text && (
-                <h2 style={{ fontSize: 22, whiteSpace: 'pre-wrap' }}>{question.text}</h2>
-              )
-            )}
-            {['image', 'image-only'].includes(question.type) && (
-              <MediaPreview
-                type="image"
-                src={question.mediaData}
-                label={question.mediaLabel || 'Image'}
-                fit={question.imageFit}
-              />
-            )}
-            {['video', 'video-only'].includes(question.type) && (
-              <MediaPreview
-                type="video"
-                src={question.mediaData}
-                label={question.mediaLabel || 'Video'}
-              />
-            )}
-            <div className="row gap-sm">
-              <span className="badge">+{question.pointsCorrect} pts</span>
-              <span className="badge">
-                Round {question.round}
-                {question.roundName ? `: ${question.roundName}` : ''}
-              </span>
-              {question.tiebreaker && (
-                <span className="badge badge-success">
-                  <Zap size={11} aria-hidden="true" /> Tiebreaker
-                </span>
-              )}
-            </div>
-          </div>
+        )}
+      </div>
 
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-            <span
-              className="mono"
-              style={{
-                fontSize: 40,
-                fontWeight: 700,
-                display: 'inline-block',
-                color: 'var(--color-accent-primary)',
-              }}
-            >
-              {formatTime(quiz.timer.remaining)}
-            </span>
-            <div className="row gap-sm">
-              <Button
-                variant="primary"
-                icon={quiz.timer.running ? Pause : Play}
-                onClick={quiz.timer.running ? timerPause : timerStart}
-              >
-                {quiz.timer.running ? 'Pause' : 'Start'}
-              </Button>
-              <Button icon={RotateCcw} onClick={timerReset}>
-                Reset
-              </Button>
-            </div>
+      {!isSlide && (
+        <div className="now-timer">
+          <span className={`host-timer ${critical ? 'is-critical' : ''}`}>
+            {formatTime(timer.remaining)}
+          </span>
+          <div className={`time-bar ${critical ? 'is-critical' : ''}`}>
+            <span style={{ transform: `scaleX(${part})` }} />
           </div>
-        </>
-      )}
-
-      {question && (
-        <div
-          className="row gap-sm wrap"
-          style={{ justifyContent: 'space-between', marginBottom: 12 }}
-        >
           <Button
-            icon={ChevronLeft}
-            onClick={prevQuestion}
-            disabled={quiz.currentQuestionIndex === 0}
+            icon={timer.running ? Pause : Play}
+            onClick={timer.running ? timerPause : timerStart}
           >
-            Previous
+            {timer.running ? 'Pause' : 'Start'}
           </Button>
-          <div className="row gap-xs wrap">
-            {quiz.modes.hideQuestionAfterBuzz === true &&
-              quiz.buzzer.order.length > 0 &&
-              quiz.projectorQuestionRevealed !== true && (
-                <Button variant="ghost" icon={Eye} onClick={revealProjectorQuestion}>
-                  Display question
-                </Button>
-              )}
-            {Object.keys(quiz.buzzer.answers).length > 0 && (
-              <Button
-                variant="ghost"
-                icon={ClipboardList}
-                onClick={() => setProjectorView('answers')}
-              >
-                Display answers
-              </Button>
-            )}
-            {question.answer?.trim() && !isSlide && (
-              <Button
-                variant="ghost"
-                icon={Eye}
-                onClick={() =>
-                  setProjectorView(quiz.projectorView === 'answer' ? 'question' : 'answer')
-                }
-              >
-                {quiz.projectorView === 'answer' ? 'Hide answer' : 'Display answer'}
-              </Button>
-            )}
-            {supportsFullscreen && (
-              <Button
-                variant={question.fullscreenMedia ? 'primary' : 'ghost'}
-                icon={Maximize2}
-                onClick={() =>
-                  updateQuestion(question.id, { fullscreenMedia: !question.fullscreenMedia })
-                }
-              >
-                {question.fullscreenMedia ? 'Exit projector fullscreen' : 'Projector fullscreen'}
-              </Button>
-            )}
-          </div>
           <Button
-            icon={ChevronRight}
-            onClick={nextQuestion}
-            disabled={quiz.currentQuestionIndex === quiz.questions.length - 1}
+            variant="ghost"
+            className="btn-icon"
+            onClick={timerReset}
+            aria-label="Reset timer"
+            title="Reset timer"
           >
-            Next
+            <RotateCcw size={18} aria-hidden="true" />
           </Button>
         </div>
       )}
 
-      {quiz.questions.length > 0 && (
+      <div className="now-actions">
+        <Button icon={ChevronLeft} onClick={prevQuestion} disabled={index === 0}>
+          Previous
+        </Button>
         <div className="row gap-xs wrap">
-          {quiz.questions.map((q, index) => (
-            <button
-              key={q.id}
-              onClick={() => gotoQuestion(index)}
-              className="badge mono"
-              title={
-                q.tiebreaker
-                  ? 'Tiebreaker — skipped by Next/Previous, jump here directly'
-                  : undefined
-              }
-              style={{
-                cursor: 'pointer',
-                borderColor:
-                  index === quiz.currentQuestionIndex
-                    ? 'var(--color-accent-primary)'
-                    : q.tiebreaker
-                      ? 'var(--color-accent-warn)'
-                      : undefined,
-                color:
-                  index === quiz.currentQuestionIndex
-                    ? 'var(--color-accent-primary)'
-                    : q.tiebreaker
-                      ? 'var(--color-accent-warn)'
-                      : undefined,
-              }}
+          {waitsForReveal && (
+            <Button variant="ghost" icon={Eye} onClick={revealProjectorQuestion}>
+              Show question
+            </Button>
+          )}
+          {Object.keys(quiz.buzzer.answers).length > 0 && (
+            <Button
+              variant="ghost"
+              icon={ClipboardList}
+              onClick={() => setProjectorView('answers')}
             >
-              {q.isSlide ? (
-                q.type === 'round-header' ? (
-                  <Flag size={11} />
-                ) : (
-                  <InfoIcon size={11} />
-                )
-              ) : (
-                index + 1
-              )}
-              {q.tiebreaker && <Zap size={11} aria-hidden="true" />}
-            </button>
-          ))}
+              Show team answers
+            </Button>
+          )}
+          {question.answer?.trim() && !isSlide && (
+            <Button
+              icon={Eye}
+              aria-pressed={showingAnswer}
+              onClick={() => setProjectorView(showingAnswer ? 'question' : 'answer')}
+            >
+              {showingAnswer ? 'Hide answer' : 'Show answer'}
+            </Button>
+          )}
+          {FULLSCREEN_TYPES.includes(question.type) && (
+            <Button
+              variant="ghost"
+              icon={Maximize2}
+              aria-pressed={question.fullscreenMedia === true}
+              onClick={() =>
+                updateQuestion(question.id, { fullscreenMedia: !question.fullscreenMedia })
+              }
+            >
+              {question.fullscreenMedia ? 'Back to the board' : 'Fill the screen'}
+            </Button>
+          )}
         </div>
-      )}
+        <Button variant="primary" onClick={nextQuestion} disabled={index === questions.length - 1}>
+          Next <ChevronRight size={17} aria-hidden="true" />
+        </Button>
+      </div>
+
+      <ItemStrip />
     </Panel>
   );
 }
 
-function MediaPreview({ type, src, label, fit = 'contain' }) {
-  if (src) {
-    return type === 'video' ? (
-      <video
-        className="question-media"
-        src={src}
-        controls
-        style={{ width: '100%', maxHeight: 260 }}
-      />
-    ) : (
-      <img
-        className="question-media"
-        src={src}
-        alt={label}
-        style={{
-          width: '100%',
-          maxHeight: 260,
-          objectFit: fit,
-          borderRadius: 'var(--radius)',
-          background: 'var(--color-bg-void)',
-        }}
-      />
+/** Every item in one scrolling line, with the current one kept in view. */
+function ItemStrip() {
+  const { quiz, gotoQuestion } = useQuiz();
+  const stripRef = useRef(null);
+  const { questions, currentQuestionIndex: index } = quiz;
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    const chip = strip?.children[index];
+    if (chip) strip.scrollTo({ left: chip.offsetLeft - strip.clientWidth / 2, behavior: 'smooth' });
+  }, [index]);
+
+  let number = 0;
+  return (
+    <div className="item-strip" ref={stripRef} role="group" aria-label="Go to">
+      {questions.map((item, i) => {
+        if (!item.isSlide) number += 1;
+        const Icon = item.type === 'round-header' ? Flag : InfoIcon;
+        const name = item.isSlide ? item.text || 'Slide' : `Question ${number}`;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => gotoQuestion(i)}
+            className={`item-chip ${i === index ? 'is-current' : ''} ${item.tiebreaker ? 'is-tiebreaker' : ''}`}
+            aria-current={i === index}
+            aria-label={name}
+            title={item.tiebreaker ? `${name}: tiebreaker, skipped by Next` : name}
+          >
+            {item.isSlide ? <Icon size={14} aria-hidden="true" /> : number}
+            {item.tiebreaker && <Zap size={11} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Preview({ question }) {
+  const { type } = question;
+  const media = type.startsWith('video') ? 'video' : type.startsWith('image') ? 'image' : null;
+  return (
+    <>
+      {type === 'html' ? (
+        <HtmlBlock html={question.htmlContent} />
+      ) : (
+        question.text && <h2 className="host-question">{question.text}</h2>
+      )}
+      {question.isSlide && question.body && <p className="now-body">{question.body}</p>}
+      {media && <MediaPreview type={media} question={question} />}
+    </>
+  );
+}
+
+function MediaPreview({ type, question }) {
+  const { mediaData: src, mediaLabel: label, imageFit: fit = 'contain' } = question;
+  if (!src) {
+    const Icon = type === 'video' ? Video : ImageIcon;
+    return (
+      <div className="now-media now-media-empty">
+        <Icon size={22} aria-hidden="true" />
+        {label || 'No file added yet'}
+      </div>
     );
   }
-  const Icon = type === 'video' ? Video : ImageIcon;
-  return (
-    <div
-      className="row question-media"
-      style={{
-        justifyContent: 'center',
-        gap: 10,
-        height: 160,
-        borderRadius: 'var(--radius)',
-        border: '1px dashed var(--color-border)',
-        background: 'var(--color-bg-void)',
-        color: 'var(--color-text-muted)',
-      }}
-    >
-      <Icon size={22} aria-hidden="true" />
-      <span style={{ fontSize: 13 }}>{label}</span>
-    </div>
+  return type === 'video' ? (
+    <video className="now-media" src={src} controls />
+  ) : (
+    <img className="now-media" src={src} alt={label || ''} style={{ objectFit: fit }} />
   );
 }

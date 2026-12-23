@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Palette, Upload, X } from 'lucide-react';
 import Button from '../common/Button.jsx';
-import ThemeControls from '../common/ThemeControls.jsx';
-import ThemeBuilder from './ThemeBuilder.jsx';
+import ThemeDialog from '../common/ThemeDialog.jsx';
+import { useTheme } from '../../context/ThemeContext.jsx';
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -15,7 +15,8 @@ function readFileAsDataUrl(file) {
 
 export default function StepBasics({ draft, updateDraft }) {
   const logoInputRef = useRef(null);
-  const [showThemeBuilder, setShowThemeBuilder] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const { theme } = useTheme();
 
   async function handleLogoChange(event) {
     const file = event.target.files?.[0];
@@ -25,13 +26,8 @@ export default function StepBasics({ draft, updateDraft }) {
     updateDraft({ logoDataUrl: dataUrl });
   }
 
-  if (showThemeBuilder) {
-    return <ThemeBuilder onClose={() => setShowThemeBuilder(false)} />;
-  }
-
   return (
     <div className="stack gap-md">
-      <h2 style={{ fontSize: 18 }}>Basics</h2>
       <div>
         <label className="label" htmlFor="quiz-name">
           Quiz name
@@ -46,13 +42,13 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
       <div>
         <label className="label" htmlFor="quiz-description">
-          Description
+          Description (optional)
         </label>
         <textarea
           id="quiz-description"
           className="textarea"
           rows={3}
-          placeholder="A short description shown to teams before the quiz starts."
+          placeholder="Optional. A line about your quiz."
           value={draft.description}
           onChange={(e) => updateDraft({ description: e.target.value })}
         />
@@ -66,7 +62,7 @@ export default function StepBasics({ draft, updateDraft }) {
           id="host-password"
           className="input"
           type="password"
-          placeholder="Choose a password for the host dashboard"
+          placeholder="Only you use this, to open the quiz master’s desk"
           value={draft.hostPassword}
           onChange={(e) => updateDraft({ hostPassword: e.target.value })}
           autoComplete="new-password"
@@ -74,7 +70,7 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
 
       <div>
-        <label className="label">Quiz logo</label>
+        <label className="label">Quiz logo (optional)</label>
         <div className="row gap-sm">
           {draft.logoDataUrl && (
             <img
@@ -125,8 +121,11 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
 
       <div>
-        <label className="label">Theme</label>
-        <ThemeControls onBuildTheme={() => setShowThemeBuilder(true)} />
+        <span className="label">Theme</span>
+        <Button icon={Palette} onClick={() => setThemeOpen(true)}>
+          {theme.name}. Change it
+        </Button>
+        {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
       </div>
     </div>
   );

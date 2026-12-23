@@ -1,0 +1,51 @@
+<style>
+  .frame {
+    display: grid;
+    height: 84cqh;
+    max-width: 94cqw;
+    overflow: hidden;
+    border-radius: 1.6cqw;
+  }
+  .frame img {
+    max-width: 94cqw;
+    height: 84cqh;
+    max-height: none;
+    border-radius: 0;
+    object-fit: contain;
+    transform: scale(1.04);
+    transition:
+      filter 1.4s ease,
+      transform 1.4s ease;
+  }
+  #title {
+    margin: 0 0 3cqh;
+    font-size: min(2.6cqw, 7.5cqh);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="frame"><img id="picture" alt="" /></div>
+</div>
+<script>
+  // How blurred each step is, in hundredths of the board's height.
+  const BLUR = [13, 8, 4.5, 2.2, 0];
+  const picture = document.getElementById('picture');
+  picture.style.filter = `blur(${BLUR[0]}cqh)`;
+  if (qnahut.data.image) picture.src = qnahut.data.image;
+
+  qnahut.setup({
+    steps: BLUR.length,
+    stepName: 'look',
+    points: fallingPoints(BLUR.length),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    const blur = revealed ? 0 : BLUR[step - 1] || 0;
+    picture.style.filter = blur ? `blur(${blur}cqh)` : 'none';
+    picture.style.transform = blur ? '' : 'none';
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

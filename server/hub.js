@@ -124,10 +124,20 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       questions: [],
       currentQuestionIndex: 0,
       currentIsSlide: Boolean(quiz.questions?.[quiz.currentQuestionIndex]?.isSlide),
+      // Some HTML questions, such as Rapid fire, are played out loud.
+      buzzersOff: quiz.live?.buzzers === false,
       buzzerEpoch: room.buzzer.epoch,
       teams: quiz.teams
         .filter((team) => team.id === client.teamId)
-        .map(({ id, name, score }) => ({ id, name, score })),
+        .map(({ id, name, score, kind, members, photo }) => ({
+          id,
+          name,
+          score,
+          kind,
+          members,
+          photo,
+          look: quiz.teams.findIndex((team) => team.id === id),
+        })),
     };
   }
 

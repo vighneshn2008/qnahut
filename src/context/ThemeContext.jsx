@@ -10,7 +10,11 @@ function loadSessionTheme() {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return raw ? mergeTheme(JSON.parse(raw)) : DEFAULT_THEME;
+    if (!raw) return DEFAULT_THEME;
+    const saved = JSON.parse(raw);
+    // Before 2.0 the default look was saved like a choice; move it to the new one.
+    if (!saved.effects && saved.name === 'Cyber Arena') return DEFAULT_THEME;
+    return mergeTheme(saved);
   } catch {
     return DEFAULT_THEME;
   }

@@ -3,6 +3,7 @@ import { QuizProvider, useQuiz } from './context/QuizContext.jsx';
 import { NavigationProvider, useNavigation, VIEWS } from './context/NavigationContext.jsx';
 import { useTimerTick } from './hooks/useTimerTick.js';
 
+import Backdrop from './components/common/Backdrop.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import Landing from './components/landing/Landing.jsx';
 import Wizard from './components/wizard/Wizard.jsx';
@@ -55,20 +56,29 @@ function ViewRouter() {
 
   // Remounting with a fresh key on view change replays the fade-in transition.
   return (
-    <div key={view} className="view-fade-in">
+    <div key={view} className={view === VIEWS.LANDING ? undefined : 'view-fade-in'}>
       <Screen />
     </div>
   );
 }
 
 function ThemedRoot() {
-  const { cssVars } = useTheme();
+  const { cssVars, theme } = useTheme();
+  const { surface, entrance, buzzer, motion } = theme.effects;
   const { view } = useNavigation();
   const { isRemoteMirror } = useQuiz();
   const isFullBleed = view === VIEWS.PROJECTOR || isRemoteMirror;
 
   return (
-    <div className="app-root" style={cssVars}>
+    <div
+      className="app-root"
+      style={cssVars}
+      data-surface={surface}
+      data-entrance={entrance}
+      data-buzzer={buzzer}
+      data-motion={motion}
+    >
+      {!isFullBleed && view !== VIEWS.LANDING && <Backdrop />}
       {!isFullBleed && <TopBar />}
       <ViewRouter />
     </div>

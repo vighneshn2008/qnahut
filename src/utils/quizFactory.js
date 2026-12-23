@@ -22,9 +22,30 @@ export function createTeam(name, code = generateTeamCode(), email = '') {
     name,
     code,
     email,
+    kind: 'team', // 'solo' for one person playing alone
+    members: ['woman', 'man'], // who sits at the table; someone alone is the first
+    about: '', // a paragraph for the team intro, line breaks included
+    photo: null, // small square data URL, shown on the table
     score: 0,
     connected: false,
   };
+}
+
+/** What a player can be shown as, and what the choice is called. */
+export const PLAYER_KINDS = [
+  ['woman', 'Woman'],
+  ['man', 'Man'],
+  ['unspecified', 'Unspecified'],
+];
+
+/** Who sits at this team's table: a key of PLAYER_KINDS for each player. */
+export function membersOf(team) {
+  const players = [0, 1].map((i) =>
+    PLAYER_KINDS.some(([kind]) => kind === team.members?.[i])
+      ? team.members[i]
+      : PLAYER_KINDS[i][0],
+  );
+  return team.kind === 'solo' ? players.slice(0, 1) : players;
 }
 
 export function hasDuplicateTeamIdentifiers(teams = []) {
@@ -57,6 +78,8 @@ export function createQuestion(overrides = {}) {
     text: '',
     body: '', // long-form text for info/round-header slides
     htmlContent: '', // raw markup for the 'html' question type
+    preset: '', // key of a ready-made HTML question, see src/live/presets.js
+    data: null, // what the host filled in for that preset
     mediaLabel: '',
     mediaData: null, // base64 data URL for an uploaded image/video, if any
     imageFit: 'contain',

@@ -55,9 +55,9 @@ function isRemoteUrl(value) {
 /**
  * Bundles everything needed to fully reproduce a quiz elsewhere — the
  * questions/slides/settings, the current theme, the logo, and every
- * uploaded image/video — into a single downloadable .zip "package".
+ * uploaded image/video — into a single .zip "package".
  */
-export async function exportQuizPackage(quiz, theme) {
+export function packQuiz(quiz, theme) {
   const zip = new JSZip();
   const media = zip.folder('media');
   // Packages get shared, so secrets and live-session details stay behind.
@@ -67,6 +67,8 @@ export async function exportQuizPackage(quiz, theme) {
     syncRevision: _revision,
     buzzerEpoch: _epoch,
     buzzer: _buzzer,
+    live: _live,
+    savedLive: _savedLive,
     ...shareable
   } = quiz;
 
@@ -99,8 +101,12 @@ export async function exportQuizPackage(quiz, theme) {
   };
 
   zip.file('quiz.json', JSON.stringify(manifest, null, 2));
+  return zip;
+}
 
-  const blob = await zip.generateAsync({ type: 'blob' });
+/** Packs a quiz and hands it to the browser as a download. */
+export async function exportQuizPackage(quiz, theme) {
+  const blob = await packQuiz(quiz, theme).generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -161,6 +167,8 @@ export async function importQuizPackage(file) {
     syncRevision: _revision,
     buzzerEpoch: _epoch,
     logoFile: _logoFile,
+    live: _live,
+    savedLive: _savedLive,
     ...imported
   } = manifest.quiz;
   const teams =

@@ -1,0 +1,142 @@
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+    grid-template-rows: auto repeat(var(--rows), 1fr);
+    gap: 1.6cqh 1cqw;
+    width: 98cqw;
+    height: 96cqh;
+  }
+  .grid h3 {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0 0 1cqh;
+    font-size: min(calc(8.4cqw / var(--columns)), 6cqh);
+  }
+  .stage .grid button {
+    padding: 0;
+    border: 0;
+    border-radius: 1cqw;
+    background: color-mix(in srgb, var(--raised) 85%, var(--text) 6%);
+    color: var(--accent);
+    font: 700 min(3.4cqw, calc(42cqh / var(--rows))) var(--font-display);
+    transition:
+      opacity 0.4s ease,
+      transform 0.2s ease;
+  }
+  html[data-role='host'] .stage .grid button:not(:disabled) {
+    cursor: pointer;
+  }
+  html[data-role='host'] .stage .grid button:not(:disabled):hover {
+    transform: scale(1.04);
+  }
+  .stage .grid button.used {
+    opacity: 0.16;
+  }
+  .topic {
+    margin: 0 0 5cqh;
+    font-size: min(2.3cqw, 7cqh);
+    opacity: 0.8;
+  }
+  .open {
+    max-width: 92cqw;
+  }
+  #reply {
+    margin: 6cqh 0 0;
+  }
+</style>
+<div class="stage">
+  <div class="grid" id="grid"></div>
+  <div class="open" id="open" hidden>
+    <p class="topic" id="topic"></p>
+    <h1 id="line"></h1>
+    <h1 id="reply" class="answer" hidden></h1>
+  </div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  /* state: { open: 'column-row' or null, answer: true | false, used: ['0-1', …] } */
+  const columns = qnahut.data.columns || [];
+  const rows = Math.max(1, ...columns.map(({ cells }) => cells.length));
+  const { points, wrong } = qnahut.question;
+  const worth = (row) => points * (row + 1);
+  const grid = document.getElementById('grid');
+  const controls = document.getElementById('controls');
+  grid.style.setProperty('--columns', columns.length);
+  grid.style.setProperty('--rows', rows);
+
+  qnahut.setup({ holdClock: true, keep: true });
+
+  function openCell(key, row) {
+    qnahut.setState({ open: key, answer: false });
+    qnahut.setPoints(worth(row), wrong);
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+    qnahut.startTimer();
+  }
+
+  function closeCell(use) {
+    const { open, used = [] } = qnahut.state;
+    qnahut.setState({ open: null, answer: false, used: use ? [...used, open] : used });
+    qnahut.setPoints(null, null);
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+  }
+
+  columns.forEach(({ name }) => grid.append(h('h3', '', name)));
+  const cells = [];
+  for (let row = 0; row < rows; row += 1) {
+    columns.forEach((column, c) => {
+      const cell = column.cells[row];
+      const key = `${c}-${row}`;
+      const box = button(cell?.q ? worth(row) : '', () => openCell(key, row));
+      box.setAttribute('aria-label', `${column.name} for ${worth(row)}`);
+      grid.append(box);
+      cells.push({ box, key, empty: !cell?.q });
+    });
+  }
+
+  qnahut.onChange(({ state, isHost }) => {
+    const { open, answer, used = [] } = state;
+    cells.forEach(({ box, key, empty }) => {
+      const gone = empty || used.includes(key);
+      box.classList.toggle('used', gone);
+      box.disabled = gone || !isHost;
+    });
+    grid.hidden = Boolean(open);
+    document.getElementById('open').hidden = !open;
+
+    const [c, row] = (open || '0-0').split('-').map(Number);
+    const cell = columns[c]?.cells[row];
+    if (open && cell) {
+      document.getElementById('topic').textContent = `${columns[c].name} for ${worth(row)}`;
+      say(document.getElementById('line'), cell.q);
+      const reply = document.getElementById('reply');
+      reply.hidden = !answer;
+      if (answer) say(reply, cell.a, 'answer');
+    }
+
+    if (!isHost) return;
+    if (!open) {
+      const left = cells.some(({ box }) => !box.classList.contains('used'));
+      controls.replaceChildren(
+        h(
+          'p',
+          '',
+          left ? 'Click a number to open its question.' : 'Every question has been played.',
+        ),
+      );
+      if (used.length) {
+        controls.append(button('Start the grid again', () => qnahut.setState({ used: [] })));
+      }
+      return;
+    }
+    controls.replaceChildren(
+      h('p', '', 'Answer: ', h('strong', '', cell?.a || 'not entered')),
+      button(answer ? 'Hide answer' : 'Show answer', () => qnahut.setState({ answer: !answer })),
+      button('Done, back to the grid', () => closeCell(true), 'main'),
+      button('Opened by mistake', () => closeCell(false)),
+    );
+  });
+</script>

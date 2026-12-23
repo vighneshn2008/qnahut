@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron');
 const http = require('node:http');
+const net = require('node:net');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -10,7 +11,21 @@ const appPort = Number(process.env.QNAHUT_PORT || 3000);
 const appIcon = path.join(__dirname, '..', 'build', 'icon.ico');
 let localServer;
 
+/** Windows can let two programs share a port, so ask whether anyone answers. */
+function isPortTaken() {
+  return new Promise((resolve) => {
+    const probe = net.connect(appPort, '127.0.0.1');
+    probe.once('connect', () => {
+      probe.destroy();
+      resolve(true);
+    });
+    probe.once('error', () => resolve(false));
+  });
+}
+
 async function startLocalServer() {
+  if (await isPortTaken()) throw Object.assign(new Error('Port in use'), { code: 'EADDRINUSE' });
+
   // The room server is an ES module shared with the Vite dev server.
   const load = (name) => import(pathToFileURL(path.join(__dirname, '..', 'server', name)).href);
   const [{ createHub }, { localHostAddress }] = await Promise.all([
@@ -49,7 +64,9 @@ async function startLocalServer() {
 
   await new Promise((resolve, reject) => {
     localServer.once('error', reject);
-    localServer.listen(appPort, '0.0.0.0', resolve);
+    // Every address, IPv6 too. With only '0.0.0.0', Windows refuses the port for a
+    // minute or two after QNAHUT closes.
+    localServer.listen(appPort, resolve);
   });
   console.log(`QNAHUT available on http://${localHostAddress()}:${appPort}`);
 }
@@ -144,9 +161,10 @@ function launch() {
       } catch (error) {
         dialog.showErrorBox(
           'QNAHUT could not start',
-          error.code === 'EADDRINUSE'
-            ? `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`
-            : error.message,
+          {
+            EADDRINUSE: `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`,
+            EACCES: `Windows or your antivirus blocked port ${appPort}. Allow QNAHUT in your firewall or antivirus and open it again, or set QNAHUT_PORT to a different number.`,
+          }[error.code] || error.message,
         );
         app.quit();
         return;

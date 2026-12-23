@@ -7,7 +7,7 @@ dist-ssr/
 release/
 
 # Generated demo package
-demo/
+/demo/
 
 # Dev server artifacts
 dev-server.log

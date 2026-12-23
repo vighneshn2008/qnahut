@@ -1,0 +1,105 @@
+<style>
+  .bars {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1cqw;
+    height: 44cqh;
+    margin: 2cqh 0 4cqh;
+  }
+  .bars i {
+    width: 1.5cqw;
+    height: 100%;
+    border-radius: 1cqw;
+    background: var(--accent);
+    transform: scaleY(0.08);
+    transition: transform 0.3s ease;
+  }
+  .playing .bars i {
+    animation: beat calc(0.5s + var(--n) * 0.07s) ease-in-out infinite alternate;
+  }
+  @keyframes beat {
+    to {
+      transform: scaleY(var(--tall));
+    }
+  }
+  .note {
+    margin: 0;
+    font-size: min(2.2cqw, 6.4cqh);
+  }
+</style>
+<div class="stage" id="stage">
+  <h1 id="title"></h1>
+  <div class="bars" id="bars"></div>
+  <p class="note" id="note"></p>
+</div>
+<div data-host id="controls"></div>
+<script>
+  // Seconds of the clip each step may hear; 0 is all of it.
+  const LENGTHS = [3, 7, 15, 0];
+  const stage = document.getElementById('stage');
+  const note = document.getElementById('note');
+  const controls = document.getElementById('controls');
+  const heights = [0.4, 0.7, 0.55, 0.95, 0.6, 1, 0.7, 0.9, 0.5, 0.8, 0.45];
+  heights.forEach((tall, n) => {
+    const bar = h('i');
+    bar.style.setProperty('--tall', tall);
+    bar.style.setProperty('--n', n % 5);
+    document.getElementById('bars').append(bar);
+  });
+
+  const audio = new Audio(qnahut.data.audio || undefined);
+  let stopAt = 0;
+  // A clip that was started before this screen opened stays silent.
+  let heard = qnahut.state.play || 0;
+
+  function stop() {
+    window.clearTimeout(stopAt);
+    audio.pause();
+    stage.classList.remove('playing');
+  }
+
+  /** Only the big screen makes noise; the desk just moves its bars. */
+  function play(step) {
+    stop();
+    const seconds = LENGTHS[step - 1];
+    stage.classList.add('playing');
+    if (seconds) stopAt = window.setTimeout(stop, seconds * 1000);
+    audio.muted = qnahut.isHost;
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      if (qnahut.isHost) return;
+      stop();
+      note.textContent = 'Click here once to allow sound';
+      document.addEventListener('click', () => play(step), { once: true });
+    });
+  }
+  audio.addEventListener('ended', stop);
+
+  qnahut.setup({
+    steps: LENGTHS.length,
+    stepName: 'clip',
+    points: fallingPoints(LENGTHS.length),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  controls.append(
+    button('Play the sound', () => qnahut.setState({ play: Date.now(), stopped: false }), 'main'),
+    button('Stop', () => qnahut.setState({ stopped: true })),
+  );
+
+  let lastStep = qnahut.step;
+  qnahut.onChange(({ step, state, buzzes, revealed, question }) => {
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+    note.textContent = LENGTHS[step - 1] ? `First ${LENGTHS[step - 1]} seconds` : 'The whole clip';
+    const longer = step > lastStep;
+    lastStep = step;
+    if (state.stopped || (buzzes.length && !revealed)) stop();
+    if (state.play && state.play !== heard) {
+      heard = state.play;
+      play(step);
+    } else if (longer) play(step);
+  });
+</script>

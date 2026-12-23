@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
-import { createDemoQuiz } from '../src/data/demoQuiz.js';
+import { PRESETS, presetAnswer, presetProblem, startPreset } from '../src/live/presets.js';
+import { insertItem, moveItem, roundAt } from '../src/state/runningOrder.js';
+import { currentPoints } from '../src/state/live.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
 
 const make = () => ({
@@ -39,9 +41,10 @@ test('reordering and deleting keep the same question on screen', () => {
   const [first, current] = start.questions;
   const moved = run(start, {
     type: 'MOVE_QUESTION',
-    payload: { id: current.id, direction: -1 },
+    payload: { id: current.id, to: 2 },
     now: 0,
   });
+  assert.equal(moved.currentQuestionIndex, 2);
   assert.equal(moved.questions[moved.currentQuestionIndex].id, current.id);
   const deleted = run(start, { type: 'DELETE_QUESTION', payload: first.id, now: 0 });
   assert.equal(deleted.questions[deleted.currentQuestionIndex].id, current.id);
@@ -75,20 +78,87 @@ test('a slide has no running timer', () => {
   assert.equal(run(state, { type: 'NEXT_QUESTION', now: 0 }).timer.running, false);
 });
 
-test('the demo quiz has whole-number marks and nobody pre-connected', () => {
-  const demo = createDemoQuiz();
-  assert.ok(demo.questions.every((q) => Number.isInteger(q.pointsWrong)));
-  assert.ok(demo.teams.every((team) => !team.connected));
+const setup = (state, options, run = state.live?.run ?? 0) =>
+  quizReducer(state, { type: 'LIVE_SETUP', payload: { run, options } });
+
+test('each new clue lowers the points, clears the buzz and restarts the clock', () => {
+  let state = setup(make(), { steps: 3, points: [30, 20, 10], freshStart: true });
+  assert.equal(currentPoints(state).right, 30);
+  state = { ...state, buzzer: { locked: true, order: [{ teamId: 'x', time: 1 }], answers: {} } };
+  state = quizReducer(state, { type: 'LIVE_STEP', payload: 1, now: 5000 });
+  assert.equal(currentPoints(state).right, 20);
+  assert.equal(state.buzzer.order.length, 0);
+  assert.equal(state.buzzerEpoch, 1);
+  assert.equal(state.timer.endsAt, 15000);
+  for (let i = 0; i < 5; i += 1)
+    state = quizReducer(state, { type: 'LIVE_STEP', payload: 1, now: 1 });
+  assert.equal(state.live.step, 3);
 });
 
-test('the demo introduces each round just before its questions', () => {
-  const { questions } = createDemoQuiz();
-  assert.equal(questions.length, 89);
-  assert.equal(questions[1].round, 1);
-  assert.equal(questions[1].isSlide, false);
-  const rounds = questions.map((q) => q.round);
-  assert.deepEqual(
-    rounds,
-    [...rounds].sort((a, b) => a - b),
+test('the next question starts clean, and late messages from the old one are ignored', () => {
+  let state = setup(make(), { steps: 3, points: [30, 20, 10] });
+  state = quizReducer(state, { type: 'NEXT_QUESTION', now: 0 });
+  assert.equal(currentPoints(state).right, 10);
+  assert.equal(setup(state, { points: 99 }, 0), state);
+  assert.equal(
+    quizReducer(state, { type: 'LIVE_STATE', payload: { run: 0, patch: { a: 1 } } }),
+    state,
   );
+});
+
+test('a question that asks to be kept is remembered with its clock stopped', () => {
+  let state = setup(make(), { keep: true, holdClock: true });
+  assert.equal(state.timer.running, false);
+  state = quizReducer(state, {
+    type: 'LIVE_STATE',
+    payload: { run: state.live.run, patch: { used: ['0-1'] } },
+  });
+  state = quizReducer(state, { type: 'NEXT_QUESTION', now: 0 });
+  assert.deepEqual(state.live.state, {});
+  state = quizReducer(state, { type: 'PREV_QUESTION', now: 0 });
+  assert.deepEqual(state.live.state, { used: ['0-1'] });
+  assert.equal(state.timer.running, false);
+});
+
+test('setup refuses nonsense and does not change anything twice', () => {
+  const state = setup(make(), { steps: 9999, points: ['x', NaN], wrong: 'no', keep: 'yes' });
+  assert.equal(state.live.steps, 60);
+  assert.equal(state.live.points, null);
+  assert.equal(state.live.keep, false);
+  assert.equal(setup(state, { steps: 9999 }), state);
+});
+
+test('every ready-made question has a working example', () => {
+  for (const [key, preset] of Object.entries(PRESETS)) {
+    const blank = createQuestion(startPreset(key));
+    assert.notEqual(presetProblem(blank), '', `${key} should not save while empty`);
+    const form = { ...blank, ...preset.example() };
+    assert.equal(presetProblem(form), '', key);
+    assert.equal(typeof presetAnswer(form), 'string');
+  }
+});
+
+test('a question added before the one on screen does not change the screen', () => {
+  const start = { ...make(), currentQuestionIndex: 1 };
+  const item = createQuestion({ text: 'New' });
+  const added = run(start, { type: 'ADD_QUESTION', payload: { item, index: 0 }, now: 0 });
+  assert.equal(added.questions[0].id, item.id);
+  assert.equal(added.currentQuestionIndex, 2);
+});
+
+test('items move to where they are dropped, in both directions', () => {
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const order = (list) => list.map(({ id }) => id).join('');
+  assert.equal(order(moveItem(items, 'a', 2)), 'bcad');
+  assert.equal(order(moveItem(items, 'd', 1)), 'adbc');
+  assert.equal(order(moveItem(items, 'a', 99)), 'bcda');
+  assert.equal(moveItem(items, 'b', 1), items);
+  assert.equal(order(insertItem(items, { id: 'x' }, 1)), 'axbcd');
+});
+
+test('a new question joins its round, and one after a round title starts the next', () => {
+  const items = [createQuestion({ round: 2, roundName: 'Music' }), createSlide('round-header')];
+  assert.deepEqual(roundAt(items, 1), { round: 2, roundName: 'Music' });
+  assert.deepEqual(roundAt(items, 2), { round: 3, roundName: '' });
+  assert.deepEqual(roundAt([], 0), { round: 1, roundName: '' });
 });

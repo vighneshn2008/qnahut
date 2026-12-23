@@ -1,0 +1,63 @@
+<style>
+  .clue {
+    max-width: 88cqw;
+    margin: 0;
+    font-size: min(2.9cqw, 8.4cqh);
+    line-height: 1.3;
+    opacity: 0.75;
+    transition:
+      font-size 0.5s ease,
+      opacity 0.5s ease;
+  }
+  .clue + .clue {
+    margin-top: 2.4cqh;
+  }
+  .clue.now {
+    font-family: var(--font-display);
+    font-size: min(4.6cqw, 14cqh);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.16;
+    opacity: 1;
+  }
+  .many .clue {
+    font-size: min(2cqw, 5.4cqh);
+  }
+  .many .clue.now {
+    font-size: min(3cqw, 8.4cqh);
+  }
+</style>
+<div class="stage" id="stage">
+  <h1 id="name" class="answer" hidden></h1>
+  <div id="clues"></div>
+</div>
+<script>
+  const clues = (qnahut.data.clues || []).map(({ text }) => text);
+  const list = document.getElementById('clues');
+  const name = document.getElementById('name');
+  const lines = clues.map((text) => {
+    const line = h('p', 'clue', text);
+    list.append(line);
+    return line;
+  });
+
+  qnahut.setup({
+    steps: clues.length,
+    stepName: 'clue',
+    points: fallingPoints(clues.length),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    list.classList.toggle('many', step > 3);
+    list.hidden = revealed;
+    name.hidden = !revealed;
+    if (revealed) say(name, question.answer, 'answer');
+    lines.forEach((line, i) => {
+      line.hidden = i >= step;
+      line.classList.toggle('now', i === step - 1);
+      line.classList.toggle('pop', i === step - 1);
+    });
+  });
+</script>

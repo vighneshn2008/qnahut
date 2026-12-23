@@ -29,12 +29,44 @@ export const PLAYERS = [
   ],
 ];
 
+/** The players at the teams' tables: seven faces for each choice in team setup. */
+export const CAST = {
+  woman: [
+    { skin: '#C98A5E', hair: '#2B1A14', style: 'long' },
+    { skin: '#7A4A30', hair: '#1A1112', style: 'bun' },
+    { skin: '#F4CFB2', hair: '#B5562B', style: 'long' },
+    { skin: '#B87A50', hair: '#1C1210', style: 'afro' },
+    { skin: '#E8B48C', hair: '#3A2418', style: 'bun', glasses: true },
+    { skin: '#8A5636', hair: '#17110F', style: 'long' },
+    { skin: '#F0C3A0', hair: '#6B3A22', style: 'bun' },
+  ],
+  man: [
+    { skin: '#F0C3A0', hair: '#6B3A22', style: 'short' },
+    { skin: '#A86B43', hair: '#17110F', style: 'quiff' },
+    { skin: '#E8B48C', hair: '#3A2418', style: 'short', glasses: true },
+    { skin: '#8A5636', hair: '#17110F', style: 'spiky' },
+    { skin: '#C98A5E', hair: '#1E1413', style: 'quiff' },
+    { skin: '#F4CFB2', hair: '#B5562B', style: 'spiky' },
+    { skin: '#7A4A30', hair: '#1A1112', style: 'short' },
+  ],
+  unspecified: [
+    { skin: '#D9A27C', hair: '#2A1A15', style: 'bob' },
+    { skin: '#8A5636', hair: '#1A1112', style: 'cap' },
+    { skin: '#F4CFB2', hair: '#4A2C1E', style: 'bob' },
+    { skin: '#C98A5E', hair: '#2B1A14', style: 'cap' },
+    { skin: '#7A4A30', hair: '#17110F', style: 'bob', glasses: true },
+    { skin: '#F0C3A0', hair: '#6B3A22', style: 'cap' },
+    { skin: '#B87A50', hair: '#1C1210', style: 'bob' },
+  ],
+};
+
 // Arm poses: [shoulder x, shoulder z (outwards), elbow x] for the right, then left arm.
 export const POSES = {
   rest: [-0.62, 0.12, -1.05, -0.62, 0.12, -1.05],
   think: [-1.05, -0.2, -2.0, -0.62, 0.12, -1.05],
   windup: [-2.7, 0.15, -0.5, -0.5, 0.15, -1.0],
   slam: [-0.95, 0.0, -0.3, -0.6, 0.2, -1.0],
+  raise: [-3.0, 0.16, -0.12, -0.62, 0.12, -1.05],
   cheer: [-2.85, 0.42, -0.25, -2.85, 0.42, -0.25],
   clap: [-1.05, -0.32, -1.05, -1.05, -0.32, -1.05],
   hostTalk: [-0.75, 0.1, -1.75, -0.95, 0.35, -0.9],
@@ -99,6 +131,11 @@ export function createPeople({ track, mats }) {
       lump([0, -0.16, -0.17], [0.4, 0.5, 0.25]);
       lump([0.32, -0.12, -0.02], [0.1, 0.36, 0.14]);
       lump([-0.32, -0.12, -0.02], [0.1, 0.36, 0.14]);
+    }
+    if (style === 'bob') {
+      lump([0, -0.02, -0.14], [0.42, 0.34, 0.29]);
+      lump([0.33, -0.02, -0.02], [0.08, 0.2, 0.15]);
+      lump([-0.33, -0.02, -0.02], [0.08, 0.2, 0.15]);
     }
     if (style === 'quiff') lump([0.05, 0.36, 0.12], [0.3, 0.17, 0.24]);
     if (style === 'spiky') {

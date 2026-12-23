@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createPeople, PLAYERS, POSES } from './people.js';
+import { CAST, createPeople, POSES } from './people.js';
 import { createStudioKit } from './studioKit.js';
 import { ordinal } from '../../utils/format.js';
+import { membersOf } from '../../utils/quizFactory.js';
 
 /**
  * The live set shown behind a running quiz: every real team at its table,
@@ -67,12 +68,11 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
   scene.add(cast);
 
   function makePlayers(team, look, standing) {
-    const pair = PLAYERS[look % PLAYERS.length];
-    // Later tables reuse the cast the other way round, so neighbours differ.
-    const order = Math.floor(look / PLAYERS.length) % 2 ? [pair[1], pair[0]] : pair;
-    return order
-      .slice(0, team.kind === 'solo' ? 1 : 2)
-      .map((player) => makePerson({ ...player, shirt: 'text', standing }));
+    return membersOf(team).map((kind, m) => {
+      const faces = CAST[kind];
+      // The second player starts further along, so a pair never looks alike.
+      return makePerson({ ...faces[(look + m * 3) % faces.length], shirt: 'text', standing });
+    });
   }
 
   function makeSeat(team, look) {
@@ -102,7 +102,7 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     column.visible = false;
     return {
       look,
-      kind: team.kind,
+      players: membersOf(team).join(),
       group,
       people,
       members,
@@ -457,10 +457,13 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
           person.lookTarget = 0;
           options = { speed: 5, sad: 1 };
         } else if (buzzed && m === 0) {
-          // The hand comes down on the buzzer, then the player waits to answer.
-          person.target = sinceBuzz < 0.9 ? POSES.slam : POSES.rest;
+          // The hand comes down on the buzzer, then goes up until the buzz is cleared.
+          person.target = sinceBuzz < 0.6 ? POSES.slam : POSES.raise;
           person.lookTarget = 0;
-          options = { speed: 26, bounce: 0.12 * Math.exp(-Math.max(0, sinceBuzz) * 6) };
+          options = {
+            speed: sinceBuzz < 0.6 ? 26 : 13,
+            bounce: 0.12 * Math.exp(-Math.max(0, sinceBuzz) * 6),
+          };
         } else if (buzzed) {
           person.lookTarget = -0.6;
           person.target = POSES.rest;
@@ -595,7 +598,9 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
       requestStill();
     },
     setColors,
-    /** `{ id, name, kind, photo, look, score, connected, buzzed }` per team, in table order. */
+    /** A picture to stand behind the tables, or nothing for the curtain. */
+    setBackdrop: (src) => kit.setBackdrop(src, requestStill),
+    /** `{ id, name, kind, members, photo, look, score, connected, buzzed }` per team, in table order. */
     setTeams(next) {
       const ids = new Set(next.map((team) => team.id));
       for (const [id, seat] of seats) {
@@ -606,7 +611,7 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
       next.forEach((team, i) => {
         const look = team.look ?? i;
         let seat = seats.get(team.id);
-        if (seat && (seat.kind !== team.kind || seat.look !== look)) {
+        if (seat && (seat.players !== membersOf(team).join() || seat.look !== look)) {
           cast.remove(seat.group);
           seat = null;
         }

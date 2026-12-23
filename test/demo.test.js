@@ -6,7 +6,7 @@ import { itemProblem } from '../src/components/builder/itemKinds.js';
 import { PRESETS } from '../src/live/presets.js';
 import { readingProblems } from '../src/utils/colour.js';
 import { importQuizPackage } from '../src/utils/quizPackage.js';
-import { ITEM_TYPES } from '../src/utils/quizFactory.js';
+import { ITEM_TYPES, membersOf } from '../src/utils/quizFactory.js';
 
 const demo = createIndiaQuiz();
 
@@ -31,6 +31,15 @@ test('every demo question is finished and its theme can be read', () => {
     if (!question.isSlide && !ownScoring) assert.ok(question.answer, question.text);
   }
   assert.deepEqual(readingProblems(INDIA_THEME.colors), []);
+});
+
+test('players default to a woman and a man, and unknown choices are ignored', () => {
+  assert.deepEqual(membersOf({ kind: 'team' }), ['woman', 'man']);
+  assert.deepEqual(membersOf({ kind: 'team', members: ['unspecified', 'robot'] }), [
+    'unspecified',
+    'man',
+  ]);
+  assert.deepEqual(membersOf({ kind: 'solo', members: ['man', 'woman'] }), ['man']);
 });
 
 test('the package that ships is the quiz in scripts/demo', async () => {

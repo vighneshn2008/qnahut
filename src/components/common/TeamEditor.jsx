@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Camera, ChevronRight, Plus, Trash2, User, Users, X } from 'lucide-react';
-import { createTeam, uniqueTeamCode } from '../../utils/quizFactory.js';
+import { createTeam, membersOf, PLAYER_KINDS, uniqueTeamCode } from '../../utils/quizFactory.js';
 import { squarePhoto } from '../../utils/photo.js';
 import Button from './Button.jsx';
 import CommitInput from './CommitInput.jsx';
@@ -162,30 +162,54 @@ function TeamRow({ team, showStatus, canRemove, onPatch, onPhoto, onRemove }) {
         </Button>
       </div>
 
-      <div className="team-about">
-        <button
-          type="button"
-          className="team-about-toggle"
-          aria-expanded={aboutOpen}
-          onClick={() => setAboutOpen((open) => !open)}
-        >
-          <ChevronRight size={16} aria-hidden="true" />
-          About team
-          {!aboutOpen && team.about && <span>{team.about}</span>}
-        </button>
-        {aboutOpen && (
-          <CommitInput
-            multiline
-            autoFocus
-            className="textarea"
-            rows={4}
-            maxLength={ABOUT_LENGTH}
-            aria-label={`About ${team.name}`}
-            placeholder="A few lines for the big screen when this team is introduced. Leave empty to skip."
-            value={team.about || ''}
-            onCommit={(about) => onPatch({ about })}
-          />
-        )}
+      <div className="team-more">
+        <div className="team-about">
+          <button
+            type="button"
+            className="team-about-toggle"
+            aria-expanded={aboutOpen}
+            onClick={() => setAboutOpen((open) => !open)}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+            About team
+            {!aboutOpen && team.about && <span>{team.about}</span>}
+          </button>
+          {aboutOpen && (
+            <CommitInput
+              multiline
+              autoFocus
+              className="textarea"
+              rows={4}
+              maxLength={ABOUT_LENGTH}
+              aria-label={`About ${team.name}`}
+              placeholder="A few lines for the big screen when this team is introduced. Leave empty to skip."
+              value={team.about || ''}
+              onCommit={(about) => onPatch({ about })}
+            />
+          )}
+        </div>
+        <div className="team-players" role="group" aria-label={`Players of ${team.name}`}>
+          <span className="label">{solo ? 'Player' : 'Players'}</span>
+          {membersOf(team).map((kind, i) => (
+            <select
+              key={i}
+              className="select"
+              aria-label={`Player ${i + 1}`}
+              value={kind}
+              onChange={(event) => {
+                const members = membersOf({ ...team, kind: 'team' });
+                members[i] = event.target.value;
+                onPatch({ members });
+              }}
+            >
+              {PLAYER_KINDS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          ))}
+        </div>
       </div>
     </li>
   );

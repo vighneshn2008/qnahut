@@ -129,11 +129,12 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       buzzerEpoch: room.buzzer.epoch,
       teams: quiz.teams
         .filter((team) => team.id === client.teamId)
-        .map(({ id, name, score, kind, photo }) => ({
+        .map(({ id, name, score, kind, members, photo }) => ({
           id,
           name,
           score,
           kind,
+          members,
           photo,
           look: quiz.teams.findIndex((team) => team.id === id),
         })),

@@ -942,6 +942,11 @@ input[type='range'] {
   list-style: none;
 }
 
+.team-list {
+  /* Long About text must not widen the rows. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .team-row {
   display: flex;
   flex-wrap: wrap;
@@ -1028,8 +1033,37 @@ input[type='range'] {
   min-height: 44px;
 }
 
-.team-about {
+.team-more {
+  display: flex;
   flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  min-width: 0;
+}
+
+.team-players {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.team-players .label {
+  margin: 0 4px 0 0;
+}
+
+.team-players .select {
+  width: auto;
+  min-height: 38px;
+}
+
+.team-about {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.team-about:has(.textarea) {
+  flex-basis: 100%;
 }
 
 .team-about-toggle {

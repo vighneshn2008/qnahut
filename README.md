@@ -41,20 +41,19 @@ your Wi-Fi.
 
 ## Screenshot gallery
 
-| Surface                       | Screenshot                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------------- |
-| New-quiz wizard               | ![Setup wizard](docs/screenshots/02-wizard.png)                              |
-| Host dashboard                | ![Host dashboard](docs/screenshots/03-host-dashboard.png)                    |
-| Projector — question          | ![Projector question](docs/screenshots/04-projector-question.png)            |
-| Projector — leaderboard       | ![Projector leaderboard](docs/screenshots/05-projector-leaderboard.png)      |
-| Projector — timer             | ![Projector timer](docs/screenshots/06-projector-timer.png)                  |
-| Projector — buzzer (idle)     | ![Projector buzzer](docs/screenshots/07-projector-buzzer.png)                |
-| Projector — buzzer (locked)   | ![Projector buzzed](docs/screenshots/08-projector-buzzer-buzzed.png)         |
-| Team phone — buzzer           | ![Team buzzer](docs/screenshots/09-team-buzzer.png)                          |
-| Team phone — buzzed           | ![Team buzzed](docs/screenshots/10-team-buzzed.png)                          |
-| Team phone — join screen      | ![Team join](docs/screenshots/11-team-join.png)                              |
-| Phone remote control          | ![Remote control](docs/screenshots/12-remote-control.png)                    |
-| Remote — full-screen question | ![Remote full-screen question](docs/screenshots/13-remote-question-full.png) |
+| Surface                     | Screenshot                                                              |
+| --------------------------- | ----------------------------------------------------------------------- |
+| New-quiz wizard             | ![Setup wizard](docs/screenshots/02-wizard.png)                         |
+| Host dashboard              | ![Host dashboard](docs/screenshots/03-host-dashboard.png)               |
+| Projector — question        | ![Projector question](docs/screenshots/04-projector-question.png)       |
+| Projector — leaderboard     | ![Projector leaderboard](docs/screenshots/05-projector-leaderboard.png) |
+| Projector — timer           | ![Projector timer](docs/screenshots/06-projector-timer.png)             |
+| Projector — buzzer (idle)   | ![Projector buzzer](docs/screenshots/07-projector-buzzer.png)           |
+| Projector — buzzer (locked) | ![Projector buzzed](docs/screenshots/08-projector-buzzer-buzzed.png)    |
+| Team phone — buzzer         | ![Team buzzer](docs/screenshots/09-team-buzzer.png)                     |
+| Team phone — buzzed         | ![Team buzzed](docs/screenshots/10-team-buzzed.png)                     |
+| Team phone — join screen    | ![Team join](docs/screenshots/11-team-join.png)                         |
+| Phone remote control        | ![Remote control](docs/screenshots/12-remote-control.png)               |
 
 ---
 
@@ -200,7 +199,7 @@ selected. It can show:
 - **Question** — large type plus media (or full-bleed, for image-only).
 - **Timer** — a big synchronized countdown derived from the absolute deadline,
   so every window shows the same number.
-- **Buzzer** — "NO BUZZ YET", then a **FIRST BUZZ** announcement with the full
+- **Buzzes** — "Fingers on buzzers", then a **Buzzed first** announcement with the full
   buzz order and a synthesized (or custom) sound.
 - **Answers** — reveal the answer; on timer end the host can flash **TIME'S UP**.
 - **Leaderboard** — ranked list with staggered entry animation and optional
@@ -218,7 +217,7 @@ Teams open the link (or scan the QR) from the Share panel and type their
 4-digit code (or email) on `/join` — no account, no sign-up. They land on `/team`:
 
 - A large, thumb-sized **BUZZ** button; the button locks once the team buzzes
-  (`YOU BUZZED FIRST` / `BUZZER LOCKED` / `TOO LATE`).
+  (“You’re first! Answer now” / “Another team was first”).
 - In text-answer mode, a text field replaces the buzzer button.
 - A phone that drops off reconnects by itself, and stays joined after a reload.
 
@@ -232,15 +231,12 @@ Teams open the link (or scan the QR) from the Share panel and type their
 
 The host can drive the whole quiz from their phone — no need to run back to the
 laptop: open `/remote` (link/QR from the dashboard, password-protected) and you
-get icon-only controls to
+get big buttons to
 
 - start / pause / reset the timer,
 - next / previous question,
-- reset the buzzer and Reveal the answer,
-- jump the projector to any view (buzzer, leaderboard, answers),
-- and push the current question to full screen for the room.
-
-![Remote full-screen question](docs/screenshots/13-remote-question-full.png)
+- clear the buzzes and show the answer,
+- and switch the big screen to any view (question, buzzes, timer, scores, winners).
 
 ---
 

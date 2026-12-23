@@ -41,7 +41,7 @@ of them without losing your fonts, picture or sound.
 | Picture and sound | What is behind the teams, and what the room hears after a buzz | No                           |
 
 The nine looks are Midnight, Cyber Arena, Neon Noir, Ocean, Molten, Emerald, Royal Gold,
-Mono and Out of Galaxy. **Surprise me** makes up new colours that go together.
+Mono and Out of Galaxy.
 
 Your theme is saved inside the quiz, so another quiz can look completely different.
 

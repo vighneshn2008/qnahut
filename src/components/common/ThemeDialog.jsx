@@ -1,15 +1,8 @@
 import { useRef, useState } from 'react';
-import { Copy, Download, Play, Shuffle, Undo2, Upload, X } from 'lucide-react';
+import { Copy, Download, Play, Undo2, Upload, X } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { EFFECT_OPTIONS, FONT_SETS, THEME_PRESETS } from '../../data/defaultTheme.js';
-import {
-  contrast,
-  mix,
-  readableOn,
-  readingProblems,
-  shadesOf,
-  surprisePalette,
-} from '../../utils/colour.js';
+import { contrast, mix, readableOn, readingProblems, shadesOf } from '../../utils/colour.js';
 import {
   applyPreset,
   downloadThemeJson,
@@ -108,14 +101,7 @@ export default function ThemeDialog({ onClose }) {
             </div>
           </Section>
 
-          <Section
-            title="Colours"
-            action={
-              <Button variant="ghost" icon={Shuffle} onClick={() => setColors(surprisePalette())}>
-                Surprise me
-              </Button>
-            }
-          >
+          <Section title="Colours">
             <div className="colour-grid">
               {MAIN_COLOURS.map(([key, label]) => (
                 <Colour
@@ -252,12 +238,11 @@ export default function ThemeDialog({ onClose }) {
   );
 }
 
-function Section({ title, action, children }) {
+function Section({ title, children }) {
   return (
     <section>
       <header>
         <h3>{title}</h3>
-        {action}
       </header>
       {children}
     </section>

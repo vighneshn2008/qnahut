@@ -1,8 +1,7 @@
-import { ArrowRight, Shuffle } from 'lucide-react';
-import Button from '../src/components/common/Button.jsx';
+import { ArrowRight } from 'lucide-react';
 import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import FontChoices from '../src/components/landing/FontChoices.jsx';
-import { mix, readableOn, shadesOf, surprisePalette } from '../src/utils/colour.js';
+import { mix, readableOn, shadesOf } from '../src/utils/colour.js';
 
 export const OWN_THEME = 'Your own';
 
@@ -70,13 +69,6 @@ export default function OwnTheme({ theme, setTheme, font, setFont }) {
           ))}
         </div>
         <FontChoices font={font} setFont={setFont} />
-        <Button
-          className="btn-big"
-          icon={Shuffle}
-          onClick={() => setColors({ ...theme.colors, ...surprisePalette() })}
-        >
-          Surprise me
-        </Button>{' '}
         <a className="btn btn-big" href="guides/themes.html">
           Read the theme guide <ArrowRight size={18} aria-hidden="true" />
         </a>

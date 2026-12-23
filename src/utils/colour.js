@@ -105,21 +105,3 @@ export function readingProblems(colors) {
       fix: { [key]: readableOn(colors[key], colors[back], wanted) },
     }));
 }
-
-/** A new palette that works: a dark background and two colours that suit it. */
-export function surprisePalette(random = Math.random) {
-  const hue = random() * 360;
-  const bgVoid = fromHsl(hue, 0.55 + random() * 0.3, 0.09 + random() * 0.04);
-  const shades = shadesOf(bgVoid);
-  // Opposite or a third of the way round; the second colour sits between them.
-  const main = hue + [180, 150, 210, 120][Math.floor(random() * 4)];
-  const textPrimary = fromHsl(hue, 0.5, 0.97);
-  return {
-    bgVoid,
-    ...shades,
-    textPrimary,
-    textMuted: readableOn(mix(textPrimary, bgVoid, 0.32), shades.bgPanel),
-    accentPrimary: readableOn(fromHsl(main, 0.95, 0.62), bgVoid, 7),
-    accentSecondary: readableOn(fromHsl(main + 70 + random() * 40, 0.85, 0.6), bgVoid, 4.5),
-  };
-}

@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- The Surprise me button, from the theme window and the website.
+
 ## [2.1.0] - 2026-12-23
 
 ### Added

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { THEME_PRESETS } from '../src/data/defaultTheme.js';
-import { contrast, fromHsl, readingProblems, surprisePalette, toHsl } from '../src/utils/colour.js';
+import { contrast, fromHsl, readingProblems, toHsl } from '../src/utils/colour.js';
 import { mergeTheme } from '../src/utils/theme.js';
 
 test('colours survive a trip through hue, saturation and lightness', () => {
@@ -18,13 +18,6 @@ test('every ready-made look can be read', () => {
       [],
       name,
     );
-  }
-});
-
-test('Surprise me always gives a palette that can be read', () => {
-  for (let i = 0; i < 300; i += 1) {
-    const colors = { ...THEME_PRESETS[0].colors, ...surprisePalette() };
-    assert.deepEqual(readingProblems(colors), []);
   }
 });
 

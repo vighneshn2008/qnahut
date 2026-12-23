@@ -34,6 +34,10 @@ function game(preset, data, fields = {}) {
 
 const NO_PENALTY = { pointsWrong: 0, allowPartial: false };
 
+// A wrong answer isn't the end of the question. See "After a wrong answer" in the builder.
+const REST_CAN_BUZZ = { modes: { passOn: 'open', passPoints: 5 } };
+const NEXT_TEAM = { modes: { passOn: 'next', passPoints: 5 } };
+
 const SNACK_HTML = `<h2>Which street snack is this?</h2>
 
 <p data-step="1" data-points="30">You eat it whole, or it ends up on your shirt</p>
@@ -78,15 +82,17 @@ const ROUNDS = [
   },
   {
     name: 'Look closely',
-    body: 'Pictures and films. Keep your eyes on the screen.',
+    body: 'Pictures and films. If a team gets it wrong, the others can buzz for 5.',
     items: [
       {
+        ...REST_CAN_BUZZ,
         type: 'image',
         text: 'Which monument is this, and which city is it in?',
         mediaData: PICTURES.taj,
         answer: 'The Taj Mahal, Agra',
       },
       {
+        ...REST_CAN_BUZZ,
         type: 'image',
         text: 'This stone wheel belongs to a temple built like a chariot. Where is it?',
         mediaData: PICTURES.wheel,
@@ -94,6 +100,7 @@ const ROUNDS = [
         allowPartial: false,
       },
       {
+        ...REST_CAN_BUZZ,
         type: 'image-only',
         text: 'Name this monument',
         mediaData: PICTURES.charminar,
@@ -101,6 +108,7 @@ const ROUNDS = [
         answer: 'Charminar, Hyderabad',
       },
       {
+        ...REST_CAN_BUZZ,
         type: 'video',
         text: 'How many spokes does the Ashoka Chakra have?',
         mediaData: video('chakra'),
@@ -110,6 +118,7 @@ const ROUNDS = [
         hideAfterTimer: true,
       },
       {
+        ...REST_CAN_BUZZ,
         type: 'video-only',
         text: 'Which festival is this?',
         mediaData: video('lamps'),
@@ -211,7 +220,7 @@ const ROUNDS = [
   },
   {
     name: 'Then and now',
-    body: 'History, science and sport. Wrong answers cost 5.',
+    body: 'Wrong answers cost 5, and the question passes to the next team.',
     items: [
       game(
         'order',
@@ -219,31 +228,37 @@ const ROUNDS = [
         { text: 'Who was born first? Earliest to latest', timer: 45, pointsCorrect: 20 },
       ),
       {
+        ...NEXT_TEAM,
         text: 'Name the two great epics of ancient India',
         answer: 'The Ramayana and the Mahabharata',
       },
       {
+        ...NEXT_TEAM,
         text: 'Who chaired the committee that drafted the Constitution?',
         answer: 'B. R. Ambedkar',
         allowPartial: false,
       },
       {
+        ...NEXT_TEAM,
         text: 'Which empire had its capital at Hampi?',
         answer: 'The Vijayanagara Empire',
         allowPartial: false,
       },
       {
+        ...NEXT_TEAM,
         text: 'Which mission landed near the south pole of the Moon in August 2023?',
         answer: 'Chandrayaan-3',
         allowPartial: false,
       },
       {
+        ...NEXT_TEAM,
         text: 'Who was the first Indian in space?',
         answer: 'Rakesh Sharma',
         showAnswer: 'on-timer-end',
         allowPartial: false,
       },
       {
+        ...NEXT_TEAM,
         text: 'Who captained India to the 1983 Cricket World Cup?',
         answer: 'Kapil Dev',
         allowPartial: false,

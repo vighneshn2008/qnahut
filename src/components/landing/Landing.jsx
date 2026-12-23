@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, RotateCcw, Smartphone, Upload } from 'lucide-react';
-import { useQuiz } from '../../context/QuizContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
-import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
-import { importQuizPackage, setPendingImportedQuiz } from '../../utils/quizPackage.js';
-import { applyPreset } from '../../utils/theme.js';
-import { THEME_PRESETS } from '../../data/defaultTheme.js';
+import { RotateCcw } from 'lucide-react';
 import Button from '../common/Button.jsx';
+import { Rise, RisingTitle } from '../common/Rise.jsx';
+import { QUESTION_TYPES } from './questionTypes.js';
+import { placeIn } from './story.js';
 import StudioStage from './StudioStage.jsx';
+import TapedMess from './TapedMess.jsx';
+import ThemeSwatches from './ThemeSwatches.jsx';
 
 const INTRO_KEY = 'qnahut:intro-seen';
 const BOARD_SECTION = 2;
-
-const QUESTION_TYPES = [
-  ['Text', 'Type it and go.'],
-  ['Pictures', 'Fit them in or fill the whole projector.'],
-  ['Video', 'Clips play on the big screen.'],
-  ['Rounds and slides', 'Titles, info slides and tiebreakers in between.'],
-];
 
 function wantsIntro() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
@@ -28,15 +20,15 @@ function wantsIntro() {
   }
 }
 
-export default function Landing() {
-  const { loadDemo } = useQuiz();
-  const { theme, setTheme } = useTheme();
-  const { setView } = useNavigation();
+/**
+ * The tour of QNAHUT: the intro, then a walk around the studio. The app shows it
+ * on the first start. The website tells the same story by scrolling (Story.jsx).
+ */
+export default function Landing({ theme, setTheme, actions, finalAction }) {
   const pageRef = useRef(null);
   const studioRef = useRef(null);
-  const packageInputRef = useRef(null);
-  const [importError, setImportError] = useState('');
   const [introPlaying, setIntroPlaying] = useState(wantsIntro);
+  const [caption, setCaption] = useState('');
   const [slide, setSlide] = useState(0);
   const introRef = useRef(introPlaying);
   introRef.current = introPlaying;
@@ -57,7 +49,7 @@ export default function Landing() {
         pageRef.current?.classList.add('no-3d');
         endIntro();
       } else if (introRef.current) {
-        studio.playIntro({ onPress: endIntro });
+        studio.playIntro({ onPress: endIntro, onCaption: setCaption });
       } else {
         studio.playRound();
       }
@@ -70,7 +62,7 @@ export default function Landing() {
   // The page must never stay hidden, even if the 3D is slow or paused.
   useEffect(() => {
     if (!introPlaying) return undefined;
-    const timeout = window.setTimeout(endIntro, 16000);
+    const timeout = window.setTimeout(endIntro, 45000);
     function handleKey(event) {
       if (event.key === 'Escape') skipIntro();
     }
@@ -92,30 +84,20 @@ export default function Landing() {
   useEffect(() => {
     function handleScroll() {
       const height = window.innerHeight;
-      const sections = [...pageRef.current.querySelectorAll('[data-set]')].map((section) => {
-        const box = section.getBoundingClientRect();
-        return { start: box.top, end: box.bottom - height };
-      });
-      let position = sections.length - 1;
-      for (let i = 0; i < sections.length; i += 1) {
-        const { start, end } = sections[i];
-        if (start > 0) {
-          const from = sections[i - 1]?.end ?? 0;
-          position = i === 0 ? 0 : i - start / (start - from || 1);
-          break;
-        }
-        if (end >= 0) {
-          position = i;
-          break;
-        }
-      }
+      const sections = [...pageRef.current.querySelectorAll('[data-set]')].map((section) =>
+        section.getBoundingClientRect(),
+      );
+      const { position } = placeIn(sections, height);
       const board = sections[BOARD_SECTION];
-      const through = -board.start / Math.max(1, board.end - board.start);
+      const through = -board.top / Math.max(1, board.height - height);
       const last = QUESTION_TYPES.length - 1;
       const nextSlide = Math.min(last, Math.max(0, Math.floor(through * QUESTION_TYPES.length)));
       setSlide(nextSlide);
       studioRef.current?.setSlide(nextSlide);
       studioRef.current?.setScroll(position);
+      // No need to draw the studio once the page below covers it.
+      if (sections.at(-1).bottom < 0) studioRef.current?.stop();
+      else studioRef.current?.start();
     }
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll);
@@ -157,7 +139,7 @@ export default function Landing() {
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (!studioRef.current) return;
     setIntroPlaying(true);
-    studioRef.current.playIntro({ onPress: endIntro });
+    studioRef.current.playIntro({ onPress: endIntro, onCaption: setCaption });
   }
 
   function skipIntro() {
@@ -165,79 +147,19 @@ export default function Landing() {
     endIntro();
   }
 
-  async function handleTryDemo() {
-    try {
-      await loadDemo();
-      setView(VIEWS.HOST);
-    } catch (error) {
-      setImportError(error.message);
-    }
-  }
-
-  async function handleImport(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      const { quiz, theme: importedTheme } = await importQuizPackage(file);
-      // Packages carry no password; the wizard asks for a new one.
-      const hydratedQuiz = { ...quiz, theme: importedTheme || quiz.theme };
-      setPendingImportedQuiz(hydratedQuiz);
-      try {
-        sessionStorage.setItem('qnahut:import-draft', JSON.stringify(hydratedQuiz));
-      } catch {
-        // Large media packages stay in the in-memory handoff instead.
-      }
-      if (importedTheme) setTheme(importedTheme);
-      setImportError('');
-      setView(VIEWS.WIZARD);
-    } catch (error) {
-      setImportError(error.message);
-    }
-  }
-
-  const createQuiz = () => setView(VIEWS.WIZARD);
-
   return (
     <main ref={pageRef} className={`landing ${introPlaying ? 'is-intro' : ''}`}>
-      <StudioStage onReady={handleStudio} />
+      <StudioStage theme={theme} onReady={handleStudio} />
 
       <section className="landing-set landing-hero" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h1>Your quiz night deserves a studio</h1>
-            <p>
+            <RisingTitle as="h1">Your quiz night deserves a studio</RisingTitle>
+            <Rise turn={2}>
               Questions on the projector, a buzzer on every phone, scores the moment you give them.
               All on your own Wi-Fi, with no accounts and no internet.
-            </p>
-            <div className="landing-actions">
-              <Button variant="primary" className="btn-big" onClick={createQuiz}>
-                Create a quiz <ArrowRight size={20} aria-hidden="true" />
-              </Button>
-              <Button className="btn-big" onClick={handleTryDemo}>
-                Try the demo
-              </Button>
-            </div>
-            <div className="landing-links">
-              <button type="button" onClick={() => setView(VIEWS.JOIN)}>
-                <Smartphone size={17} aria-hidden="true" /> Join with a code
-              </button>
-              <button type="button" onClick={() => packageInputRef.current?.click()}>
-                <Upload size={17} aria-hidden="true" /> Import a quiz
-              </button>
-            </div>
-            <input
-              ref={packageInputRef}
-              type="file"
-              accept=".zip,.qnahutpkg.zip,.json,application/zip,application/json"
-              onChange={handleImport}
-              hidden
-            />
-            {importError && (
-              <p role="alert" className="landing-error">
-                {importError}
-              </p>
-            )}
+            </Rise>
+            <div className="landing-actions">{actions}</div>
           </div>
         </div>
       </section>
@@ -245,11 +167,11 @@ export default function Landing() {
       <section className="landing-set landing-set-right" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h2>First press wins</h2>
-            <p>
+            <RisingTitle>First press wins</RisingTitle>
+            <Rise turn={2}>
               Teams scan a code and their phones become buzzers. Your computer decides the order, so
               a wrong clock on somebody&apos;s phone never steals a round.
-            </p>
+            </Rise>
           </div>
         </div>
       </section>
@@ -257,7 +179,7 @@ export default function Landing() {
       <section className="landing-set landing-set-long" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h2>Put anything on the board</h2>
+            <RisingTitle>Put anything on the board</RisingTitle>
             <ul className="landing-types">
               {QUESTION_TYPES.map(([title, body], index) => (
                 <li key={title} className={index === slide ? 'is-active' : undefined}>
@@ -273,11 +195,11 @@ export default function Landing() {
       <section className="landing-set landing-set-right" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h2>You are the quiz master</h2>
-            <p>
+            <RisingTitle>You are the quiz master</RisingTitle>
+            <Rise turn={2}>
               Start the timer, show the answer, move on and give points from one desk. Prefer to
               walk around? Your phone works as a remote, locked with your password.
-            </p>
+            </Rise>
           </div>
         </div>
       </section>
@@ -285,11 +207,11 @@ export default function Landing() {
       <section className="landing-set" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h2>Scores land while they cheer</h2>
-            <p>
+            <RisingTitle>Scores land while they cheer</RisingTitle>
+            <Rise turn={2}>
               One tap gives the points and the leaderboard moves. Negative marking, partial credit
               and undo are built in.
-            </p>
+            </Rise>
           </div>
         </div>
       </section>
@@ -297,32 +219,11 @@ export default function Landing() {
       <section className="landing-set landing-finale" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <h2>Dress the studio</h2>
-            <p>
-              Pick a look and watch the set change. Your quiz, projector and phones all wear it.
-            </p>
-            <div className="landing-swatches" role="group" aria-label="Studio looks">
-              {THEME_PRESETS.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  aria-pressed={theme.name === preset.name}
-                  onClick={() => setTheme(applyPreset(theme, preset))}
-                  style={{
-                    '--swatch-ground': preset.colors.bgRaised,
-                    '--swatch-a': preset.colors.accentPrimary,
-                    '--swatch-b': preset.colors.accentSecondary,
-                  }}
-                >
-                  <span aria-hidden="true" />
-                  {preset.name}
-                </button>
-              ))}
-            </div>
+            <RisingTitle>Change theme</RisingTitle>
+            <Rise turn={2}>One click changes your quiz, the big screen and every phone.</Rise>
+            <ThemeSwatches theme={theme} setTheme={setTheme} />
             <div className="landing-actions">
-              <Button variant="primary" className="btn-big" onClick={createQuiz}>
-                Create a quiz <ArrowRight size={20} aria-hidden="true" />
-              </Button>
+              {finalAction}
               <Button className="btn-big" icon={RotateCcw} onClick={replayIntro}>
                 Replay the intro
               </Button>
@@ -331,6 +232,12 @@ export default function Landing() {
         </div>
       </section>
 
+      {introPlaying && caption === 'mess' && <TapedMess />}
+      {introPlaying && caption && caption !== 'mess' && (
+        <RisingTitle as="p" key={caption} id="intro-caption">
+          {caption}
+        </RisingTitle>
+      )}
       {introPlaying && (
         <button type="button" className="landing-skip" onClick={skipIntro}>
           Skip intro

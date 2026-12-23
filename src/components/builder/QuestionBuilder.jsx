@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Plus, Trash2, X } from 'lucide-react';
+import { useConfirm } from '../../context/DialogContext.jsx';
 import { roundAt } from '../../state/runningOrder.js';
 import { uid } from '../../utils/id.js';
 import Button from '../common/Button.jsx';
@@ -14,14 +15,16 @@ import { KIND_GROUPS, createItem, itemName, itemProblem } from './itemKinds.js';
  */
 export default function QuestionBuilder({
   items,
-  defaultTimer,
+  modes,
   currentId = null,
   onAdd,
   onUpdate,
+  onUpdateAll,
   onDelete,
   onMove,
 }) {
   const [selectedId, setSelectedId] = useState(currentId || items[0]?.id);
+  const confirm = useConfirm();
   const [choosing, setChoosing] = useState(false);
   const found = items.findIndex((item) => item.id === selectedId);
   const index = found < 0 ? 0 : found;
@@ -36,7 +39,10 @@ export default function QuestionBuilder({
 
   function add(key) {
     const at = selected ? index + 1 : 0;
-    insert(createItem(key, { ...roundAt(items, at), timer: defaultTimer }), at);
+    // A new question plays by the same rules as the one before it.
+    const before = items.slice(0, at).findLast((item) => !item.isSlide);
+    const rules = { timer: before?.timer || modes.defaultTimer, modes: before?.modes };
+    insert(createItem(key, { ...roundAt(items, at), ...rules }), at);
   }
 
   function select(id) {
@@ -44,11 +50,12 @@ export default function QuestionBuilder({
     setChoosing(false);
   }
 
-  function remove(item) {
+  async function remove(item) {
     const at = items.indexOf(item);
     // Something still empty isn't worth a question.
     const isWritten = !itemProblem(item);
-    if (isWritten && !window.confirm(`Delete “${itemName(item)}”?`)) return;
+    const question = `Delete “${itemName(item)}”?`;
+    if (isWritten && !(await confirm(question, { yes: 'Delete', danger: true }))) return;
     setSelectedId((items[at + 1] || items[at - 1])?.id);
     onDelete(item.id);
   }
@@ -79,8 +86,9 @@ export default function QuestionBuilder({
           key={selected.id}
           item={selected}
           number={items.slice(0, index + 1).filter((item) => !item.isSlide).length}
-          defaultTimer={defaultTimer}
+          modes={modes}
           onUpdate={onUpdate}
+          onUpdateAll={onUpdateAll}
           actions={
             <>
               <Button variant="ghost" icon={Copy} onClick={() => duplicate(selected)}>

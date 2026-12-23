@@ -1,0 +1,98 @@
+/** The intro's timeline, shared by the 3D studio and the page around it. */
+
+/**
+ * What happens on the empty stage before the first round, in seconds: a quiz is
+ * typed, it turns into a finished slide, a theme is chosen and the teams arrive.
+ */
+export const PRELUDE = {
+  type: 1.5,
+  answer: 3.9,
+  design: 5.2,
+  theme: 7.4,
+  themeEvery: 0.95,
+  join: 11.6,
+  joinEvery: 0.6,
+  end: 16,
+};
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+// The intro is one camera move over an empty stage that fills up (PRELUDE), then
+// the first round. The round's clock starts at ROUND_START, so the buzz comes as
+// the camera reaches the winning table and the answer at PAYOFF_AT.
+export const INTRO_SECONDS = 25.8;
+export const ROUND_START = -1.7;
+export const PAYOFF_AT = 23.3;
+export const LETTERS_AT = 22.7;
+// What the caption says, and from when. The page draws it over the scene.
+// Before that, the page shows the usual mess (TapedMess.jsx) on a dark stage.
+export const MESS_SECONDS = 6.2;
+// It covers the stage until this long before the end, so the stage can rest.
+export const MESS_LIFTS = 0.8;
+// Drawn first, so that nothing is left to prepare when the stage appears.
+export const WARM_FRAMES = 3;
+export const CAPTIONS = [
+  { at: -MESS_SECONDS, text: 'mess' },
+  { at: 0, text: '' },
+  { at: 0.9, text: 'Just type your questions' },
+  { at: PRELUDE.design, text: 'No graphic design needed' },
+  { at: PRELUDE.theme, text: 'Choose a theme' },
+  { at: PRELUDE.join, text: 'Teams join with their phones' },
+  { at: PRELUDE.end, text: 'And the quiz begins' },
+  { at: 19.2, text: '' },
+];
+export const captionAt = (list, time) => list.findLast(({ at }) => time >= at)?.text || '';
+
+/** Which preset the studio is trying on at this moment, or null for the visitor's own. */
+export function trialAt(time, own) {
+  const tries = [3, 4, 5].map((index) => (index === own ? 1 : index));
+  return tries[Math.floor((time - PRELUDE.theme - 0.8) / PRELUDE.themeEvery)] ?? null;
+}
+
+/**
+ * The same story told by scrolling, one entry per section of the page. The story runs
+ * `from` one time `to` another while the section's copy is pinned, for so many `screens`,
+ * and the studio's camera has a stop for each (STORY_STOPS in studioScene.js).
+ */
+export const SCROLL_STEPS = [
+  { name: 'opening', from: -0.4, to: -0.4 },
+  { name: 'type', from: 0.9, to: 7, screens: 2.3 },
+  { name: 'types', from: 7.1, to: 7.3, screens: 2.8 },
+  { name: 'theme', from: 7.6, to: 11.5, screens: 2.3 },
+  { name: 'join', from: 11.9, to: 15.9, screens: 2 },
+  { name: 'master', from: 16.3, to: 18.9, screens: 1.6 },
+  { name: 'buzz', from: 20.9, to: 22.8, screens: 1.6 },
+  { name: 'scores', from: 23.3, to: INTRO_SECONDS, screens: 1.7 },
+];
+const TYPES_STEP = SCROLL_STEPS.findIndex(({ name }) => name === 'types');
+
+/**
+ * Where the page is among its sections. `position` is a whole number while a section is
+ * pinned and moves to the next in between; `through` is how far the pinned one has come.
+ */
+export function placeIn(boxes, height) {
+  for (let i = 0; i < boxes.length; i += 1) {
+    const start = boxes[i].top;
+    const end = boxes[i].bottom - height;
+    if (start > 0) {
+      const from = i ? boxes[i - 1].bottom - height : 0;
+      return { position: i ? i - start / (start - from || 1) : 0, through: 0 };
+    }
+    if (end >= 0) return { position: i, through: clamp01(-start / (end - start || 1)) };
+  }
+  return { position: boxes.length - 1, through: 1 };
+}
+
+export function timeAt({ position, through }) {
+  const index = Math.floor(position);
+  const { from, to } = SCROLL_STEPS[index];
+  if (position === index) return from + (to - from) * through;
+  return to + (SCROLL_STEPS[index + 1].from - to) * (position - index);
+}
+
+/** Which kind of question the board shows, or null outside that section. */
+export function slideAt({ position, through }, count) {
+  if (Math.abs(position - TYPES_STEP) > 0.5) return null;
+  if (position !== TYPES_STEP) return position < TYPES_STEP ? 0 : count - 1;
+  return Math.min(count - 1, Math.floor(through * count));
+}

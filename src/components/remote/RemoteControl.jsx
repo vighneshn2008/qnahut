@@ -4,8 +4,10 @@ import { useQuiz } from '../../context/QuizContext.jsx';
 import { PROJECTOR_VIEWS } from '../../data/projectorViews.js';
 import { formatTime, ordinal } from '../../utils/format.js';
 import { loginAsHost } from '../../utils/sync.js';
+import { canPass } from '../../state/passing.js';
 import { usesFrame } from '../../live/frameDocument.js';
 import Button from '../common/Button.jsx';
+import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import StepControls from '../common/StepControls.jsx';
 
@@ -15,6 +17,7 @@ export default function RemoteControl() {
     remoteQuizId,
     remoteKey,
     online,
+    ended,
     syncError,
     enterRole,
     unlockRemote,
@@ -25,6 +28,7 @@ export default function RemoteControl() {
     nextQuestion,
     prevQuestion,
     resetBuzzer,
+    passOn,
     setProjectorView,
     revealProjectorQuestion,
   } = useQuiz();
@@ -49,10 +53,18 @@ export default function RemoteControl() {
     try {
       const session = await loginAsHost(remoteQuizId, hostPassword);
       setHostPassword('');
-      unlockRemote(session.quizId, session.hostKey);
+      unlockRemote(session.quizId, session.remoteKey);
     } catch (error) {
       setPasswordError(error.message);
     }
+  }
+
+  if (ended) {
+    return (
+      <main className="phone phone-message">
+        <QuizEnded until={ended} />
+      </main>
+    );
   }
 
   if (!remoteKey) {
@@ -142,6 +154,7 @@ export default function RemoteControl() {
               </li>
             ))}
           </ol>
+          {canPass(quiz) && <Button onClick={() => passOn(buzzer.order[0].teamId)}>Pass on</Button>}
           <Button onClick={resetBuzzer}>Clear</Button>
         </section>
       )}

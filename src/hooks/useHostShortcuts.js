@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { useQuiz } from '../context/QuizContext.jsx';
+import { desktop } from '../utils/files.js';
 
 /**
  * Space: start/pause timer · N: next question · P: previous question
+ * Page Down and Page Up, which presentation clickers send, do the same.
  * B: reset buzzer · L: jump projector to the leaderboard
  */
 export function useHostShortcuts(enabled = true) {
@@ -29,9 +31,13 @@ export function useHostShortcuts(enabled = true) {
           quiz.timer.running ? timerPause() : timerStart();
           break;
         case 'n':
+        case 'pagedown':
+          event.preventDefault();
           nextQuestion();
           break;
         case 'p':
+        case 'pageup':
+          event.preventDefault();
           prevQuestion();
           break;
         case 'b':
@@ -45,7 +51,14 @@ export function useHostShortcuts(enabled = true) {
       }
     }
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    // Keys pressed on the big screen's window reach the desk too.
+    const stopKeys = desktop?.onDeskKey((key) =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key })),
+    );
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      stopKeys?.();
+    };
   }, [
     enabled,
     quiz,

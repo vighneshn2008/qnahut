@@ -196,6 +196,444 @@
   font-size: 15px;
 }
 
+/* Titles come up word by word, everything else follows softly. */
+.rising-word {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.06em;
+  margin-bottom: -0.2em;
+  padding-bottom: 0.2em;
+  vertical-align: top;
+}
+
+.rising-word > span {
+  display: inline-block;
+  transform: translateY(125%) rotate(5deg);
+  transform-origin: 0 100%;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--turn) * 75ms);
+}
+
+.rising.is-seen .rising-word > span {
+  transform: none;
+}
+
+.rise {
+  opacity: 0;
+  transform: translateY(30px);
+  transition:
+    opacity 0.8s ease calc(var(--turn) * 90ms),
+    transform 1s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--turn) * 90ms);
+}
+
+.rise.is-seen {
+  opacity: 1;
+  transform: none;
+}
+
+/* The taped-together mess the intro opens with: things land, tape slaps on, and at
+   4.9 s it all comes apart. */
+.mess {
+  position: fixed;
+  inset: 10vh 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  padding: 2vh 20px;
+  background: radial-gradient(70% 80% at 50% 42%, #2a2e38, #0c0d12);
+  animation: mess-leave 0.7s ease 5.5s both;
+  pointer-events: none;
+}
+
+.mess svg {
+  flex: 0 1 auto;
+  width: min(1000px, 100%);
+  min-height: 0;
+  max-height: 56vh;
+  overflow: visible;
+}
+
+.mess-item {
+  animation:
+    mess-land 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.25s + var(--order) * 0.42s) backwards,
+    mess-shake 0.16s linear 4.4s 3,
+    mess-fall 0.95s cubic-bezier(0.55, 0, 0.9, 0.5) calc(4.9s + var(--order) * 0.07s) forwards;
+}
+
+.mess-tape {
+  animation:
+    mess-slap 0.2s ease-in calc(0.5s + var(--order) * 0.42s) backwards,
+    mess-peel 0.6s ease-in 4.8s forwards;
+}
+
+.mess p {
+  max-width: 24ch;
+  color: #fff;
+  font-family: var(--brand);
+  font-size: clamp(22px, 2.9vw, 44px);
+  font-weight: 750;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (min-width: 861px) {
+  .mess p {
+    max-width: 34ch;
+  }
+}
+
+@keyframes mess-land {
+  from {
+    opacity: 0;
+    transform: translateY(-260px) rotate(-14deg);
+  }
+}
+
+@keyframes mess-slap {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@keyframes mess-shake {
+  25% {
+    transform: rotate(-1.6deg);
+  }
+
+  75% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes mess-peel {
+  to {
+    opacity: 0;
+    transform: translateY(-90px) rotate(40deg);
+  }
+}
+
+@keyframes mess-fall {
+  to {
+    transform: translateY(900px) rotate(var(--spin));
+  }
+}
+
+@keyframes mess-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* On the website scrolling pulls it apart instead. */
+.mess.is-scrubbed {
+  position: absolute;
+  inset: 0;
+  padding: 80px 20px 90px;
+  opacity: calc((0.8 - var(--tear, 0)) * 6);
+  animation: none;
+}
+
+.mess.is-scrubbed p {
+  opacity: calc(1.3 - var(--tear, 0) * 5);
+}
+
+.is-scrubbed .mess-item {
+  --fall: max(0, var(--tear, 0) * 1.25 - var(--order) * 0.08);
+  transform: translateY(calc(var(--fall) * var(--fall) * 1300px))
+    rotate(calc(var(--fall) * var(--spin)));
+  animation: mess-land 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.25s + var(--order) * 0.42s)
+    backwards;
+}
+
+.is-scrubbed .mess-tape {
+  opacity: calc(1.4 - var(--tear, 0) * 5);
+  transform: translateY(calc(var(--tear, 0) * -260px)) rotate(calc(var(--tear, 0) * 90deg));
+  animation: mess-slap 0.2s ease-in calc(0.5s + var(--order) * 0.42s) backwards;
+}
+
+.landing-opening {
+  position: relative;
+  z-index: 2;
+  height: 260vh;
+}
+
+.landing-poster {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: end center;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+  padding: 80px 20px clamp(28px, 5vh, 56px);
+  text-align: center;
+  /* Gone before it would slide over the board behind it. */
+  opacity: calc(1 - var(--leave, 0) * 4);
+}
+
+/* The name stands on the front of the stage; the set behind it stays in full view. */
+.landing-poster::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--color-bg-void) 82%, transparent) 38%,
+    var(--color-bg-void)
+  );
+}
+
+.landing-poster .landing-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(1240px, 100%);
+}
+
+.landing-copy > .landing-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14em;
+  max-width: none;
+  margin: 0 0 0.22em;
+  color: var(--color-text-primary);
+  font-family: var(--brand);
+  font-size: clamp(50px, min(12vw, 17vh), 180px);
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing-logo img {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.landing-poster .landing-actions {
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.landing-poster .landing-copy > .rise {
+  margin-top: 10px;
+}
+
+.landing-poster .landing-copy > .rise {
+  text-wrap: balance;
+}
+
+.landing-poster.is-messy .landing-copy {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landing-poster.is-messy .landing-actions {
+  visibility: hidden;
+}
+
+.landing-poster.is-messy .landing-logo {
+  transform: scale(0.8);
+}
+
+.landing-poster.is-messy .landing-copy .rising-word > span {
+  transform: translateY(125%) rotate(5deg);
+  transition: none;
+}
+
+.landing-hint {
+  position: absolute;
+  bottom: 26px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 650;
+  opacity: calc(1 - var(--tear, 0) * 8);
+  pointer-events: none;
+}
+
+/* The scrolled story: one section per scene, each pinned for a few screens. */
+.story {
+  color: var(--color-text-primary);
+}
+
+.story-step {
+  min-height: calc(var(--screens) * 100vh);
+}
+
+@media (min-width: 861px) {
+  /* Narrower than in the app's tour, so the board stays clear of it. */
+  .story-step .landing-view::before {
+    width: 53vw;
+  }
+
+  /* The first one must not reach up into the opening. */
+  .landing-opening + .story-step .landing-view::before {
+    top: 0;
+  }
+}
+
+.no-3d .story-step {
+  min-height: 100vh;
+}
+
+.story-step .landing-swatches {
+  justify-content: flex-start;
+}
+
+.story-step .landing-swatches button {
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  font-size: 14px;
+}
+
+.story-step .landing-swatches span {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 860px) {
+  .story-step .landing-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .story-step .landing-swatches button {
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 12.5px;
+    line-height: 1.1;
+    text-align: left;
+  }
+
+  .story-step .landing-swatches span {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-width: 3px;
+  }
+
+  /* Only the kind on the board is explained, so the list stays below it. */
+  .story-step .landing-types li:not(.is-active) p {
+    display: none;
+  }
+
+  .story-step .landing-types li {
+    padding-block: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-copy > .landing-logo {
+    transition: none;
+  }
+}
+
+.landing-fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.landing-fonts button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  background: none;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.landing-fonts button:hover {
+  border-color: var(--color-text-primary);
+}
+
+.landing-fonts button[aria-pressed='true'] {
+  border-color: var(--color-accent-primary);
+  background: var(--color-accent-primary);
+  color: var(--color-bg-void);
+}
+
+.story-step h2 {
+  font-family: var(--story-title);
+}
+
+.story-step .landing-fonts {
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.story-step .landing-fonts button {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+@media (max-width: 860px) {
+  .story-step .landing-fonts {
+    margin-top: 12px;
+  }
+
+  .story-step .landing-fonts button {
+    padding: 0 9px;
+    font-size: 11px;
+  }
+}
+
+/* What is happening on the stage, in the lower film bar. */
+#intro-caption {
+  position: fixed;
+  right: 20px;
+  bottom: 0;
+  left: 20px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  height: 17vh;
+  white-space: pre-wrap;
+  color: #fff;
+  font-family: var(--brand);
+  font-size: clamp(21px, 3.2vw, 50px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* During the intro the first title waits for its cue. */
+.landing.is-intro .landing-copy .rising-word > span {
+  transform: translateY(125%) rotate(5deg);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .rising-word > span,
+  .landing.is-intro .landing-copy .rising-word > span {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Question types: the lit one is on the board. */
 .landing-types {
   display: grid;
@@ -353,6 +791,11 @@
   transform: none;
 }
 
+/* The lower bar is tall enough for the caption. */
+.landing::after {
+  height: 17vh;
+}
+
 /* Intro: the scene plays alone, then the page arrives with the press. */
 .landing-copy {
   transition:
@@ -450,6 +893,11 @@
 
   .landing-hero .landing-view {
     padding-bottom: 70px;
+  }
+
+  .landing-skip {
+    top: 84px;
+    bottom: auto;
   }
 
   .landing-types {

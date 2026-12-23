@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createPeople, PLAYERS, POSES } from '../stage/people.js';
+import { PRELUDE } from './story.js';
 
 /**
  * The live round on the set: a quiz master on a podium in front of the big
@@ -31,13 +32,35 @@ const TABLES = [
 ];
 const PODIUM = { height: 0.3, z: -0.5 };
 const FIRST_WINNER = 5;
-const START_SCORES = [40, 20, 55, 10, 30, 50];
+// Team 1 leads by three until the opening answer puts Team 6 on 46.
+const START_SCORES = [33, 30, 30, 10, 30, 30];
+const OPENING_POINTS = 16;
+const POINTS = 10;
+// How long after the opening answer the board names the winner.
+const WINNER_AFTER = 1.5;
+
+const joinedAt = (index) => PRELUDE.join + 0.4 + index * PRELUDE.joinEvery;
+
+// Told by scrolling, the round waits in one of these parts and plays only that one.
+const PARTS = {
+  question: { from: 0, until: BUZZ - 0.5, phase: 'question' },
+  buzz: { from: BUZZ - 0.4, until: CORRECT - 0.05, phase: 'question', endsAs: 'buzz' },
+  correct: { from: CORRECT - 0.02, until: HOLD, phase: 'buzz', endsAs: 'correct' },
+};
+const PART_NAMES = Object.keys(PARTS);
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 const smooth = (x) => x * x * (3 - 2 * x);
 const pop = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2);
 
+/** Wide fonts are squeezed rather than cut off at the edge of the picture. */
+function keepInside({ ctx, width }) {
+  const write = ctx.fillText.bind(ctx);
+  ctx.fillText = (text, x, y, widest = width * 0.92) => write(text, x, y, widest);
+}
+
 export function createQuizShow({ track, mats, palette, canvasTexture, font, css }) {
+  const brandFont = font;
   const group = new THREE.Group();
   const { add, geometry, themed, makePerson, movePerson } = createPeople({
     track,
@@ -101,6 +124,7 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     [0, 0, -0.16],
   );
   const boardSurface = canvasTexture(1280, 620);
+  keepInside(boardSurface);
   add(
     board,
     track(new THREE.PlaneGeometry(BOARD.width, BOARD.height)),
@@ -240,13 +264,152 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
   /* ---- Drawing ---- */
   let drawnBoard = '';
 
+  /** The quiz as its host types it: a plain white page, with nothing to design. */
+  function paintDraft(time) {
+    const { ctx, width, height } = boardSurface;
+    const typed = (text, from, perSecond) =>
+      text.slice(0, Math.max(0, Math.floor((time - from) * perSecond)));
+    const full = ROUNDS[0].lines.join(' ');
+    const question = typed(full, PRELUDE.type, 17);
+    const answer = typed(ROUNDS[0].answer, PRELUDE.answer, 7);
+    const caret = Math.floor(time * 2.6) % 2 ? '' : '|';
+    const isAnswering = time >= PRELUDE.answer;
+    ctx.fillStyle = '#f4f5f9';
+    ctx.fillRect(0, 0, width, height);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const field = (label, text, y, h, isOn) => {
+      ctx.fillStyle = '#5b6178';
+      ctx.font = "600 36px 'Onest Variable', sans-serif";
+      ctx.fillText(label, 90, y - 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = isOn ? '#2f62ff' : '#c9cddb';
+      ctx.lineWidth = isOn ? 7 : 4;
+      ctx.beginPath();
+      ctx.roundRect(86, y, width - 172, h, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#161a2b';
+      ctx.font = "500 58px 'Onest Variable', sans-serif";
+      ctx.fillText(text + (isOn ? caret : ''), 122, y + h / 2 + 3);
+    };
+    field('Question', question, 130, 150, !isAnswering);
+    field('Answer', answer, 390, 130, isAnswering);
+  }
+
+  /** Nine looks to pick from. The chosen one wears a frame. */
+  function paintThemes(themes, chosen) {
+    const { ctx, width, height } = boardSurface;
+    ctx.fillStyle = css('panel');
+    ctx.fillRect(0, 0, width, height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    themes.forEach(({ name, colors }, i) => {
+      const w = 372;
+      const h = 164;
+      const x = 58 + (i % 3) * (w + 24);
+      const y = 40 + Math.floor(i / 3) * (h + 24);
+      if (i === chosen) fillRound(ctx, css('text'), x - 10, y - 10, w + 20, h + 20, 34);
+      fillRound(ctx, colors.bgRaised, x, y, w, h, 26);
+      ctx.fillStyle = colors.accentPrimary;
+      ctx.beginPath();
+      ctx.arc(x + w / 2 - 30, y + 60, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = colors.accentSecondary;
+      ctx.beginPath();
+      ctx.arc(x + w / 2 + 30, y + 60, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = colors.textPrimary;
+      ctx.font = `700 32px ${font}`;
+      ctx.fillText(name, x + w / 2, y + 124, w - 30);
+    });
+  }
+
+  function paintJoining(count) {
+    const { ctx, width, height } = boardSurface;
+    ctx.fillStyle = css('panel');
+    ctx.fillRect(0, 0, width, height);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = css('text');
+    ctx.font = `750 72px ${font}`;
+    ctx.fillText(count === seats.length ? 'Everyone is in' : 'Scan to join', width / 2, 108);
+    seats.forEach((seat, i) => {
+      const isIn = i < count;
+      const x = 66 + (i % 3) * 390;
+      const y = 214 + Math.floor(i / 3) * 176;
+      fillRound(ctx, css(isIn ? 'success' : 'raised'), x, y, 368, 146, 30);
+      if (!isIn) return;
+      ctx.fillStyle = css('void');
+      ctx.font = `750 54px ${font}`;
+      ctx.fillText(seat.name, x + 184, y + 76, 330);
+    });
+  }
+
+  function drawPrelude() {
+    const { time, themes, chosen } = prelude;
+    const { ctx, width, height, texture } = boardSurface;
+    if (prelude.slide !== null) {
+      slide = prelude.slide;
+      if (drawnBoard === `slide${slide}`) return;
+      drawnBoard = `slide${slide}`;
+      drawSlide();
+      return;
+    }
+    if (time < 0) {
+      if (drawnBoard === 'off') return;
+      drawnBoard = 'off';
+      const glow = ctx.createRadialGradient(width / 2, 300, 40, width / 2, 300, 720);
+      glow.addColorStop(0, css('raised'));
+      glow.addColorStop(1, css('void'));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      fillRound(ctx, css('primary'), width / 2 - 170, 112, 340, 88, 44);
+      ctx.fillStyle = css('void');
+      ctx.font = `750 46px ${font}`;
+      ctx.fillText('Tonight', width / 2, 158);
+      ctx.fillStyle = css('text');
+      ctx.font = `800 150px ${font}`;
+      ctx.fillText('Quiz night', width / 2, 372);
+      texture.needsUpdate = true;
+      return;
+    }
+    if (time < PRELUDE.theme) {
+      const swept = Math.round(smooth(clamp01((time - PRELUDE.design) / 0.8)) * 48) / 48;
+      const key = `draft${Math.floor(Math.min(time, PRELUDE.design + 0.1) * 24)}${swept}`;
+      if (drawnBoard === key) return;
+      drawnBoard = key;
+      if (swept < 1) paintDraft(time);
+      if (swept > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, width * swept, height);
+        ctx.clip();
+        paintRound('question');
+        ctx.restore();
+        if (swept < 1) {
+          ctx.fillStyle = css('primary');
+          ctx.fillRect(width * swept - 8, 0, 16, height);
+        }
+      }
+    } else {
+      const count = seats.filter((_, i) => time >= joinedAt(i)).length;
+      const key = time < PRELUDE.join ? `themes${chosen}` : `join${count}`;
+      if (drawnBoard === key) return;
+      drawnBoard = key;
+      if (time < PRELUDE.join) paintThemes(themes, chosen);
+      else paintJoining(count);
+    }
+    texture.needsUpdate = true;
+  }
+
   function drawBoard(state) {
     if (state === 'scores') {
       drawScores();
       return;
     }
-    const round = ROUNDS[story.round % ROUNDS.length];
-    const winner = seats[story.winner];
     const key = `${state}${story.round}${story.winner}${state === 'slide' ? slide : ''}`;
     if (drawnBoard === key) return;
     drawnBoard = key;
@@ -254,8 +417,16 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       drawSlide();
       return;
     }
-    const { ctx, width, height, texture } = boardSurface;
+    paintRound(state);
+    boardSurface.texture.needsUpdate = true;
+  }
+
+  function paintRound(state) {
+    const round = ROUNDS[story.round % ROUNDS.length];
+    const winner = seats[story.winner];
+    const { ctx, width, height } = boardSurface;
     const right = state === 'correct';
+    const won = state === 'winner';
     const glow = ctx.createRadialGradient(width / 2, 250, 40, width / 2, 250, 720);
     glow.addColorStop(0, css('raised'));
     glow.addColorStop(1, css('void'));
@@ -282,7 +453,21 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       ctx.fillText(round.answer, width / 2, 366);
       ctx.fillStyle = css('success');
       ctx.font = `700 50px ${font}`;
-      ctx.fillText(`Correct! 10 points to ${winner.name}`, width / 2, 508);
+      ctx.fillText(`Correct! ${story.points} points to ${winner.name}`, width / 2, 508);
+    } else if (won) {
+      ctx.fillStyle = css('primary');
+      ctx.beginPath();
+      ctx.roundRect(width / 2 - 160, 84, 320, 86, 43);
+      ctx.fill();
+      ctx.fillStyle = css('void');
+      ctx.font = `750 46px ${font}`;
+      ctx.fillText('Winner', width / 2, 129);
+      ctx.fillStyle = css('text');
+      ctx.font = `800 142px ${font}`;
+      ctx.fillText(winner.name, width / 2, 316);
+      ctx.fillStyle = css('primary');
+      ctx.font = `750 72px ${font}`;
+      ctx.fillText(`${winner.score} points`, width / 2, 474);
     } else {
       ctx.fillStyle = css(state === 'buzz' ? 'secondary' : 'primary');
       ctx.beginPath();
@@ -300,7 +485,6 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       ctx.fillText(round.lines[0], width / 2, 266);
       ctx.fillText(round.lines[1], width / 2, 376);
     }
-    texture.needsUpdate = true;
   }
 
   function fillRound(ctx, color, x, y, w, h, r) {
@@ -434,6 +618,27 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       ctx.fill();
       fillRound(ctx, 'rgba(255,255,255,0.3)', 80, 552, width - 160, 20, 10);
       fillRound(ctx, css('primary'), 80, 552, (width - 160) * 0.42, 20, 10);
+    } else if (slide === 4) {
+      ctx.fillStyle = css('text');
+      ctx.font = `800 80px ${font}`;
+      ctx.fillText('Who am I?', middle, 92);
+      const hints = [
+        ['I sleep standing up', 30],
+        ['I have a very long neck', 20],
+        ['', 10],
+      ];
+      hints.forEach(([hint, points], i) => {
+        const y = 172 + i * 142;
+        const isNow = i === 1;
+        fillRound(ctx, css(isNow ? 'primary' : 'raised'), 90, y, width - 180, 118, 30);
+        ctx.fillStyle = css(isNow ? 'void' : 'text');
+        ctx.textAlign = 'left';
+        ctx.font = `700 46px ${font}`;
+        ctx.fillText(hint || 'Next hint', 136, y + 61);
+        ctx.textAlign = 'right';
+        ctx.font = `800 56px ${font}`;
+        ctx.fillText(String(points), width - 136, y + 62);
+      });
     } else {
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 56px ${font}`;
@@ -456,11 +661,11 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillStyle = css('text');
-    ctx.font = `650 27px ${font}`;
+    ctx.font = `650 27px ${brandFont}`;
     ctx.fillText(ROUNDS[0].lines[0], 50, 66);
     ctx.fillText(ROUNDS[0].lines[1], 50, 102);
     ctx.fillStyle = css('primary');
-    ctx.font = `800 76px ${font}`;
+    ctx.font = `800 76px ${brandFont}`;
     ctx.fillText('0:21', 48, 172);
     [
       ['Pause', 'primary', 'void', 50],
@@ -470,14 +675,14 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       fillRound(ctx, css(fill), x, 226, 128, 46, 13);
       ctx.fillStyle = css(text);
       ctx.textAlign = 'center';
-      ctx.font = `650 21px ${font}`;
+      ctx.font = `650 21px ${brandFont}`;
       ctx.fillText(label, x + 64, 250);
     });
     seats.slice(0, 2).forEach((seat, i) => {
       const y = 330 + i * 60;
       ctx.textAlign = 'left';
       ctx.fillStyle = css('text');
-      ctx.font = `600 24px ${font}`;
+      ctx.font = `600 24px ${brandFont}`;
       ctx.fillText(seat.name, 50, y + 25);
       fillRound(ctx, css('success'), 236, y, 108, 48, 13);
       fillRound(ctx, css('secondary'), 360, y, 108, 48, 13);
@@ -492,7 +697,7 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       fillRound(ctx, css('raised'), 534, y, 192, 52, 13);
       ctx.textAlign = 'left';
       ctx.fillStyle = css('text');
-      ctx.font = `600 23px ${font}`;
+      ctx.font = `600 23px ${brandFont}`;
       ctx.fillText(seat.name, 552, y + 27);
       ctx.fillStyle = css('success');
       ctx.beginPath();
@@ -509,7 +714,7 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     if (drawnBoard === key) return;
     drawnBoard = key;
     const winner = seats[story.winner];
-    const before = (seat) => seat.score - (seat === winner ? 10 : 0);
+    const before = (seat) => seat.score - (seat === winner ? story.points : 0);
     const old = [...seats].sort((a, b) => before(b) - before(a));
     const now = [...seats].sort((a, b) => b.score - a.score);
     const top = now[0].score;
@@ -558,6 +763,9 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       idle: ['raised', 'text'],
       buzz: ['secondary', null],
       win: ['success', 'void'],
+      empty: ['raised', 'text'],
+      arriving: ['success', 'void'],
+      seated: ['raised', 'text'],
     };
     const [fill, text] = colors[state];
     ctx.fillStyle = css(fill);
@@ -566,22 +774,29 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `800 92px ${font}`;
-    ctx.fillText(seat.name, width / 2, 98);
+    // Points only appear once the quiz has started.
+    const isWaiting = state === 'arriving' || state === 'seated';
+    if (state !== 'empty') ctx.fillText(seat.name, width / 2, isWaiting ? 134 : 98);
     ctx.fillStyle = state === 'idle' ? css('primary') : ctx.fillStyle;
     ctx.font = `700 56px ${font}`;
-    ctx.fillText(`${seat.score} points`, width / 2, 192);
+    if (!isWaiting && state !== 'empty') ctx.fillText(`${seat.score} points`, width / 2, 192);
     texture.needsUpdate = true;
     seat.state = state;
   }
 
   /* ---- The round ---- */
-  const story = { time: 0, round: 0, winner: FIRST_WINNER, phase: 'question' };
+  const story = { time: 0, round: 0, winner: FIRST_WINNER, phase: 'question', points: 0 };
   let mode = 'round';
   let modeTime = 0;
   let slide = 0;
   let grown = 1;
   const events = { onBuzz: null, onCorrect: null };
   let asked = null;
+  // Set during the intro: { time, themes, chosen, slide }. A slide number shows that
+  // kind of question instead, null the scene that belongs to the time.
+  let prelude = null;
+  // Which of PARTS the scrolling is at, or null when the round plays through.
+  let part = null;
 
   function nextRound(winner) {
     story.time = 0;
@@ -591,12 +806,19 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     asked = null;
   }
 
+  const isOpening = () => story.round === 0 && story.winner === FIRST_WINNER;
+
+  function givePoints() {
+    story.points = isOpening() ? OPENING_POINTS : POINTS;
+    seats[story.winner].score += story.points;
+  }
+
   function enter(phase) {
     story.phase = phase;
     const winner = seats[story.winner];
     if (phase === 'buzz') events.onBuzz?.(winner.group.position, asked);
     if (phase === 'correct') {
-      winner.score += 10;
+      givePoints();
       events.onCorrect?.(winner.group.position, asked);
     }
   }
@@ -608,7 +830,9 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
   }
 
   function update(delta, clock) {
-    if (mode === 'round') story.time = Math.min(HOLD, story.time + delta);
+    if (mode === 'round' && !prelude) {
+      story.time = Math.min(part ? PARTS[part].until : HOLD, story.time + delta);
+    }
     modeTime += delta;
     if (story.phase === 'question' && story.time >= BUZZ) enter('buzz');
     if (story.phase === 'buzz' && story.time >= CORRECT) enter('correct');
@@ -628,22 +852,35 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     const buzzed = phase === 'buzz';
     // Waits for the camera to arrive before the scores move.
     grown = smooth(clamp01((modeTime - 0.8) / 1.3));
-    drawBoard(phase);
-    bar.visible = !correct && (phase !== 'slide' || slide === 0);
+    const isNamed = phase === 'correct' && isOpening() && story.time > CORRECT + WINNER_AFTER;
+    if (prelude) drawPrelude();
+    else drawBoard(isNamed ? 'winner' : phase);
+    bar.visible = !prelude && !correct && (phase !== 'slide' || slide === 0);
     bar.scale.x = 5.2 * (1 - (Math.min(t, BUZZ) / BUZZ) * 0.45);
 
     const winner = seats[story.winner];
     seats.forEach((seat, i) => {
       const mine = i === story.winner;
-      const state = mine && correct ? 'win' : mine && buzzed ? 'buzz' : 'idle';
+      const since = prelude ? prelude.time - joinedAt(i) : 99;
+      const waiting = since < 0 ? 'empty' : since < 0.7 ? 'arriving' : 'seated';
+      const state = prelude ? waiting : mine && correct ? 'win' : mine && buzzed ? 'buzz' : 'idle';
       if (seat.state !== state) drawSeat(seat, state);
       seat.members.forEach((person, m) => {
+        // Teams pop up from behind their table, one player just after the other.
+        const arrived = pop(clamp01((since - m * 0.12) / 0.5));
+        person.group.visible = arrived > 0;
+        person.group.scale.setScalar(0.85 * Math.max(0.001, arrived));
+        person.group.position.y = 0.92 - (1 - arrived) * 0.7;
         const toWinner = (winner.group.position.x - seat.group.position.x) * 0.22;
         let bounce = 0;
         let happy = 0;
         let talk = 0;
         let speed = 8;
-        if (mine && (m === 0 || correct)) {
+        if (prelude) {
+          person.lookTarget = Math.sin(clock * 0.6 + i * 2 + m * 3) * 0.28;
+          person.target = since < 1.3 ? POSES.cheer : POSES.rest;
+          happy = since < 1.3 ? 1 : 0.2;
+        } else if (mine && (m === 0 || correct)) {
           person.lookTarget = buzzed || correct ? 0 : Math.sin(clock * 0.8) * 0.2;
           if (t < BUZZ - 0.42) person.target = POSES.think;
           else if (t < BUZZ - 0.05) {
@@ -685,8 +922,9 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     });
 
     const cheering = correct && mode === 'round';
+    const isTyping = prelude && prelude.time < PRELUDE.design;
     host.target =
-      mode === 'master'
+      mode === 'master' || isTyping
         ? POSES.hostDesk
         : mode === 'board' || mode === 'scores'
           ? POSES.hostPoint
@@ -704,7 +942,10 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
         ? towards * 0.25
         : Math.sin(clock * 0.7) * 0.25;
     movePerson(host, delta, clock, {
-      talk: mode === 'round' && ((t > 0 && t < 2.6) || (cheering && t < CORRECT + 1.3)) ? 1 : 0,
+      talk:
+        mode === 'round' && !isTyping && ((t > 0 && t < 2.6) || (cheering && t < CORRECT + 1.3))
+          ? 1
+          : 0,
       happy: cheering ? 0.6 : 0,
       bounce: cheering ? Math.abs(Math.sin(t * 6)) * 0.07 * clamp01((CORRECT + 1.9 - t) * 2) : 0,
       speed: 7,
@@ -736,6 +977,24 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
   return {
     group,
     events,
+    /** The empty stage before the first round, or null once the quiz is on. */
+    setPrelude(next) {
+      prelude = next;
+    },
+    /** Back to before the round, so nothing of it is left on the empty stage. */
+    rewind() {
+      if (part) this.restart();
+    },
+    /** Goes to one part of the opening round, playing it when it comes from an earlier one. */
+    setPart(next) {
+      if (next === part) return;
+      const isForward = PART_NAMES.indexOf(next) > PART_NAMES.indexOf(part);
+      const { from, until, phase, endsAs = phase } = PARTS[next];
+      this.restart(isForward ? from : until);
+      part = next;
+      story.phase = isForward ? phase : endsAs;
+      if (story.phase === 'correct') givePoints();
+    },
     update,
     redraw,
     /** 0 to 1 while a player has the floor, so the studio can dim around them. */
@@ -749,15 +1008,21 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
       if (next === mode) return;
       mode = next;
       modeTime = 0;
+      part = null;
       // Leaving mid-round finishes it, so every close-up matches the ending.
       if (story.phase !== 'correct') {
         story.time = HOLD;
         story.phase = 'correct';
-        seats[story.winner].score += 10;
+        givePoints();
       }
     },
     setSlide(index) {
       slide = index;
+    },
+    /** The lettering on the board, the tables and in the bubbles. */
+    setFont(next) {
+      font = next;
+      redraw();
     },
     recolor() {
       themed.forEach(({ material, key, shade }) =>
@@ -788,6 +1053,7 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     },
     /** Plays the opening round again, from the opening scores. */
     restart(time = 0) {
+      part = null;
       story.time = time;
       story.round = 0;
       story.winner = FIRST_WINNER;

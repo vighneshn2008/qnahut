@@ -1,0 +1,54 @@
+/**
+ * New versions, from the releases on GitHub. QNAHUT only looks while no quiz is
+ * open, only downloads when asked, and works the same without internet.
+ */
+const { app } = require('electron');
+
+const LOOK_AGAIN_MS = 6 * 60 * 60_000;
+
+function wireUpdates({ handle, send, isQuizOpen }) {
+  let status = { state: 'none' };
+  const tell = (next) => {
+    status = next;
+    send('updates:status', status);
+  };
+  handle('updates:get', () => status);
+
+  // A copy run from its source code has nothing to update.
+  if (!app.isPackaged) return;
+
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  if (process.env.QNAHUT_UPDATE_URL) {
+    autoUpdater.setFeedURL({ provider: 'generic', url: process.env.QNAHUT_UPDATE_URL });
+  }
+
+  autoUpdater.on('update-available', ({ version }) => tell({ state: 'available', version }));
+  autoUpdater.on('download-progress', ({ percent }) =>
+    tell({ ...status, state: 'downloading', percent: Math.round(percent) }),
+  );
+  autoUpdater.on('update-downloaded', ({ version }) => tell({ state: 'ready', version }));
+  autoUpdater.on('error', (error) => {
+    console.warn('Update:', error.message);
+    // Being offline is normal at a quiz. Only a download that was asked for matters.
+    if (status.state === 'downloading') tell({ ...status, state: 'failed' });
+  });
+
+  handle('updates:download', () => {
+    tell({ ...status, state: 'downloading', percent: 0 });
+    autoUpdater.downloadUpdate().catch(() => {});
+  });
+  handle('updates:install', () => {
+    if (!isQuizOpen()) autoUpdater.quitAndInstall();
+  });
+
+  function look() {
+    if (isQuizOpen() || status.state !== 'none') return;
+    autoUpdater.checkForUpdates().catch(() => {});
+  }
+  setTimeout(look, 4000);
+  setInterval(look, LOOK_AGAIN_MS);
+}
+
+module.exports = { wireUpdates };

@@ -1,15 +1,19 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker } = require('electron');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { fileInArguments, linkTo, wireFiles } = require('./files.cjs');
+const { wireUpdates } = require('./updates.cjs');
+const { createWindows } = require('./windows.cjs');
 
 const isDev = process.env.NODE_ENV === 'development';
 const devUrl = process.env.QNAHUT_DEV_URL || 'http://127.0.0.1:5173';
 const appPort = Number(process.env.QNAHUT_PORT || 3000);
-const appIcon = path.join(__dirname, '..', 'build', 'icon.ico');
+const origin = isDev ? new URL(devUrl).origin : `http://127.0.0.1:${appPort}`;
 let localServer;
+let windows;
 
 /** Windows can let two programs share a port, so ask whether anyone answers. */
 function isPortTaken() {
@@ -53,6 +57,12 @@ async function startLocalServer() {
         return;
       }
       response.setHeader('Content-Type', contentType(target));
+      // Built files carry a hash in their name, so phones only fetch them once.
+      const isHashed = isFile && relative.startsWith(`assets${path.sep}`);
+      response.setHeader(
+        'Cache-Control',
+        isHashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+      );
       response.end(content);
     });
   }
@@ -82,11 +92,12 @@ function contentType(filePath) {
       '.png': 'image/png',
       '.jpg': 'image/jpeg',
       '.ico': 'image/x-icon',
+      '.woff2': 'font/woff2',
+      '.zip': 'application/zip',
     }[path.extname(filePath)] || 'application/octet-stream'
   );
 }
 
-app.commandLine.appendSwitch('disable-http-cache');
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 
 function wireWindowIpc() {
@@ -107,52 +118,55 @@ function wireWindowIpc() {
   });
 }
 
-function createWindow(projectorSearch = '') {
-  const window = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 640,
-    backgroundColor: '#0a0c10',
-    icon: fs.existsSync(appIcon) ? appIcon : undefined,
-    show: false,
-    autoHideMenuBar: true,
-    frame: false,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      preload: path.join(__dirname, 'preload.cjs'),
-    },
-  });
+/** Everything only the desk may ask for. The big screen and any other page can't. */
+function wireDesk() {
+  const isFromDesk = ({ sender, senderFrame }) =>
+    windows.isDesk(sender) && senderFrame?.url.startsWith(origin);
+  const handle = (channel, task) =>
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isFromDesk(event)) throw new Error('Not allowed.');
+      return task(...args);
+    });
+  const on = (channel, task) =>
+    ipcMain.on(channel, (event, ...args) => isFromDesk(event) && task(...args));
 
-  window.once('ready-to-show', () => window.show());
-  window.on('maximize', () => window.webContents.send('window:maximized-changed', true));
-  window.on('unmaximize', () => window.webContents.send('window:maximized-changed', false));
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    if (isDev && url.startsWith(new URL(devUrl).origin)) return { action: 'allow' };
+  wireFiles({ getWindow: windows.getDesk, handle });
+  wireUpdates({ handle, send: windows.send, isQuizOpen: windows.isQuizOpen });
 
-    const target = new URL(url);
-    const isPackagedAppUrl = !isDev && target.origin === `http://127.0.0.1:${appPort}`;
-    if ((!isDev && url.startsWith('file://')) || isPackagedAppUrl) {
-      if (target.searchParams.get('view') === 'projector') {
-        createWindow(target.search);
-        return { action: 'deny' };
-      }
+  // During a quiz the computer and the projector stay awake.
+  let awake = null;
+  on('quiz:state', ({ open, dirty }) => {
+    windows.setQuiz({ open: open === true, dirty: dirty === true });
+    if (open && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
+    if (!open && awake !== null) {
+      powerSaveBlocker.stop(awake);
+      awake = null;
     }
-
-    if (url.startsWith('http://') || url.startsWith('https://')) shell.openExternal(url);
-    return { action: 'deny' };
   });
+  on('window:close-now', windows.closeDesk);
 
-  if (isDev) {
-    window.loadURL(devUrl);
-  } else {
-    window.loadURL(`http://127.0.0.1:${appPort}${projectorSearch}`);
+  // A quiz opened from its file in Windows waits until the page can take it.
+  let waiting = fileInArguments(process.argv);
+  let isReady = false;
+  function openFile(file) {
+    if (isReady) windows.send('files:open', linkTo(file));
+    else waiting = file;
   }
+  on('page:ready', () => {
+    isReady = true;
+    if (waiting) openFile(waiting);
+    waiting = null;
+  });
+  return { openFile };
 }
 
 function launch() {
+  let desk;
+
+  // One bad request must never take the room server down in the middle of a quiz.
+  process.on('uncaughtException', (error) => console.error(error));
+  process.on('unhandledRejection', (error) => console.error(error));
+
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     if (!isDev) {
@@ -166,21 +180,29 @@ function launch() {
             EACCES: `Windows or your antivirus blocked port ${appPort}. Allow QNAHUT in your firewall or antivirus and open it again, or set QNAHUT_PORT to a different number.`,
           }[error.code] || error.message,
         );
-        app.quit();
+        app.exit(1);
         return;
       }
     }
+    windows = createWindows({ origin });
     wireWindowIpc();
-    createWindow();
+    desk = wireDesk();
+    windows.openDesk();
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) windows.openDesk();
     });
   });
 
-  app.on('second-instance', () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (window?.isMinimized()) window.restore();
-    window?.focus();
+  app.on('second-instance', (_event, args) => {
+    windows?.focusDesk();
+    const file = fileInArguments(args);
+    if (file) desk?.openFile(file);
+  });
+  // macOS hands files over this way.
+  app.on('open-file', (event, file) => {
+    event.preventDefault();
+    if (desk) desk.openFile(file);
+    else process.argv.push(file);
   });
 
   // macOS keeps the app (and the room server) running with no windows open.

@@ -393,7 +393,9 @@ export function createStudioKit(
     if (raw > 0.25) return;
     slowTime += raw;
     sampled += 1;
-    if (sampled < 70) return;
+    // A clearly struggling device doesn't wait for the full sample.
+    const isStruggling = sampled >= 14 && slowTime / sampled > 0.045;
+    if (sampled < 70 && !isStruggling) return;
     if (slowTime / sampled > 0.026 && quality > 0) {
       quality -= 1;
       applyQuality();

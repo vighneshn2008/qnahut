@@ -78,8 +78,8 @@ export const hasMedia = (type) =>
 export const hasSlideText = (item) =>
   ['text', 'image', 'video', 'round-header', 'info'].includes(item.type);
 
-export function createItem(key, { round, roundName, timer }) {
-  const base = { timer, round, roundName };
+export function createItem(key, { round, roundName, timer, modes }) {
+  const base = { timer, round, roundName, ...(modes && { modes }) };
   if (key.startsWith('preset:')) return createQuestion({ ...base, ...startPreset(key.slice(7)) });
   if (key === 'round-header') return createQuestion({ type: key, text: `Round ${round}`, round });
   return createQuestion({ ...base, type: key, fullscreenMedia: key === 'image-slide' });

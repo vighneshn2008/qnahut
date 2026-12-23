@@ -1,6 +1,8 @@
 import { uid } from '../utils/id.js';
 import { applySetup, emptyLive, liveOf, mergeLiveState } from './live.js';
+import { passFrom } from './passing.js';
 import { insertItem, moveItem } from './runningOrder.js';
+import { swapTexts } from '../utils/swapTexts.js';
 import { hasDuplicateTeamIdentifiers } from '../utils/quizFactory.js';
 
 export const initialQuizState = null;
@@ -44,9 +46,56 @@ function showItem(state, index, now) {
     buzzerEpoch: (state.buzzerEpoch || 0) + 1,
     timer: live.holdClock ? { ...timer, running: false, endsAt: null } : timer,
     buzzer: emptyBuzzer(),
+    passed: null,
     // Never carry the previous answer over to the next question.
     projectorView: revealed ? 'question' : state.projectorView,
     projectorQuestionRevealed: false,
+  };
+}
+
+/**
+ * Passes the question on after this team's try, or returns the state unchanged.
+ * Whoever is next gets the full time.
+ */
+function passOn(state, teamId, now) {
+  const pass = passFrom(state, teamId, now);
+  if (!pass) return state;
+  let { timer } = state;
+  if (pass.isOver) {
+    timer = { remaining: timerSecondsLeft(timer, now), running: false, endsAt: null };
+  } else if (!liveOf(state).holdClock) {
+    timer = timerForItem(state, state.currentQuestionIndex, now);
+  }
+  return {
+    ...state,
+    passed: pass.passed,
+    buzzer: { ...emptyBuzzer(), order: pass.order },
+    buzzerEpoch: (state.buzzerEpoch || 0) + 1,
+    timer,
+    // The next team has to be able to read it.
+    projectorQuestionRevealed: true,
+  };
+}
+
+/** Adds a score, or a pass worth nothing, that Undo can take back whole. */
+function withEvent(before, after, { teamId, delta, label }) {
+  const event = {
+    id: uid('evt'),
+    teamId,
+    delta,
+    label,
+    questionId: before.questions[before.currentQuestionIndex]?.id,
+  };
+  if (after !== before) {
+    const { passed = null, buzzer } = before;
+    event.undo = { epoch: after.buzzerEpoch, passed, order: buzzer.order };
+  }
+  return {
+    ...after,
+    teams: after.teams.map((t) =>
+      t.id === teamId ? { ...t, score: roundScore(t.score + delta) } : t,
+    ),
+    scoreEvents: [...after.scoreEvents, event],
   };
 }
 
@@ -83,6 +132,14 @@ const FRAME_FIELDS = [
   'pointsWrong',
 ];
 
+/** Puts links in place of uploads, and a hash in place of a password. */
+export function applyPrepared(quiz, { swaps, hashed, passwordHash }) {
+  const next = swapTexts(quiz, new Map(swaps));
+  // Someone may have typed another password meanwhile; that one is still to do.
+  if (!passwordHash || next.hostPassword !== hashed) return next;
+  return { ...next, hostPassword: '', passwordHash };
+}
+
 const roundScore = (value) => Math.round(value * 100) / 100;
 
 export function quizReducer(state = initialQuizState, action) {
@@ -108,7 +165,16 @@ export function quizReducer(state = initialQuizState, action) {
   switch (action.type) {
     case 'SYNCED':
       if (action.payload.quizId !== state.id) return state;
-      return { ...state, syncRevision: action.payload.revision };
+      return {
+        ...state,
+        syncRevision: action.payload.revision,
+        // Higher than ours after opening a quiz the server still remembered.
+        buzzerEpoch: Math.max(state.buzzerEpoch || 0, action.payload.buzzerEpoch || 0),
+      };
+
+    // Uploads became links and the password a hash; see prepareQuiz.
+    case 'QUIZ_PREPARED':
+      return applyPrepared(state, action.payload);
 
     case 'SERVER_BUZZER': {
       const { epoch = 0, ...buzzer } = action.payload;
@@ -117,7 +183,12 @@ export function quizReducer(state = initialQuizState, action) {
 
     // Clears locally at once; the server follows when it sees the new round.
     case 'BUZZER_RESET':
-      return { ...state, buzzerEpoch: (state.buzzerEpoch || 0) + 1, buzzer: emptyBuzzer() };
+      return {
+        ...state,
+        buzzerEpoch: (state.buzzerEpoch || 0) + 1,
+        buzzer: emptyBuzzer(),
+        passed: null,
+      };
 
     case 'UPDATE_TEAMS': {
       const teams = action.payload;
@@ -140,8 +211,11 @@ export function quizReducer(state = initialQuizState, action) {
     case 'UPDATE_META':
       return { ...state, ...action.payload };
 
-    case 'UPDATE_MODES':
-      return { ...state, modes: { ...state.modes, ...action.payload } };
+    case 'UPDATE_ALL_QUESTIONS':
+      return {
+        ...state,
+        questions: state.questions.map((q) => (q.isSlide ? q : { ...q, ...action.payload })),
+      };
 
     case 'UPDATE_THEME':
       return { ...state, theme: action.payload };
@@ -219,6 +293,7 @@ export function quizReducer(state = initialQuizState, action) {
         ...next,
         buzzerEpoch: (state.buzzerEpoch || 0) + 1,
         buzzer: emptyBuzzer(),
+        passed: null,
         timer: timerForItem(state, state.currentQuestionIndex, action.now),
         projectorView: 'question',
       };
@@ -264,27 +339,29 @@ export function quizReducer(state = initialQuizState, action) {
     case 'SCORE_APPLY': {
       const { teamId, delta, label } = action.payload;
       if (!Number.isFinite(delta) || !state.teams.some((team) => team.id === teamId)) return state;
-      const event = {
-        id: uid('evt'),
-        teamId,
-        delta,
-        label,
-        questionId: state.questions[state.currentQuestionIndex]?.id,
-      };
-      return {
-        ...state,
-        teams: state.teams.map((t) =>
-          t.id === teamId ? { ...t, score: roundScore(t.score + delta) } : t,
-        ),
-        scoreEvents: [...state.scoreEvents, event],
-      };
+      const next = label === 'wrong' ? passOn(state, teamId, action.now) : state;
+      return withEvent(state, next, action.payload);
+    }
+
+    // The team had no answer, so the question moves on and nobody loses points.
+    case 'PASS_ON': {
+      const teamId = action.payload;
+      const next = passOn(state, teamId, action.now);
+      return next === state ? state : withEvent(state, next, { teamId, delta: 0, label: 'pass' });
     }
 
     case 'SCORE_UNDO': {
       const last = state.scoreEvents.at(-1);
       if (!last) return state;
+      // Only while that question is still where the pass left it.
+      const pass = last.undo?.epoch === state.buzzerEpoch ? last.undo : null;
       return {
         ...state,
+        ...(pass && {
+          passed: pass.passed,
+          buzzer: { ...emptyBuzzer(), order: pass.order },
+          buzzerEpoch: state.buzzerEpoch + 1,
+        }),
         teams: state.teams.map((t) =>
           t.id === last.teamId ? { ...t, score: roundScore(t.score - last.delta) } : t,
         ),

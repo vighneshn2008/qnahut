@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useConfirm } from '../../context/DialogContext.jsx';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { hasDuplicateTeamIdentifiers } from '../../utils/quizFactory.js';
 import Modal from '../common/Modal.jsx';
@@ -6,6 +7,7 @@ import TeamEditor from '../common/TeamEditor.jsx';
 
 export default function TeamsPanel({ onClose }) {
   const { quiz, updateTeams } = useQuiz();
+  const confirm = useConfirm();
   const [error, setError] = useState('');
 
   /** Refuses a code or email that would let two teams join as one. */
@@ -19,8 +21,9 @@ export default function TeamsPanel({ onClose }) {
     return true;
   }
 
-  function handleRemove(team) {
-    if (!window.confirm(`Remove ${team.name}? Its score will be lost.`)) return;
+  async function handleRemove(team) {
+    const options = { text: 'Its score will be lost.', yes: 'Remove', danger: true };
+    if (!(await confirm(`Remove ${team.name}?`, options))) return;
     updateTeams(quiz.teams.filter((other) => other.id !== team.id));
   }
 

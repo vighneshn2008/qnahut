@@ -1168,6 +1168,56 @@ input[type='range'] {
   background: var(--color-bg-void);
 }
 
+.web-video {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.web-video img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.web-video > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.35em 0.8em;
+  border-radius: 99px;
+  background: #000c;
+  color: #fff;
+  font-weight: 600;
+}
+
+.web-video svg {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
+
+.slide-media.web-video {
+  font-size: 2.4cqw;
+}
+
+.is-web-video {
+  border: 0;
+  background: #000;
+}
+
+.show-media.is-web-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
 .now-media-empty {
   display: flex;
   align-items: center;
@@ -1694,7 +1744,7 @@ input[type='range'] {
 .remote {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   max-width: 480px;
   min-height: calc(100dvh - 65px);
   margin: 0 auto;
@@ -1733,13 +1783,55 @@ input[type='range'] {
   list-style: none;
 }
 
+.remote-buzz p {
+  min-width: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
 .remote-buzz li:first-child {
   font-size: 20px;
 }
 
+.remote-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.remote-score .select {
+  flex: 1;
+  min-width: 130px;
+  min-height: 52px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.remote-score .btn {
+  min-width: 60px;
+  min-height: 52px;
+  font-size: 18px;
+}
+
+.remote-score .btn-icon {
+  min-width: 44px;
+}
+
+.remote-score p {
+  flex: 1 0 100%;
+  color: var(--color-text-primary);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.remote-views .view-button {
+  min-height: 42px;
+}
+
 .remote-pad {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .remote-timer {
@@ -1769,7 +1861,7 @@ input[type='range'] {
 }
 
 .remote-steps .btn {
-  min-height: 74px;
+  min-height: 66px;
   font-size: 21px;
 }
 
@@ -1996,6 +2088,35 @@ input[type='range'] {
   max-height: 180px;
   margin-bottom: 10px;
   border-radius: var(--radius);
+}
+
+.preset-spot {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: crosshair;
+}
+
+.preset-spot img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+}
+
+.preset-spot i {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #000;
 }
 
 .input.preset-number {
@@ -2861,6 +2982,20 @@ textarea.slide-body:focus {
   inset: 0;
 }
 
+/* Keeps words readable over any background picture. The 3D stage hangs that picture
+   itself and shades it there, so this only shows on a screen without 3D. */
+.show-shade {
+  position: absolute;
+  inset: 0 0 calc(var(--share) * 100vh);
+  background: linear-gradient(var(--color-bg-void) 60%, transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.show-filled .show-shade {
+  display: none;
+}
+
 .show-filled > .team-stage {
   visibility: hidden;
 }
@@ -2918,6 +3053,40 @@ textarea.slide-body:focus {
   font-size: clamp(15px, 1.45vw, 28px);
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+/* The teams that pounced, along the bottom of the question. */
+.show-pounce {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding-top: 0.6em;
+  font-size: clamp(14px, 1.35vw, 26px);
+  font-weight: 650;
+}
+
+.show-pounce strong {
+  margin-right: 0.3em;
+  color: var(--color-accent-primary);
+  font-family: var(--font-display);
+}
+
+.show-pounce span {
+  padding: 0.3em 0.9em;
+  border-radius: 99px;
+  background: var(--color-accent-secondary);
+  color: #fff;
+  animation: viewFadeIn 0.4s ease;
+}
+
+.show-filled .show-pounce {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  padding: 0.7em var(--edge);
+  background: color-mix(in srgb, var(--color-bg-void) 82%, transparent);
 }
 
 .show-tag small {
@@ -3256,7 +3425,7 @@ textarea.slide-body:focus {
 @keyframes captionIn {
   from {
     opacity: 0;
-    transform: translateX(7vw);
+    transform: scale(0.7);
   }
 }
 
@@ -3561,4 +3730,21 @@ textarea.slide-body:focus {
 .buzz-list + .btn,
 .buzz-out + .btn {
   margin-top: 12px;
+}
+
+/* From PPT */
+.from-slides {
+  display: grid;
+  gap: 22px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.from-slides li::marker {
+  color: var(--color-accent-primary);
+  font-weight: 700;
+}
+
+.from-slides li > * + * {
+  margin-top: 10px;
 }

@@ -1,21 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
-import { modesOf } from '../../../server/buzzer.js';
+import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
-import { currentPoints, liveOf } from '../../state/live.js';
+import { answersOf, currentPoints, liveOf, soundOf } from '../../state/live.js';
 import { wasPassedOn } from '../../state/passing.js';
 import { questionDuration, timerSecondsLeft } from '../../state/quizReducer.js';
 import { formatTime, ordinal } from '../../utils/format.js';
 import { serverNow } from '../../utils/sync.js';
-import { playBuzz, playCorrect, playDrumRoll, playFanfare, playSting } from '../../utils/sound.js';
+import {
+  playBuzz,
+  playCorrect,
+  playDrumRoll,
+  playFanfare,
+  playSting,
+  playWrong,
+} from '../../utils/sound.js';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
 import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
+import { webVideo } from '../../utils/webVideo.js';
+import { WebVideoPlayer } from '../common/WebVideo.jsx';
 
 /**
  * The big screen. The 3D set with every team is always there; each view lays
@@ -38,7 +47,7 @@ function resolveView(quiz) {
   if (!question) return 'lobby';
   if (question.isSlide) return 'slide';
   // "Reveal answer when timer ends" only changes the display, not the quiz.
-  const timeUp = quiz.timer && timerSeconds(quiz.timer) === 0;
+  const timeUp = !isPouncing(quiz) && quiz.timer && timerSeconds(quiz.timer) === 0;
   return question.showAnswer === 'on-timer-end' && timeUp ? 'answer' : 'question';
 }
 
@@ -73,6 +82,7 @@ function Show({ quiz }) {
   const [introId, setIntroId] = useState(null);
   const announced = useBuzzMoment(quiz);
   const offlineTeam = useOfflineNotice(quiz);
+  useScoreSound(quiz.scoreEvents, stage);
 
   const view = resolveView(quiz);
   const question = quiz.questions[quiz.currentQuestionIndex];
@@ -87,7 +97,7 @@ function Show({ quiz }) {
   const hasMedia = view === 'question' && MEDIA_TYPES.includes(question.type);
   const share = view === 'lobby' ? 0.44 : hasMedia || question?.type === 'html' ? 0.31 : 0.42;
 
-  const firstBuzz = quiz.buzzer?.order[0]?.teamId;
+  const firstBuzz = isPouncing(quiz) ? null : quiz.buzzer?.order[0]?.teamId;
   let focusId = null;
   if (view === 'intro') focusId = introId;
   else if (view === 'buzzer') focusId = firstBuzz || null;
@@ -160,6 +170,7 @@ function Show({ quiz }) {
       className={`show ${fillsScreen ? 'show-filled' : ''} ${no3d ? 'show-no3d' : ''}`}
       style={{ '--share': share }}
     >
+      <div className="show-shade" aria-hidden="true" />
       <TeamStage
         teams={teams}
         view={SET_FOR_VIEW[view] || 'play'}
@@ -203,7 +214,8 @@ function useBuzzMoment(quiz) {
   const [team, setTeam] = useState(null);
   const seenRef = useRef(null);
   const sound = theme.buzzerSoundDataUrl;
-  const first = quiz.buzzer?.order[0];
+  // A pounce is only listed beside the question, so everyone can keep reading.
+  const first = isPouncing(quiz) ? null : quiz.buzzer?.order[0];
   const buzzKey = first ? `${quiz.buzzerEpoch}:${first.teamId}:${first.time}` : '';
   const isPassedOnRef = useRef(false);
   isPassedOnRef.current = wasPassedOn(quiz);
@@ -231,6 +243,25 @@ function useBuzzMoment(quiz) {
   }, [team]);
 
   return team;
+}
+
+/** A chime or a low buzz as an answer is marked. Undo makes no sound. */
+function useScoreSound(events, stage) {
+  const countRef = useRef(null);
+
+  useEffect(() => {
+    const before = countRef.current;
+    countRef.current = events.length;
+    // Scores from before this screen opened are old news.
+    if (before === null || events.length <= before) return;
+    const last = events.at(-1);
+    const sound = soundOf(last);
+    if (sound === 'right') playCorrect();
+    if (sound !== 'wrong') return;
+    playWrong();
+    // The team sighs by itself when its score drops.
+    if (last.delta === 0) stage?.sigh(last.teamId);
+  }, [events, stage]);
 }
 
 /** Names a team for a few seconds after its phone drops off. */
@@ -282,7 +313,8 @@ function isHidden(quiz, question) {
     quiz.buzzer?.order.length > 0 &&
     quiz.projectorQuestionRevealed !== true;
   if (afterBuzz) return 'buzz';
-  if (question.hideAfterTimer === true && timerSeconds(quiz.timer) === 0) return 'time';
+  if (question.hideAfterTimer === true && !isPouncing(quiz) && timerSeconds(quiz.timer) === 0)
+    return 'time';
   return '';
 }
 
@@ -383,14 +415,21 @@ function QuestionView({ quiz, question, revealed = false }) {
         />
       );
     }
-    if (hasMedia) return <Media question={question} filled />;
+    if (hasMedia) {
+      return (
+        <>
+          <Media question={question} filled />
+          <PounceList quiz={quiz} />
+        </>
+      );
+    }
   }
 
   const number = quiz.questions
     .slice(0, quiz.currentQuestionIndex + 1)
     .filter((item) => !item.isSlide).length;
   const winner = quiz.teams.find((team) => team.id === quiz.buzzer?.order[0]?.teamId);
-  const showsText = Boolean(question.text) && !isHtml;
+  const showsText = Boolean(question.text) && !isHtml && !question.type.endsWith('-only');
   const points = currentPoints(quiz);
 
   return (
@@ -421,7 +460,25 @@ function QuestionView({ quiz, question, revealed = false }) {
           {hasMedia && <Media question={question} />}
         </div>
       )}
+      <PounceList quiz={quiz} />
     </section>
+  );
+}
+
+/** Who has pounced, as it happens, and never what they typed. */
+function PounceList({ quiz }) {
+  const pouncing = isPouncing(quiz);
+  const names = pouncing
+    ? quiz.buzzer.order.map(({ teamId }) => quiz.teams.find(({ id }) => id === teamId)?.name)
+    : quiz.teams.filter(({ id }) => hasPounced(quiz, id)).map(({ name }) => name);
+  if (!pouncing && names.length === 0) return null;
+  return (
+    <div className="show-pounce" role="status">
+      <strong>{pouncing ? 'Pounce now' : 'Pounced'}</strong>
+      {names.filter(Boolean).map((name) => (
+        <span key={name}>{name}</span>
+      ))}
+    </div>
   );
 }
 
@@ -484,6 +541,8 @@ function Media({ question, filled = false }) {
       </div>
     );
   }
+  const onTheWeb = isVideo(question) && webVideo(src);
+  if (onTheWeb) return <WebVideoPlayer video={onTheWeb} className={`${className} is-web-video`} />;
   return isVideo(question) ? (
     <video className={className} src={src} controls autoPlay style={{ objectFit: fit }} />
   ) : (
@@ -493,6 +552,14 @@ function Media({ question, filled = false }) {
 
 function BuzzerView({ quiz }) {
   const { order } = quiz.buzzer || { order: [] };
+  if (isPouncing(quiz)) {
+    return (
+      <div className="show-title question-enter">
+        <h1>Pounce now</h1>
+        <PounceList quiz={quiz} />
+      </div>
+    );
+  }
   if (order.length === 0) {
     return (
       <div className="show-title question-enter">
@@ -523,7 +590,7 @@ function BuzzerView({ quiz }) {
 }
 
 function TeamAnswersView({ quiz }) {
-  const answers = quiz.buzzer?.answers || {};
+  const answers = answersOf(quiz);
   const answered = quiz.teams.filter((team) => answers[team.id] !== undefined);
   return (
     <section className="show-board question-enter">
@@ -539,7 +606,7 @@ function TeamAnswersView({ quiz }) {
           {answered.map((team) => (
             <li key={team.id}>
               <span>{team.name}</span>
-              <strong>{answers[team.id]}</strong>
+              <strong>{isPouncing(quiz) ? 'Locked in' : answers[team.id]}</strong>
             </li>
           ))}
         </ul>

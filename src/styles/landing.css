@@ -196,36 +196,34 @@
   font-size: 15px;
 }
 
-/* Titles come up word by word, everything else follows softly. */
-.rising-word {
+/* Titles pop up word by word, and everything else follows. Nothing slides. */
+.pop-word {
   display: inline-block;
-  overflow: clip;
-  overflow-clip-margin: 0.06em;
-  margin-bottom: -0.2em;
-  padding-bottom: 0.2em;
-  vertical-align: top;
 }
 
-.rising-word > span {
+.pop-word > span {
   display: inline-block;
-  transform: translateY(125%) rotate(5deg);
-  transform-origin: 0 100%;
-  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--turn) * 75ms);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.18s ease calc(var(--turn) * 75ms),
+    transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) calc(var(--turn) * 75ms);
 }
 
-.rising.is-seen .rising-word > span {
+.pop-title.is-seen .pop-word > span {
+  opacity: 1;
   transform: none;
 }
 
-.rise {
+.pop-in {
   opacity: 0;
-  transform: translateY(30px);
+  transform: scale(0.86);
   transition:
-    opacity 0.8s ease calc(var(--turn) * 90ms),
-    transform 1s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--turn) * 90ms);
+    opacity 0.2s ease calc(var(--turn) * 90ms),
+    transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--turn) * 90ms);
 }
 
-.rise.is-seen {
+.pop-in.is-seen {
   opacity: 1;
   transform: none;
 }
@@ -421,11 +419,11 @@
   margin-top: 20px;
 }
 
-.landing-poster .landing-copy > .rise {
+.landing-poster .landing-copy > .pop-in {
   margin-top: 10px;
 }
 
-.landing-poster .landing-copy > .rise {
+.landing-poster .landing-copy > .pop-in {
   text-wrap: balance;
 }
 
@@ -442,8 +440,9 @@
   transform: scale(0.8);
 }
 
-.landing-poster.is-messy .landing-copy .rising-word > span {
-  transform: translateY(125%) rotate(5deg);
+.landing-poster.is-messy .landing-copy .pop-word > span {
+  opacity: 0;
+  transform: scale(0.4);
   transition: none;
 }
 
@@ -605,15 +604,16 @@
 }
 
 /* During the intro the first title waits for its cue. */
-.landing.is-intro .landing-copy .rising-word > span {
-  transform: translateY(125%) rotate(5deg);
+.landing.is-intro .landing-copy .pop-word > span {
+  opacity: 0;
+  transform: scale(0.4);
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise,
-  .rising-word > span,
-  .landing.is-intro .landing-copy .rising-word > span {
+  .pop-in,
+  .pop-word > span,
+  .landing.is-intro .landing-copy .pop-word > span {
     opacity: 1;
     transform: none;
     transition: none;

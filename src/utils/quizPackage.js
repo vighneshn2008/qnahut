@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { DEFAULT_THEME } from '../data/defaultTheme.js';
 import { createEmptyQuiz } from './quizFactory.js';
 import { uid } from './id.js';
+import { finishQuestions, finishTeams, finishTheme } from './writtenQuiz.js';
 
 const MIME_TYPES = {
   png: 'image/png',
@@ -13,6 +14,10 @@ const MIME_TYPES = {
   mp4: 'video/mp4',
   webm: 'video/webm',
   mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
 };
 
 function extensionFromDataUrl(dataUrl) {
@@ -99,16 +104,28 @@ async function entryToDataUrl(entry) {
   return `data:${type};base64,${await entry.async('base64')}`;
 }
 
-/** Reads a quiz file made by packQuiz. */
+/** The same data with every "media/…" name replaced by that file, or by null without one. */
+async function withFiles(value, find) {
+  if (typeof value === 'string') return /^media\//i.test(value) ? find(value) : value;
+  if (Array.isArray(value)) return Promise.all(value.map((item) => withFiles(item, find)));
+  if (!value || typeof value !== 'object') return value;
+  const entries = Object.entries(value).map(async ([k, v]) => [k, await withFiles(v, find)]);
+  return Object.fromEntries(await Promise.all(entries));
+}
+
+/** Reads a quiz file made by packQuiz, or one written by hand or by an AI. */
 export async function importQuizPackage(file) {
   let zip = null;
+  let folder = '';
   let manifest;
   if (file.name?.toLowerCase().endsWith('.json') || file.type === 'application/json') {
     manifest = JSON.parse(await file.text());
   } else {
     zip = await JSZip.loadAsync(file);
-    const manifestEntry = zip.file('quiz.json');
+    // Zipping a folder puts everything one level down.
+    const manifestEntry = zip.file('quiz.json') || zip.file(/^[^/]+\/quiz\.json$/)[0];
     if (!manifestEntry) throw new Error('That file is not a QNAHUT quiz package.');
+    folder = manifestEntry.name.slice(0, -'quiz.json'.length);
     manifest = JSON.parse(await manifestEntry.async('string'));
   }
   if (!manifest.quiz || typeof manifest.quiz !== 'object') {
@@ -118,22 +135,30 @@ export async function importQuizPackage(file) {
     throw new Error('The package quiz has no valid running order.');
   }
 
-  const questions = await Promise.all(
+  const isWritten = manifest.quiz.questions.some((q) => q && !q.id);
+  const findFile = async (name) => {
+    // A written quiz may name a video on the web.
+    if (isRemoteUrl(name)) return name;
+    const entry = zip?.file(folder + name);
+    return entry ? entryToDataUrl(entry) : null;
+  };
+
+  const read = await Promise.all(
     manifest.quiz.questions.map(async (q) => {
       if (!q || typeof q !== 'object') throw new Error('The package contains an invalid question.');
-      if (!q.mediaFile || !zip) return q;
-      const entry = zip.file(q.mediaFile);
-      if (!entry) return q;
-      const clean = { ...q, mediaData: await entryToDataUrl(entry) };
+      const item = q.id ? q : { ...q, data: await withFiles(q.data, findFile) };
+      const mediaData = q.mediaFile && (await findFile(q.mediaFile));
+      if (!mediaData) return item;
+      const clean = { ...item, mediaData };
       delete clean.mediaFile;
       return clean;
     }),
   );
+  const questions = finishQuestions(read);
 
   let logoDataUrl = null;
   if (manifest.quiz.logoFile && zip) {
-    const entry = zip.file(manifest.quiz.logoFile);
-    if (entry) logoDataUrl = await entryToDataUrl(entry);
+    logoDataUrl = await findFile(manifest.quiz.logoFile);
   }
 
   const empty = createEmptyQuiz();
@@ -148,8 +173,8 @@ export async function importQuizPackage(file) {
     savedLive: _savedLive,
     ...imported
   } = manifest.quiz;
-  const teams =
-    Array.isArray(imported.teams) && imported.teams.length > 0 ? imported.teams : empty.teams;
+  const given = finishTeams(Array.isArray(imported.teams) ? imported.teams : []);
+  const teams = given.length > 0 ? given : empty.teams;
   const quiz = {
     ...empty,
     ...imported,
@@ -171,6 +196,6 @@ export async function importQuizPackage(file) {
 
   return {
     quiz,
-    theme: manifest.theme,
+    theme: isWritten ? finishTheme(await withFiles(manifest.theme, findFile)) : manifest.theme,
   };
 }

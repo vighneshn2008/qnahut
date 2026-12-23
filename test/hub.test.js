@@ -199,6 +199,46 @@ test('a remote runs the show but cannot edit the quiz or see its secrets', async
   assert.equal((await publish(changed, next + 1, remoteKey)).status, 403);
 });
 
+test('teams pounce at the same time, and never see what another team typed', async () => {
+  const host = await subscribe({ key: HOST_KEY });
+  const { revision } = await host.next('STATE');
+  const questions = [{ id: 'q1', text: 'Capital?', pointsCorrect: 10, modes: { pounce: true } }];
+  const pouncing = quiz({ buzzerEpoch: 5, questions });
+  const published = await publish(pouncing, revision);
+  assert.equal(published.status, 200);
+
+  const [one, two] = await Promise.all(
+    ['1001', '1002'].map(async (code) => {
+      const { body } = await join(code);
+      return subscribe({ key: body.teamKey, teamId: body.teamId });
+    }),
+  );
+  const { quiz: seen } = await one.next('STATE');
+  assert.deepEqual(seen.pouncing, { right: 20, wrong: 0 });
+
+  one.send({ type: 'ANSWER', epoch: 5, text: 'Canberra' });
+  const heard = await two.next('BUZZER', (m) => m.buzzer.order.length === 1);
+  assert.ok(!JSON.stringify(heard).includes('Canberra'));
+  assert.equal(heard.buzzer.locked, false);
+  const { buzzer } = await host.next('BUZZER', (m) => m.buzzer.answers.t1);
+  assert.deepEqual(buzzer.answers, { t1: 'Canberra' });
+
+  const closed = { ...pouncing, buzzerEpoch: 6, pounce: { answers: buzzer.answers } };
+  assert.equal((await publish(closed, published.body.revision)).status, 200);
+  const { quiz: after } = await two.next('STATE', (m) => m.quiz.buzzerEpoch === 6);
+  assert.ok(!JSON.stringify(after).includes('Canberra'));
+  assert.deepEqual([after.pouncing, after.hasPounced], [null, false]);
+
+  // The team that pounced is out; the other one may buzz.
+  one.send({ type: 'BUZZ', epoch: 6 });
+  two.send({ type: 'BUZZ', epoch: 6 });
+  const last = await host.next('BUZZER', (m) => m.buzzer.epoch === 6 && m.buzzer.order.length);
+  assert.deepEqual(
+    last.buzzer.order.map((entry) => entry.teamId),
+    ['t2'],
+  );
+});
+
 test('a team only hears about changes it can see', async () => {
   const { body } = await join('1001');
   const team = await subscribe({ key: body.teamKey, teamId: body.teamId });

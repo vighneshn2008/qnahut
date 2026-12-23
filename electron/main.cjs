@@ -98,6 +98,12 @@ function contentType(filePath) {
   );
 }
 
+/** On a Mac, copy, paste and quit only work with a menu. Windows needs none. */
+function setMenu() {
+  const roles = ['appMenu', 'editMenu', 'windowMenu'].map((role) => ({ role }));
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(roles) : null);
+}
+
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 
 function wireWindowIpc() {
@@ -149,6 +155,11 @@ function wireDesk() {
   let waiting = fileInArguments(process.argv);
   let isReady = false;
   function openFile(file) {
+    // On a Mac the app may still be running without its window.
+    if (!windows.getDesk()) {
+      isReady = false;
+      windows.openDesk();
+    }
     if (isReady) windows.send('files:open', linkTo(file));
     else waiting = file;
   }
@@ -168,7 +179,7 @@ function launch() {
   process.on('unhandledRejection', (error) => console.error(error));
 
   app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    setMenu();
     if (!isDev) {
       try {
         await startLocalServer();
@@ -177,7 +188,7 @@ function launch() {
           'QNAHUT could not start',
           {
             EADDRINUSE: `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`,
-            EACCES: `Windows or your antivirus blocked port ${appPort}. Allow QNAHUT in your firewall or antivirus and open it again, or set QNAHUT_PORT to a different number.`,
+            EACCES: `Your computer or antivirus blocked port ${appPort}. Allow QNAHUT in your firewall or antivirus and open it again, or set QNAHUT_PORT to a different number.`,
           }[error.code] || error.message,
         );
         app.exit(1);
@@ -211,6 +222,9 @@ function launch() {
   });
   app.on('will-quit', () => localServer?.close());
 }
+
+// Sounds and films on the big screen start without a click there first.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 if (app.requestSingleInstanceLock()) launch();
 else app.quit();

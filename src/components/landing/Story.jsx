@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { THEME_PRESETS } from '../../data/defaultTheme.js';
 import { applyPreset, themeToCssVars } from '../../utils/theme.js';
-import { Rise, RisingTitle } from '../common/Rise.jsx';
+import { Pop, PopTitle } from '../common/Pop.jsx';
 import FontChoices from './FontChoices.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
 import StudioStage from './StudioStage.jsx';
@@ -24,7 +24,7 @@ function Step({ name, title, children }) {
     >
       <div className="landing-view">
         <div className="landing-copy">
-          <RisingTitle inset="0px">{title}</RisingTitle>
+          <PopTitle inset="0px">{title}</PopTitle>
           {children}
         </div>
       </div>
@@ -168,11 +168,11 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
                 <img src={logo} alt="" />
                 QNAHUT
               </p>
-              <RisingTitle as="h1">Your quiz night deserves a studio</RisingTitle>
-              <Rise turn={2}>
+              <PopTitle as="h1">Your quiz night deserves a studio</PopTitle>
+              <Pop turn={2}>
                 One free app for the questions, the buzzers and the scores. Less effort than a PPT,
                 with no accounts and no internet.
-              </Rise>
+              </Pop>
               <div className="landing-actions">{actions}</div>
             </div>
             <TapedMess scrubbed />
@@ -180,10 +180,10 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
         </section>
 
         <Step name="type" title="Just type your questions">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             Write the question and the answer. QNAHUT turns them into a finished slide, so there is
             no graphic design to do.
-          </Rise>
+          </Pop>
         </Step>
 
         <Step name="types" title="Put anything on the board">
@@ -198,39 +198,39 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
         </Step>
 
         <Step name="theme" title="Choose a theme">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             One click changes your quiz, the big screen and every phone. Try it on this page.
-          </Rise>
+          </Pop>
           <ThemeSwatches theme={shownTheme} setTheme={pick} />
           <FontChoices font={font} setFont={setFont} />
         </Step>
 
         <Step name="join" title="Teams join with their phones">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             They scan a code and the phone becomes their buzzer, with nothing to install. If one
             drops off the Wi-Fi, it comes back with its points.
-          </Rise>
+          </Pop>
         </Step>
 
         <Step name="master" title="You are the quiz master">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             Start the timer, show the answer and move on from one desk. Prefer to walk around? Your
             phone works as a remote, locked with your password.
-          </Rise>
+          </Pop>
         </Step>
 
         <Step name="buzz" title="First press wins">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             Your computer decides the order, so a wrong clock on somebody’s phone never steals a
             round.
-          </Rise>
+          </Pop>
         </Step>
 
         <Step name="scores" title="Scores land while they cheer">
-          <Rise turn={2} inset="0px">
+          <Pop turn={2} inset="0px">
             One tap gives the points and the leaderboard moves. Negative marking, partial credit and
             undo are built in.
-          </Rise>
+          </Pop>
         </Step>
       </div>
 

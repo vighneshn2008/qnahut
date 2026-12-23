@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
+import { webVideo } from '../../utils/webVideo.js';
 import Button from './Button.jsx';
+import { WebVideoPicture } from './WebVideo.jsx';
 
 export function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -39,6 +41,7 @@ export default function MediaUpload({ accept, value, onChange, label = 'Upload f
   }
 
   const isVideo = accept?.includes('video');
+  const onTheWeb = isVideo && webVideo(value);
 
   return (
     <div className="stack gap-sm">
@@ -63,7 +66,9 @@ export default function MediaUpload({ accept, value, onChange, label = 'Upload f
           type="url"
           value={urlValue}
           onChange={(event) => setUrlValue(event.target.value)}
-          placeholder="Or paste image/video URL"
+          placeholder={
+            isVideo ? 'Or paste a YouTube, Vimeo or video link' : 'Or paste a picture link'
+          }
           style={{ flex: 1 }}
         />
         <Button variant="ghost" onClick={handleUrlSubmit} disabled={!urlValue.trim()}>
@@ -79,7 +84,9 @@ export default function MediaUpload({ accept, value, onChange, label = 'Upload f
       />
       {value && (
         <div style={{ maxWidth: 260 }}>
-          {isVideo ? (
+          {onTheWeb ? (
+            <WebVideoPicture video={onTheWeb} />
+          ) : isVideo ? (
             <video src={value} controls style={{ width: '100%', borderRadius: 'var(--radius)' }} />
           ) : (
             <img

@@ -1,0 +1,44 @@
+<style>
+  .light {
+    display: grid;
+    place-items: center;
+    height: 80cqh;
+    aspect-ratio: 1.4;
+    border-radius: 2cqw;
+    background: radial-gradient(color-mix(in srgb, var(--accent) 60%, #fff), var(--accent));
+    font-size: 54cqh;
+    line-height: 1;
+  }
+  .shape {
+    filter: brightness(0);
+    transition: filter 0.9s;
+  }
+  .shape.lit {
+    filter: none;
+  }
+  .shape img {
+    max-width: 50cqw;
+    height: 68cqh;
+    max-height: none;
+    border-radius: 0;
+    object-fit: contain;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="light"><div class="shape" id="shape"></div></div>
+</div>
+<script>
+  const { emoji, image } = qnahut.data;
+  const shape = document.getElementById('shape');
+  if (image) shape.append(Object.assign(new Image(), { src: image, alt: '' }));
+  else shape.textContent = emoji || '';
+
+  qnahut.setup({ showsAnswer: true });
+
+  qnahut.onChange(({ revealed, question }) => {
+    shape.classList.toggle('lit', revealed);
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

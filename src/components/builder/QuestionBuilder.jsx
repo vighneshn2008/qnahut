@@ -41,7 +41,7 @@ export default function QuestionBuilder({
     const at = selected ? index + 1 : 0;
     // A new question plays by the same rules as the one before it.
     const before = items.slice(0, at).findLast((item) => !item.isSlide);
-    const rules = { timer: before?.timer || modes.defaultTimer, modes: before?.modes };
+    const rules = { timer: modes.defaultTimer, modes: before?.modes };
     insert(createItem(key, { ...roundAt(items, at), ...rules }), at);
   }
 

@@ -1,6 +1,6 @@
 /**
  * Runs inside an HTML question's own frame and gives its scripts `qnahut`.
- * The guide is docs/html-questions.md; keep the two in step.
+ * The guide is docs/question-types.md; keep the two in step.
  *
  * The frame is sandboxed: it cannot reach the quiz, only ask for things, and
  * only the copy on the quiz master's desk or remote is listened to.

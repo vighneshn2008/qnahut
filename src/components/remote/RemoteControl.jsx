@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, Pause, Play, RotateCcw } from 'lucide-react';
+import { isPouncing } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { PROJECTOR_VIEWS } from '../../data/projectorViews.js';
 import { formatTime, ordinal } from '../../utils/format.js';
@@ -10,6 +11,7 @@ import Button from '../common/Button.jsx';
 import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import StepControls from '../common/StepControls.jsx';
+import RemoteScore from './RemoteScore.jsx';
 
 export default function RemoteControl() {
   const {
@@ -29,6 +31,7 @@ export default function RemoteControl() {
     prevQuestion,
     resetBuzzer,
     passOn,
+    closePounce,
     setProjectorView,
     revealProjectorQuestion,
   } = useQuiz();
@@ -145,7 +148,16 @@ export default function RemoteControl() {
         <StepControls />
       </section>
 
-      {buzzer.order.length > 0 && (
+      {isPouncing(quiz) && (
+        <section className="remote-buzz">
+          <p>
+            <strong>Pounce</strong> {buzzer.order.map(({ teamId }) => nameOf(teamId)).join(', ')}
+          </p>
+          <Button onClick={closePounce}>Close</Button>
+        </section>
+      )}
+
+      {buzzer.order.length > 0 && !isPouncing(quiz) && (
         <section className="remote-buzz">
           <ol>
             {buzzer.order.slice(0, 4).map((entry, i) => (
@@ -158,6 +170,8 @@ export default function RemoteControl() {
           <Button onClick={resetBuzzer}>Clear</Button>
         </section>
       )}
+
+      <RemoteScore />
 
       <div className="remote-views" role="group" aria-label="On the big screen">
         {PROJECTOR_VIEWS.map(({ view, label }) => (

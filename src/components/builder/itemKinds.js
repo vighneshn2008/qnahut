@@ -1,21 +1,44 @@
 import {
+  ArrowLeftRight,
+  Brain,
+  Clapperboard,
   Code2,
   Eye,
   Film,
   Flag,
+  Ghost,
+  Gift,
   Grid3x3,
   HelpCircle,
   Image as ImageIcon,
   Info,
+  LayoutGrid,
   Link2,
+  ListChecks,
   ListOrdered,
+  LoaderPinwheel,
   Maximize2,
   Music,
+  Ruler,
+  Shuffle,
+  Table2,
   Timer,
+  Trophy,
   Type,
+  ZoomOut,
 } from 'lucide-react';
 import { PRESETS, presetProblem, startPreset } from '../../live/presets.js';
 import { createQuestion } from '../../utils/quizFactory.js';
+
+const games = (label, list) => ({
+  label,
+  kinds: list.map(([preset, icon]) => ({
+    key: `preset:${preset}`,
+    name: PRESETS[preset].name,
+    about: PRESETS[preset].about,
+    icon,
+  })),
+});
 
 /** Everything that can be added, in the groups the gallery shows. */
 export const KIND_GROUPS = [
@@ -24,26 +47,35 @@ export const KIND_GROUPS = [
     kinds: [
       { key: 'text', name: 'Text', icon: Type },
       { key: 'image', name: 'Picture', icon: ImageIcon },
-      { key: 'video', name: 'Video', icon: Film },
+      { key: 'video', name: 'Video or YouTube', icon: Film },
     ],
   },
-  {
-    label: 'Ready-made games',
-    kinds: [
-      ['connect', Link2],
-      ['whoami', HelpCircle],
-      ['blur', Eye],
-      ['sound', Music],
-      ['order', ListOrdered],
-      ['rapid', Timer],
-      ['grid', Grid3x3],
-    ].map(([preset, icon]) => ({
-      key: `preset:${preset}`,
-      name: PRESETS[preset].name,
-      about: PRESETS[preset].about,
-      icon,
-    })),
-  },
+  games('Word games', [
+    ['choice', ListChecks],
+    ['connect', Link2],
+    ['whoami', HelpCircle],
+    ['crossword', Table2],
+    ['scramble', Shuffle],
+    ['match', ArrowLeftRight],
+    ['order', ListOrdered],
+  ]),
+  games('Pictures, films and sounds', [
+    ['blur', Eye],
+    ['zoom', ZoomOut],
+    ['tiles', LayoutGrid],
+    ['shadow', Ghost],
+    ['memory', Brain],
+    ['film', Clapperboard],
+    ['sound', Music],
+  ]),
+  games('Party games', [
+    ['rapid', Timer],
+    ['grid', Grid3x3],
+    ['top', Trophy],
+    ['closest', Ruler],
+    ['wheel', LoaderPinwheel],
+    ['boxes', Gift],
+  ]),
   {
     label: 'Slides without points',
     kinds: [

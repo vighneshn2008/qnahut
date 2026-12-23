@@ -1,3 +1,4 @@
+import { isPouncing } from '../../server/buzzer.js';
 import { uid } from '../utils/id.js';
 import { applySetup, emptyLive, liveOf, mergeLiveState } from './live.js';
 import { passFrom } from './passing.js';
@@ -47,6 +48,7 @@ function showItem(state, index, now) {
     timer: live.holdClock ? { ...timer, running: false, endsAt: null } : timer,
     buzzer: emptyBuzzer(),
     passed: null,
+    pounce: null,
     // Never carry the previous answer over to the next question.
     projectorView: revealed ? 'question' : state.projectorView,
     projectorQuestionRevealed: false,
@@ -349,6 +351,17 @@ export function quizReducer(state = initialQuizState, action) {
       const next = passOn(state, teamId, action.now);
       return next === state ? state : withEvent(state, next, { teamId, delta: 0, label: 'pass' });
     }
+
+    // Keeps the pounces, and gives everyone else the question with a full clock.
+    case 'POUNCE_CLOSE':
+      if (!isPouncing(state)) return state;
+      return {
+        ...state,
+        pounce: { answers: state.buzzer.answers },
+        buzzerEpoch: (state.buzzerEpoch || 0) + 1,
+        buzzer: emptyBuzzer(),
+        timer: timerForItem(state, state.currentQuestionIndex, action.now),
+      };
 
     case 'SCORE_UNDO': {
       const last = state.scoreEvents.at(-1);

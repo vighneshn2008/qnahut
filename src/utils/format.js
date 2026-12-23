@@ -25,3 +25,13 @@ export function timeAgo(time, now = Date.now()) {
   const count = Math.floor(past / length);
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
 }
+
+export const signed = (value) => (value > 0 ? `+${value}` : `${value}`);
+
+/** What pressing Undo takes back, such as "Undo +10 Kabir". */
+export function undoText(event, teams) {
+  const team = teams.find(({ id }) => id === event?.teamId);
+  if (!team) return 'Undo';
+  const what = event.delta === 0 && ['pass', 'wrong'].includes(event.label);
+  return `Undo ${what ? event.label : signed(event.delta)} ${team.name}`;
+}

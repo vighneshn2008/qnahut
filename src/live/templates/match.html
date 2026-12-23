@@ -1,0 +1,72 @@
+<style>
+  .sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2cqh 6cqw;
+    width: 86cqw;
+  }
+  .side {
+    display: flex;
+    align-items: center;
+    gap: 1.4cqw;
+    height: calc(70cqh / var(--rows));
+    padding: 0 1.6cqw;
+    border-radius: 1.2cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: min(2.5cqw, calc(26cqh / var(--rows)));
+    font-weight: 600;
+    text-align: left;
+    transition: background 0.5s;
+  }
+  .side b {
+    color: var(--accent);
+    font-family: var(--font-display);
+  }
+  .side i {
+    margin-left: auto;
+    font-family: var(--font-display);
+    font-style: normal;
+  }
+  .side.done,
+  .side.done b {
+    background: var(--success);
+    color: var(--void);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="sides" id="sides"></div>
+</div>
+<div data-host>
+  <p>Right pairs: <strong id="pairs"></strong></p>
+</div>
+<script>
+  const items = qnahut.data.items || [];
+  const order = mixedOrder(items.length);
+  const holder = document.getElementById('sides');
+  holder.style.setProperty('--rows', Math.max(3, items.length));
+  const letterOf = (item) => 'ABCDEF'[order.indexOf(item)];
+  document.getElementById('pairs').textContent = items
+    .map((_, i) => `${i + 1}${letterOf(i)}`)
+    .join(', ');
+
+  const lines = items.map(({ q }, i) => {
+    const partner = h('i');
+    const left = h('div', 'side', h('b', '', `${i + 1}`), h('span', '', q), partner);
+    const right = h('div', 'side', h('b', '', 'ABCDEF'[i]), h('span', '', items[order[i]].a));
+    holder.append(left, right);
+    return { left, right, partner };
+  });
+
+  qnahut.setup({ steps: items.length + 1, stepName: 'pair', showsAnswer: true });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    say(document.getElementById('title'), question.text);
+    const known = revealed ? items.length : step - 1;
+    lines.forEach(({ left, right, partner }, i) => {
+      left.classList.toggle('done', i < known);
+      right.classList.toggle('done', order[i] < known);
+      partner.textContent = i < known ? letterOf(i) : '';
+    });
+  });
+</script>

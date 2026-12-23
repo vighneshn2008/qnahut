@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Button from '../common/Button.jsx';
-import { Rise, RisingTitle } from '../common/Rise.jsx';
+import { Pop, PopTitle } from '../common/Pop.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
 import { placeIn } from './story.js';
 import StudioStage from './StudioStage.jsx';
@@ -154,11 +154,11 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set landing-hero" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle as="h1">Your quiz night deserves a studio</RisingTitle>
-            <Rise turn={2}>
+            <PopTitle as="h1">Your quiz night deserves a studio</PopTitle>
+            <Pop turn={2}>
               Questions on the projector, a buzzer on every phone, scores the moment you give them.
               All on your own Wi-Fi, with no accounts and no internet.
-            </Rise>
+            </Pop>
             <div className="landing-actions">{actions}</div>
           </div>
         </div>
@@ -167,11 +167,11 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set landing-set-right" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle>First press wins</RisingTitle>
-            <Rise turn={2}>
+            <PopTitle>First press wins</PopTitle>
+            <Pop turn={2}>
               Teams scan a code and their phones become buzzers. Your computer decides the order, so
               a wrong clock on somebody&apos;s phone never steals a round.
-            </Rise>
+            </Pop>
           </div>
         </div>
       </section>
@@ -179,7 +179,7 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set landing-set-long" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle>Put anything on the board</RisingTitle>
+            <PopTitle>Put anything on the board</PopTitle>
             <ul className="landing-types">
               {QUESTION_TYPES.map(([title, body], index) => (
                 <li key={title} className={index === slide ? 'is-active' : undefined}>
@@ -195,11 +195,11 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set landing-set-right" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle>You are the quiz master</RisingTitle>
-            <Rise turn={2}>
+            <PopTitle>You are the quiz master</PopTitle>
+            <Pop turn={2}>
               Start the timer, show the answer, move on and give points from one desk. Prefer to
               walk around? Your phone works as a remote, locked with your password.
-            </Rise>
+            </Pop>
           </div>
         </div>
       </section>
@@ -207,11 +207,11 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle>Scores land while they cheer</RisingTitle>
-            <Rise turn={2}>
+            <PopTitle>Scores land while they cheer</PopTitle>
+            <Pop turn={2}>
               One tap gives the points and the leaderboard moves. Negative marking, partial credit
               and undo are built in.
-            </Rise>
+            </Pop>
           </div>
         </div>
       </section>
@@ -219,8 +219,8 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       <section className="landing-set landing-finale" data-set>
         <div className="landing-view">
           <div className="landing-copy">
-            <RisingTitle>Change theme</RisingTitle>
-            <Rise turn={2}>One click changes your quiz, the big screen and every phone.</Rise>
+            <PopTitle>Change theme</PopTitle>
+            <Pop turn={2}>One click changes your quiz, the big screen and every phone.</Pop>
             <ThemeSwatches theme={theme} setTheme={setTheme} />
             <div className="landing-actions">
               {finalAction}
@@ -234,9 +234,9 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
 
       {introPlaying && caption === 'mess' && <TapedMess />}
       {introPlaying && caption && caption !== 'mess' && (
-        <RisingTitle as="p" key={caption} id="intro-caption">
+        <PopTitle as="p" key={caption} id="intro-caption">
           {caption}
-        </RisingTitle>
+        </PopTitle>
       )}
       {introPlaying && (
         <button type="button" className="landing-skip" onClick={skipIntro}>

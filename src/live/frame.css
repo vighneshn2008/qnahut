@@ -82,7 +82,7 @@ video {
 
 [data-step],
 [data-answer] {
-  animation: arrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  animation: arrive 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 [data-answer] {
@@ -92,7 +92,7 @@ video {
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(0.8rem);
+    transform: scale(0.7);
   }
 }
 

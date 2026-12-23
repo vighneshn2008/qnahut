@@ -636,6 +636,7 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     /** How much of the screen, from the bottom, the tables may use. */
     setShare(next) {
       share = next;
+      kit.wallMaterial.uniforms.wordsFrom.value = next;
       requestStill();
     },
     setFocus(id) {

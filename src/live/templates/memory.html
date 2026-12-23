@@ -1,0 +1,58 @@
+<style>
+  .table {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+    gap: 2.4cqh 1.4cqw;
+    width: 88cqw;
+    height: 74cqh;
+  }
+  .thing {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 1.4cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: min(calc(60cqh / var(--rows) * 0.55), calc(80cqw / var(--columns) * 0.5));
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .thing.words {
+    font-size: min(calc(50cqh / var(--rows) * 0.36), calc(80cqw / var(--columns) * 0.15));
+  }
+  .thing img {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    object-fit: cover;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="table" id="table"></div>
+</div>
+<script>
+  const items = qnahut.data.items || [];
+  const columns = items.length <= 4 ? items.length : Math.min(5, Math.ceil(items.length / 2));
+  const table = document.getElementById('table');
+  table.style.setProperty('--columns', Math.max(1, columns));
+  table.style.setProperty('--rows', Math.max(1, Math.ceil(items.length / columns)));
+  const isEmoji = (text) => !/[\p{L}\p{N}]/u.test(text);
+
+  qnahut.setup({ steps: 2, stepName: 'part', freshStart: true, showsAnswer: true });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    const isShown = step === 1 || revealed;
+    table.replaceChildren(
+      ...items.map(({ text, image }) => {
+        if (!isShown) return h('div', 'thing', '?');
+        if (image) return h('div', 'thing', Object.assign(new Image(), { src: image, alt: '' }));
+        return h('div', isEmoji(text) ? 'thing' : 'thing words', text);
+      }),
+    );
+    const title = document.getElementById('title');
+    if (revealed) say(title, question.answer, 'answer');
+    else say(title, step === 1 ? 'Remember all of this' : question.text);
+  });
+</script>

@@ -1,0 +1,82 @@
+<style>
+  .stage #note {
+    position: absolute;
+    bottom: 2cqh;
+    margin: 0;
+    font-size: 2cqw;
+  }
+  .stage video {
+    height: 80cqh;
+    max-width: 94cqw;
+    max-height: none;
+    border-radius: 1.6cqw;
+    background: #000;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <video id="film" playsinline preload="auto"></video>
+  <p id="note"></p>
+</div>
+<div data-host id="controls"></div>
+<script>
+  const { film: source, stopAt } = qnahut.data;
+  const film = document.getElementById('film');
+  if (source) film.src = source;
+  // The desk shows the picture without the sound, so the room hears it once.
+  film.muted = qnahut.isHost;
+  function stopInTime() {
+    if (qnahut.revealed || film.paused || film.currentTime < Number(stopAt)) return;
+    film.pause();
+    // Back to the very moment, so the answer never slips out.
+    film.currentTime = Number(stopAt);
+  }
+  function watch() {
+    stopInTime();
+    film.requestVideoFrameCallback(watch);
+  }
+  film.requestVideoFrameCallback(watch);
+  // Still told the time when the window is covered and draws no frames.
+  film.addEventListener('timeupdate', stopInTime);
+  const note = document.getElementById('note');
+  function play() {
+    film.play().catch(() => {
+      if (qnahut.isHost) return;
+      // A browser wants one click before it lets a page make noise.
+      film.muted = true;
+      film.play().catch(() => {});
+      note.textContent = 'Click here once to allow sound';
+      document.addEventListener(
+        'click',
+        () => {
+          film.muted = false;
+          note.textContent = '';
+        },
+        { once: true },
+      );
+    });
+  }
+
+  qnahut.setup({ holdClock: true, showsAnswer: true });
+  document.getElementById('controls').append(
+    button('Play from the start', () => {
+      qnahut.hideAnswer();
+      qnahut.setState({ plays: (qnahut.state.plays || 0) + 1 });
+    }),
+    button('Start the clock', () => qnahut.startTimer()),
+  );
+
+  let seen = null;
+  let wasRevealed = false;
+  qnahut.onChange(({ state, revealed, question }) => {
+    const plays = state.plays || 0;
+    if (plays !== seen) {
+      seen = plays;
+      film.currentTime = 0;
+      play();
+    } else if (revealed && !wasRevealed) play();
+    wasRevealed = revealed;
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

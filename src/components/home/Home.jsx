@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FolderOpen, Play, Plus } from 'lucide-react';
+import { FolderOpen, Play, Plus, Presentation } from 'lucide-react';
 import { useConfirm } from '../../context/DialogContext.jsx';
 import { useDocument } from '../../context/DocumentContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
@@ -12,6 +12,7 @@ import * as storage from '../../utils/storage.js';
 import { fetchServerInfo } from '../../utils/sync.js';
 import Button from '../common/Button.jsx';
 import StudioStage from '../landing/StudioStage.jsx';
+import FromSlides from './FromSlides.jsx';
 import GameShelf from './GameShelf.jsx';
 import Poster from './Poster.jsx';
 import UpdateNotice from './UpdateNotice.jsx';
@@ -35,13 +36,14 @@ async function loadRecents() {
 }
 
 export default function Home() {
-  const { openRecent, openFile, openDemo, forget, error } = useDocument();
+  const { openNew, openRecent, openFile, openDemo, forget, error } = useDocument();
   const confirm = useConfirm();
   const { theme } = useTheme();
   const { setView } = useNavigation();
   const [quizzes, setQuizzes] = useState(null);
   const [opening, setOpening] = useState(null);
   const [dropping, setDropping] = useState(false);
+  const [fromSlides, setFromSlides] = useState(false);
   const pageRef = useRef(null);
   const heroRef = useRef(null);
   const studioRef = useRef(null);
@@ -158,6 +160,14 @@ export default function Home() {
             >
               Open a file
             </Button>
+            <Button
+              className="btn-big"
+              icon={Presentation}
+              iconSize={20}
+              onClick={() => setFromSlides(true)}
+            >
+              From PPT
+            </Button>
           </div>
           <UpdateNotice />
           {error && (
@@ -211,6 +221,16 @@ export default function Home() {
           </button>
         </footer>
       </div>
+      {fromSlides && (
+        <FromSlides
+          onClose={() => setFromSlides(false)}
+          onOpenFile={() => {
+            setFromSlides(false);
+            start('file', () => openFile());
+          }}
+          onQuiz={(quiz) => start('slides', () => openNew(quiz))}
+        />
+      )}
       {dropping && <div className="home-drop">Drop to open</div>}
     </main>
   );

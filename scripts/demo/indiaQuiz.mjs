@@ -9,7 +9,7 @@ import {
 } from '../../src/utils/quizFactory.js';
 import { shadesOf } from '../../src/utils/colour.js';
 import { mergeTheme } from '../../src/utils/theme.js';
-import { PICTURES } from './pictures.mjs';
+import { PHOTOGRAPHERS, PICTURES } from './pictures.mjs';
 import { SOUNDS } from './sounds.mjs';
 
 const video = (name) =>
@@ -37,6 +37,11 @@ const NO_PENALTY = { pointsWrong: 0, allowPartial: false };
 // A wrong answer isn't the end of the question. See "After a wrong answer" in the builder.
 const REST_CAN_BUZZ = { modes: { passOn: 'open', passPoints: 5 } };
 const NEXT_TEAM = { modes: { passOn: 'next', passPoints: 5 } };
+// Sure teams type a secret answer first. After that it goes round the others.
+const POUNCE = {
+  modes: { pounce: true, pounceRight: 20, pounceWrong: -10, buzzer: false, passOn: 'next' },
+};
+const EVERYONE_TYPES = { modes: { requireTextAnswer: true, allowMultipleBuzzes: true } };
 
 const SNACK_HTML = `<h2>Which street snack is this?</h2>
 
@@ -78,7 +83,7 @@ const ROUNDS = [
       ['Which is the largest state in India by area?', 'Rajasthan'],
       ['Which state grows the most tea?', 'Assam'],
       ['In which year did India become independent?', '1947'],
-    ].map(([text, answer]) => ({ text, answer, timer: 20, ...NO_PENALTY })),
+    ].map(([text, answer]) => ({ text, answer, ...NO_PENALTY })),
   },
   {
     name: 'Look closely',
@@ -92,7 +97,7 @@ const ROUNDS = [
         answer: 'The Taj Mahal, Agra',
       },
       {
-        ...REST_CAN_BUZZ,
+        modes: { ...REST_CAN_BUZZ.modes, hideQuestionAfterBuzz: true },
         type: 'image',
         text: 'This stone wheel belongs to a temple built like a chariot. Where is it?',
         mediaData: PICTURES.wheel,
@@ -113,7 +118,6 @@ const ROUNDS = [
         text: 'How many spokes does the Ashoka Chakra have?',
         mediaData: video('chakra'),
         answer: '24',
-        timer: 20,
         allowPartial: false,
         hideAfterTimer: true,
       },
@@ -219,13 +223,44 @@ const ROUNDS = [
     ],
   },
   {
+    name: 'Bit by bit',
+    body: 'Pictures that hide something. The sooner you know, the more it is worth.',
+    items: [
+      game(
+        'zoom',
+        { image: PICTURES.tiger, spot: { x: 56, y: 32 }, drop: 10 },
+        { text: 'Which animal is this?', answer: 'A tiger' },
+      ),
+      game(
+        'tiles',
+        { image: PICTURES.owl, drop: 5 },
+        { text: 'Who is hiding behind the tiles?', answer: 'An owl' },
+      ),
+      game(
+        'shadow',
+        { emoji: '🐪', image: null },
+        { text: 'Who crosses the Thar with this shadow?', answer: 'A camel' },
+      ),
+      game(
+        'memory',
+        { items: words('🌶️', '🧄', '🧅', '🍋', '🥥', '🥭', '🍌', '🍅') },
+        { text: 'What was between the garlic and the lemon?', answer: 'The onion' },
+      ),
+      game(
+        'film',
+        { film: video('race'), stopAt: 2.6 },
+        { text: 'Who reaches the chai stall first?', answer: 'The elephant' },
+      ),
+    ],
+  },
+  {
     name: 'Then and now',
     body: 'Wrong answers cost 5, and the question passes to the next team.',
     items: [
       game(
         'order',
         { items: words('Ashoka', 'Akbar', 'Shivaji', 'Rani Lakshmibai', 'Mahatma Gandhi') },
-        { text: 'Who was born first? Earliest to latest', timer: 45, pointsCorrect: 20 },
+        { text: 'Who was born first? Earliest to latest', pointsCorrect: 20 },
       ),
       {
         ...NEXT_TEAM,
@@ -236,18 +271,6 @@ const ROUNDS = [
         ...NEXT_TEAM,
         text: 'Who chaired the committee that drafted the Constitution?',
         answer: 'B. R. Ambedkar',
-        allowPartial: false,
-      },
-      {
-        ...NEXT_TEAM,
-        text: 'Which empire had its capital at Hampi?',
-        answer: 'The Vijayanagara Empire',
-        allowPartial: false,
-      },
-      {
-        ...NEXT_TEAM,
-        text: 'Which mission landed near the south pole of the Moon in August 2023?',
-        answer: 'Chandrayaan-3',
         allowPartial: false,
       },
       {
@@ -266,8 +289,90 @@ const ROUNDS = [
       game(
         'order',
         { items: words('Srinagar', 'Amritsar', 'Delhi', 'Bhopal', 'Hyderabad', 'Chennai') },
-        { text: 'Put these cities in order, north to south', timer: 45, pointsCorrect: 20 },
+        { text: 'Put these cities in order, north to south', pointsCorrect: 20 },
       ),
+    ],
+  },
+  {
+    name: 'Word games',
+    body: 'Letters, clues and pairs. Buzz when you see it.',
+    items: [
+      game(
+        'choice',
+        { items: words('Bharatanatyam', 'Kathak', 'Odissi', 'Kathakali') },
+        { text: 'Which classical dance comes from Tamil Nadu?' },
+      ),
+      game(
+        'crossword',
+        {
+          words: [
+            ['A crisp triangle filled with potato', 'Samosa'],
+            ['A thin, crisp pancake of rice and lentils', 'Dosa'],
+            ['A soft, steamed rice cake', 'Idli'],
+            ['A cooling side dish made with yoghurt', 'Raita'],
+            ['A flat bread from the tandoor', 'Naan'],
+            ['A simple dish of lentils', 'Dal'],
+          ].map(([q, a]) => ({ q, a })),
+        },
+        { text: 'A crossword you can eat' },
+      ),
+      game('scramble', { word: 'Kerala', drop: 10 }, { text: 'Unscramble this state' }),
+      game(
+        'match',
+        {
+          items: pairs(`Onam = Kerala
+Pongal = Tamil Nadu
+Durga Puja = West Bengal
+Hornbill Festival = Nagaland`),
+        },
+        { text: 'Which state is each festival known from?' },
+      ),
+    ],
+  },
+  {
+    name: 'Pounce',
+    body: 'Sure of it? Type your answer on your phone. Right is +20, wrong is -10.\nThen the question goes round the teams that waited.',
+    items: [
+      {
+        ...POUNCE,
+        type: 'image',
+        text: 'This stone chariot stands at Hampi. Which empire had its capital there?',
+        mediaData: PICTURES.chariot,
+        answer: 'The Vijayanagara Empire',
+        allowPartial: false,
+      },
+      {
+        ...POUNCE,
+        text: 'Which mission landed near the south pole of the Moon in August 2023?',
+        answer: 'Chandrayaan-3',
+        allowPartial: false,
+      },
+      {
+        ...POUNCE,
+        text: 'Which 1913 film was the first full-length feature made in India?',
+        answer: 'Raja Harishchandra',
+        allowPartial: false,
+      },
+    ],
+  },
+  {
+    name: 'Everyone writes',
+    body: 'No race this time. Every team types an answer, and every right one counts.',
+    items: [
+      {
+        ...EVERYONE_TYPES,
+        type: 'image',
+        text: 'Name this palace, built with hundreds of small windows',
+        mediaData: PICTURES.hawaMahal,
+        answer: 'Hawa Mahal',
+        ...NO_PENALTY,
+      },
+      {
+        ...EVERYONE_TYPES,
+        text: 'How many states does India have?',
+        answer: '28',
+        ...NO_PENALTY,
+      },
     ],
   },
   {
@@ -305,6 +410,32 @@ Who became India's first chess grandmaster? = Viswanathan Anand`,
     ],
   },
   {
+    name: 'Party games',
+    body: 'A wheel, a few boxes and some wild guesses.',
+    items: [
+      game('wheel', { items: [] }, { text: 'Who picks the first box?' }),
+      game('boxes', {
+        items: words('10', '-10', 'Sing a film song!', '20', '-5', '30', 'Swap seats', '15'),
+      }),
+      game(
+        'top',
+        {
+          items: pairs(`Chai = 40
+Samosas = 25
+A bottle of water = 15
+A magazine = 10
+Bananas = 5`),
+        },
+        { text: 'Name something people buy at a railway station' },
+      ),
+      game(
+        'closest',
+        { number: 72.5, unit: 'metres' },
+        { text: 'How tall is the Qutub Minar, in metres?' },
+      ),
+    ],
+  },
+  {
     name: 'Rapid fire',
     body: 'One team at a time, 60 seconds each. Say pass if you are stuck.',
     items: [
@@ -339,7 +470,7 @@ Who was called the Iron Man of India? = Sardar Patel
 Which state is Bihu from? = Assam
 Which festival lasts nine nights? = Navratri
 Which state has the Ajanta Caves? = Maharashtra
-National animal? = Tiger`,
+National flower? = Lotus`,
     ].map((text, i) => game('rapid', { items: pairs(text) }, { text: `Rapid fire ${i + 1}` })),
   },
 ];
@@ -365,34 +496,41 @@ const TEAMS = [
     about: 'Four colleagues, one flask.\n\nThey promise to discuss every answer, and never do.',
   },
   // Left without an About text, so the demo shows both kinds of intro.
-  { name: 'Kabir', kind: 'solo', members: ['man', 'woman'], photo: PICTURES.player },
 ];
 
+/** Mysore Palace with its lights on: gold against a deep plum night. */
 export const INDIA_THEME = mergeTheme({
   ...DEFAULT_THEME,
-  name: 'Peacock',
+  name: 'Palace Night',
   colors: {
     ...DEFAULT_THEME.colors,
-    bgVoid: '#06222C',
-    ...shadesOf('#06222C'),
-    textPrimary: '#FFF8EC',
-    textMuted: '#A9C9CC',
-    accentPrimary: '#FFB52E',
-    accentSecondary: '#F2467D',
+    bgVoid: '#1A0B2B',
+    ...shadesOf('#1A0B2B'),
+    textPrimary: '#FFF7E8',
+    textMuted: '#CDB8DC',
+    accentPrimary: '#FFC145',
+    accentSecondary: '#2069E0',
     accentWarn: '#FF9A4D',
-    accentSuccess: '#5FE0A0',
+    accentSuccess: '#4FDDA0',
   },
-  radius: '20px',
+  radius: '22px',
   backgroundImage: PICTURES.background,
   buzzerSoundDataUrl: SOUNDS.bell,
-  effects: { background: 'curtain', entrance: 'rise', buzzer: 'dome', motion: 'full', glow: 60 },
+  effects: {
+    background: 'curtain',
+    surface: 'glass',
+    entrance: 'zoom',
+    buzzer: 'dome',
+    motion: 'full',
+    glow: 80,
+  },
 });
 
 export function createIndiaQuiz() {
   const questions = [
     createSlide('info', {
       text: 'Welcome to The Great India Quiz',
-      body: 'Six rounds, four teams.\nBuzz when you know it. The first buzz answers.',
+      body: 'Eleven rounds, three teams.\nBuzz when you know it. The first buzz answers.',
     }),
   ];
   ROUNDS.forEach(({ name, body, items }, i) => {
@@ -416,8 +554,14 @@ export function createIndiaQuiz() {
       answer: '182 metres',
       tiebreaker: true,
       round: ROUNDS.length,
-      timer: 20,
       ...NO_PENALTY,
+    }),
+  );
+  questions.push(
+    createSlide('info', {
+      text: 'Thank you for playing',
+      body: `Photos by ${PHOTOGRAPHERS.join(', ')}.\nShared under Creative Commons Attribution licences. Some were cropped or recoloured.`,
+      round: ROUNDS.length,
     }),
   );
   questions.forEach((question, i) => {

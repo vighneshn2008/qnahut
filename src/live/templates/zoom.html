@@ -1,0 +1,54 @@
+<style>
+  .window {
+    height: 80cqh;
+    max-width: 94cqw;
+    aspect-ratio: 1.6;
+    overflow: hidden;
+    border-radius: 1.6cqw;
+    background: var(--void);
+  }
+  .window img {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    object-fit: cover;
+    transition: transform 1.2s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .window.whole img {
+    object-fit: contain;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="window" id="window"><img id="picture" alt="" /></div>
+</div>
+<script>
+  // How many times bigger each step is. The last shows everything.
+  const ZOOM = [14, 8, 4.5, 2.2, 1];
+  const { image, spot = { x: 50, y: 50 } } = qnahut.data;
+  const picture = document.getElementById('picture');
+  const place = `${spot.x}% ${spot.y}%`;
+  picture.style.transformOrigin = place;
+  picture.style.transform = `scale(${ZOOM[0]})`;
+  if (image) picture.src = image;
+
+  qnahut.setup({
+    steps: ZOOM.length,
+    stepName: 'look',
+    points: fallingPoints(ZOOM.length),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    const zoom = revealed ? 1 : ZOOM[step - 1] || 1;
+    picture.style.transform = `scale(${zoom})`;
+    // The same place in the picture and in its window, however much is cut off.
+    picture.style.objectPosition = zoom === 1 ? '' : place;
+    document.getElementById('window').classList.toggle('whole', zoom === 1);
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

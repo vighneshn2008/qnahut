@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
-import { ArrowUp, Image as ImageIcon, Music, Plus, Sparkles, X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ArrowUp, Film, Image as ImageIcon, Music, Plus, Sparkles, X } from 'lucide-react';
 import { PRESETS } from '../../live/presets.js';
 import { fitPicture, readSound } from '../../utils/photo.js';
 import Button from './Button.jsx';
+import { readFileAsDataUrl } from './MediaUpload.jsx';
 
 /** The boxes to fill in for one ready-made question; which ones is up to its preset. */
 export default function PresetFields({ form, patch }) {
@@ -28,9 +29,11 @@ export default function PresetFields({ form, patch }) {
     <>
       <div className="preset-about">
         <p>{preset.about}</p>
-        <Button variant="ghost" icon={Sparkles} onClick={useExample}>
-          Fill in an example
-        </Button>
+        {preset.example && (
+          <Button variant="ghost" icon={Sparkles} onClick={useExample}>
+            Fill in an example
+          </Button>
+        )}
       </div>
       {preset.fields.map((field) => {
         const props = {
@@ -181,28 +184,30 @@ function PairsEditor({ field, value, onChange }) {
       rows={value}
       max={field.max}
       blank={{ q: '', a: '' }}
-      addLabel="Add question"
+      addLabel={field.add || 'Add question'}
       onChange={onChange}
-      row={(item, index, set) => <PairInputs item={item} name={`${index + 1}`} set={set} />}
+      row={(item, index, set) => (
+        <PairInputs item={item} name={`${index + 1}`} set={set} names={[field.left, field.right]} />
+      )}
     />
   );
 }
 
-function PairInputs({ item, name, set }) {
+function PairInputs({ item, name, set, names: [left = 'Question', right = 'Answer'] = [] }) {
   return (
     <span className="preset-pair">
       <input
         className="input"
-        placeholder="Question"
-        aria-label={`Question ${name}`}
+        placeholder={left}
+        aria-label={`${left} ${name}`}
         value={item.q}
         maxLength={300}
         onChange={(event) => set({ q: event.target.value })}
       />
       <input
         className="input"
-        placeholder="Answer"
-        aria-label={`Answer ${name}`}
+        placeholder={right}
+        aria-label={`${right} ${name}`}
         value={item.a}
         maxLength={200}
         onChange={(event) => set({ a: event.target.value })}
@@ -326,6 +331,101 @@ function SoundField({ field, value, onChange, onError }) {
   );
 }
 
+function FilmField({ field, value, onChange, onError }) {
+  return (
+    <div>
+      <span className="label">{field.label}</span>
+      {value && <video className="preset-preview" src={value} controls muted />}
+      <FilePicker
+        accept="video/*"
+        label={value ? 'Change film' : 'Choose film'}
+        icon={Film}
+        read={readFileAsDataUrl}
+        onChange={onChange}
+        onError={onError}
+      />
+    </div>
+  );
+}
+
+/** Where on the picture the game begins, chosen by clicking it. */
+function SpotField({ field, value, onChange, form }) {
+  if (!form.data.image) return null;
+  const { x, y } = value || { x: 50, y: 50 };
+  const place = (number) => Math.round(Math.min(100, Math.max(0, number)));
+
+  function handleClick({ currentTarget, clientX, clientY, detail }) {
+    if (!detail) return; // Enter has no place; the arrow keys move the mark.
+    const box = currentTarget.getBoundingClientRect();
+    onChange({
+      x: place(((clientX - box.left) / box.width) * 100),
+      y: place(((clientY - box.top) / box.height) * 100),
+    });
+  }
+
+  function handleKey(event) {
+    const move = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[
+      event.key
+    ];
+    if (!move) return;
+    event.preventDefault();
+    onChange({ x: place(x + move[0]), y: place(y + move[1]) });
+  }
+
+  return (
+    <div>
+      <span className="label">{field.label}</span>
+      <button
+        type="button"
+        className="preset-spot"
+        aria-label={`${field.label}. Now ${x}% across and ${y}% down. Arrow keys move it.`}
+        onClick={handleClick}
+        onKeyDown={handleKey}
+      >
+        <img src={form.data.image} alt="" draggable={false} />
+        <i style={{ left: `${x}%`, top: `${y}%` }} />
+      </button>
+    </div>
+  );
+}
+
+function TextField({ field, value, onChange }) {
+  const id = useId();
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {field.label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        value={value || ''}
+        maxLength={field.max}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
+function NumberInput({ field, value, onChange }) {
+  const id = useId();
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        {field.label}
+      </label>
+      <input
+        id={id}
+        type="number"
+        step={field.step}
+        className="input preset-number"
+        value={value ?? ''}
+        onChange={({ target }) => onChange(target.value === '' ? '' : Number(target.value))}
+      />
+    </div>
+  );
+}
+
 function DropField({ value, onChange }) {
   return (
     <div>
@@ -352,4 +452,8 @@ const EDITORS = {
   picture: PictureField,
   sound: SoundField,
   drop: DropField,
+  film: FilmField,
+  spot: SpotField,
+  text: TextField,
+  number: NumberInput,
 };

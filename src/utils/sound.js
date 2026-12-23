@@ -40,6 +40,16 @@ export function playCorrect() {
   ]);
 }
 
+/** Two low, falling notes for a wrong answer. */
+export function playWrong() {
+  play([
+    ['sawtooth', 208, 196, 0.09, 0, 0.26],
+    ['triangle', 208, 196, 0.2, 0, 0.26],
+    ['sawtooth', 156, 131, 0.09, 0.28, 0.6],
+    ['triangle', 156, 131, 0.22, 0.28, 0.6],
+  ]);
+}
+
 let customBuzz = null;
 
 /** The buzz heard in the room: the host's own sound if there is one. */

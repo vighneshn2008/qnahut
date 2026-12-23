@@ -1,4 +1,4 @@
-import { RisingTitle } from '../common/Rise.jsx';
+import { PopTitle } from '../common/Pop.jsx';
 
 /** A strip of duct tape with torn ends. */
 function Tape({ x, y, turn, length = 190, order }) {
@@ -83,9 +83,9 @@ export default function TapedMess({ scrubbed = false }) {
         <Tape x={424} y={398} turn={34} order={4} length={176} />
         <Tape x={634} y={376} turn={-38} order={5} length={196} />
       </svg>
-      <RisingTitle as="p">
+      <PopTitle as="p">
         Hosting a quiz shouldn’t mean duct-taping a PPT, a whiteboard and a buzzer together
-      </RisingTitle>
+      </PopTitle>
     </div>
   );
 }

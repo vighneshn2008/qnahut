@@ -1,0 +1,67 @@
+<style>
+  .letters {
+    display: flex;
+    gap: calc(8cqw / var(--count));
+  }
+  .letter {
+    display: grid;
+    place-items: center;
+    width: min(calc(80cqw / var(--count)), 26cqh);
+    aspect-ratio: 0.85;
+    border-radius: 1.2cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-family: var(--font-display);
+    font-size: min(calc(44cqw / var(--count)), 14cqh);
+    font-weight: 700;
+    transition: background 0.4s;
+  }
+  .letter.right {
+    background: var(--accent);
+    color: var(--void);
+  }
+  .all .letter {
+    background: var(--success);
+    color: var(--void);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="letters" id="letters"></div>
+</div>
+<script>
+  const letters = qnahut.data.letters || [];
+  const holder = document.getElementById('letters');
+  holder.style.setProperty('--count', Math.max(4, letters.length));
+  // Letters can repeat, so mixing them could still spell the word.
+  const order = mixedOrder(letters.length);
+  while (new Set(letters).size > 1 && order.every((from, i) => letters[from] === letters[i])) {
+    order.push(order.shift());
+  }
+
+  const boxes = letters.map(() => {
+    const said = h('span');
+    const box = h('div', 'letter', said);
+    holder.append(box);
+    return { box, said };
+  });
+  const steps = Math.max(1, letters.length - 2);
+
+  qnahut.setup({
+    steps,
+    stepName: 'letter',
+    points: fallingPoints(steps),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    say(document.getElementById('title'), question.text);
+    const known = revealed ? letters.length : step - 1;
+    const left = order.filter((from) => from >= known);
+    holder.classList.toggle('all', revealed);
+    boxes.forEach(({ box, said }, i) => {
+      box.classList.toggle('right', i < known);
+      say(said, i < known ? letters[i] : letters[left[i - known]]);
+    });
+  });
+</script>

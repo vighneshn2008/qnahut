@@ -10,8 +10,9 @@ import {
   RotateCcw,
   Video,
 } from 'lucide-react';
-import { modesOf } from '../../../server/buzzer.js';
+import { isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { answersOf } from '../../state/live.js';
 import { questionDuration } from '../../state/quizReducer.js';
 import { formatTime } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
@@ -20,6 +21,8 @@ import HtmlBlock from '../common/HtmlBlock.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import StepControls from '../common/StepControls.jsx';
 import { usesFrame } from '../../live/frameDocument.js';
+import { webVideo } from '../../utils/webVideo.js';
+import { WebVideoPicture } from '../common/WebVideo.jsx';
 
 const FULLSCREEN_TYPES = ['image', 'video', 'image-only', 'video-only', 'html'];
 
@@ -122,7 +125,7 @@ export default function MainPanel({ onManageQuestions }) {
               Show question
             </Button>
           )}
-          {Object.keys(quiz.buzzer.answers).length > 0 && (
+          {!isPouncing(quiz) && Object.keys(answersOf(quiz)).length > 0 && (
             <Button
               variant="ghost"
               icon={ClipboardList}
@@ -186,6 +189,15 @@ function MediaPreview({ type, question }) {
         <Icon size={22} aria-hidden="true" />
         {label || 'No file added yet'}
       </div>
+    );
+  }
+  const onTheWeb = type === 'video' && webVideo(src);
+  if (onTheWeb) {
+    return (
+      <>
+        <WebVideoPicture video={onTheWeb} className="now-media" />
+        <p className="muted">It plays on the big screen. Pause it there with a click.</p>
+      </>
     );
   }
   return type === 'video' ? (

@@ -1,9 +1,10 @@
 import { exampleTune } from '../utils/exampleTune.js';
+import { MORE_GAMES } from './moreGames.js';
 
 /**
  * The ready-made HTML questions: what the setup form asks for, and what an
  * item starts with. Their pages are in ./templates and use the same `qnahut`
- * link as anyone's own HTML (docs/html-questions.md).
+ * link as anyone's own HTML (docs/question-types.md).
  *
  * `fields` are drawn by PresetFields; `points` renames the points boxes.
  */
@@ -224,6 +225,8 @@ Opposite of ancient? = Modern`),
     },
     answer: () => '',
   },
+
+  ...MORE_GAMES,
 };
 
 /** The parts of a question to change when `key` is chosen. */

@@ -29,3 +29,20 @@ window.button = (label, onClick, className = '') => {
   element.addEventListener('click', onClick);
   return element;
 };
+
+/** Places 0, 1, 2… mixed the same way on every screen, and never left in order. */
+window.mixedOrder = (count) => {
+  const seedText = window.qnahut.question.id || window.qnahut.question.text;
+  let seed = [...seedText].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 2147483647, 7);
+  const random = () => {
+    seed = (seed * 48271 + 11) % 2147483647;
+    return seed / 2147483647;
+  };
+  const mixed = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i -= 1) {
+    const other = Math.floor(random() * (i + 1));
+    [mixed[i], mixed[other]] = [mixed[other], mixed[i]];
+  }
+  if (mixed.every((item, place) => item === place)) mixed.push(mixed.shift());
+  return mixed;
+};

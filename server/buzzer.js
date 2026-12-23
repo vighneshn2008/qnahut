@@ -9,13 +9,48 @@ export function emptyBuzzer(epoch = 0) {
   return { epoch, order: [], answers: {} };
 }
 
-/** The rules for the item on screen: its own, over the ones the quiz started with. */
-export function modesOf(quiz, item = quiz.questions?.[quiz.currentQuestionIndex]) {
+const itemOf = (quiz) => quiz.questions?.[quiz.currentQuestionIndex];
+
+/** How an item is played: its own rules, over the ones the quiz started with. */
+export function rulesOf(quiz, item = itemOf(quiz)) {
   const modes = quiz.modes || {};
   return {
     ...modes,
     projectorLeaderboard: modes.leaderboard !== false && modes.projectorLeaderboard !== false,
     ...item?.modes,
+  };
+}
+
+/** Games and HTML questions run their own show, so they can't be pounced on. */
+export const canPounce = (item) => Boolean(item) && !item.isSlide && item.type !== 'html';
+
+/**
+ * A pounce question starts with teams secretly typing an answer. Closing the pounce
+ * puts those in `quiz.pounce.answers`, and the question goes to everyone else.
+ */
+export function isPouncing(quiz) {
+  return !quiz.pounce && canPounce(itemOf(quiz)) && rulesOf(quiz).pounce === true;
+}
+
+export const hasPounced = (quiz, teamId) => Object.hasOwn(quiz.pounce?.answers || {}, teamId);
+
+/** What a pounce wins or costs: twice the question's points, unless it has its own. */
+export function pouncePoints(item, { pounceRight, pounceWrong }) {
+  return {
+    right: pounceRight ?? (item?.pointsCorrect || 0) * 2,
+    wrong: pounceWrong ?? (item?.pointsWrong || 0) * 2,
+  };
+}
+
+/** The rules at this moment. While teams can pounce, each of them types an answer. */
+export function modesOf(quiz) {
+  const rules = rulesOf(quiz);
+  if (!isPouncing(quiz)) return rules;
+  return {
+    ...rules,
+    requireTextAnswer: true,
+    allowMultipleBuzzes: true,
+    hideQuestionAfterBuzz: false,
   };
 }
 
@@ -25,9 +60,11 @@ export function isLocked(buzzer, modes = {}) {
 
 /**
  * After a wrong answer the desk may pass a question on. Teams that had their go are
- * out, and when it goes from table to table nobody can buzz in between.
+ * out, and when it goes from table to table nobody can buzz in between. A team that
+ * pounced has had its go too.
  */
 export function isShutOut(quiz, teamId) {
+  if (hasPounced(quiz, teamId)) return true;
   const out = Array.isArray(quiz.passed?.out) ? quiz.passed.out : [];
   return out.includes(teamId) || (out.length > 0 && modesOf(quiz).passOn === 'next');
 }

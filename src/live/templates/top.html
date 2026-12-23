@@ -1,0 +1,90 @@
+<style>
+  .answers {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(var(--rows), 1fr);
+    gap: 2cqh 1.6cqw;
+    width: 86cqw;
+    height: 72cqh;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2cqw;
+    padding: 0 2cqw;
+    border-radius: 1.2cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: min(2.6cqw, calc(30cqh / var(--rows)));
+    font-weight: 700;
+    text-align: left;
+    transition:
+      background 0.5s,
+      transform 0.5s;
+  }
+  .line b {
+    font-family: var(--font-display);
+  }
+  .line.open {
+    background: var(--accent);
+    color: var(--void);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="answers" id="answers"></div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  const items = qnahut.data.items || [];
+  const holder = document.getElementById('answers');
+  holder.style.setProperty(
+    '--rows',
+    items.length > 5 ? Math.ceil(items.length / 2) : Math.max(3, items.length),
+  );
+  const lines = items.map((_, i) => {
+    const name = h('span', '', `${i + 1}`);
+    const points = h('b');
+    const line = h('div', 'line', name, points);
+    holder.append(line);
+    return { line, name, points };
+  });
+
+  qnahut.setup({ holdClock: true, keep: true, showsAnswer: true });
+
+  qnahut.onChange(({ state, isHost, question }) => {
+    const { open = [] } = state;
+    say(document.getElementById('title'), question.text);
+    lines.forEach(({ line, name, points }, i) => {
+      const isOpen = open.includes(i);
+      line.classList.toggle('open', isOpen);
+      say(name, isOpen ? items[i].q : `${i + 1}`);
+      points.textContent = isOpen ? items[i].a : '';
+    });
+    if (!isHost) return;
+    const last = open.at(-1);
+    const controls = document.getElementById('controls');
+    controls.replaceChildren(
+      h(
+        'p',
+        '',
+        open.length
+          ? `“${items[last].q}” is worth ${items[last].a}. Give it with Right.`
+          : 'Press an answer when a team says it.',
+      ),
+      ...items.map(({ q, a }, i) =>
+        button(
+          `${q} (${a})`,
+          () => {
+            if (open.includes(i)) qnahut.setState({ open: open.filter((other) => other !== i) });
+            else {
+              qnahut.setState({ open: [...open, i] });
+              qnahut.setPoints(Number(a), question.wrong);
+            }
+          },
+          open.includes(i) ? 'right' : '',
+        ),
+      ),
+    );
+  });
+</script>

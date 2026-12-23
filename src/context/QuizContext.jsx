@@ -411,6 +411,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       setLiveState: (run, patch) => dispatch({ type: 'LIVE_STATE', payload: { run, patch } }),
       applyScore: (teamId, delta, label) => dispatchNow('SCORE_APPLY', { teamId, delta, label }),
       passOn: (teamId) => dispatchNow('PASS_ON', teamId),
+      closePounce: () => dispatchNow('POUNCE_CLOSE'),
       undoScore: () => dispatch({ type: 'SCORE_UNDO' }),
     };
   }, [dispatch, publisher, saver]);

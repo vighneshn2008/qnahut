@@ -138,6 +138,9 @@ export function createEmptyQuiz() {
       projectorLeaderboard: true,
       hideQuestionAfterBuzz: false,
       passOn: '', // after a wrong answer: 'open' to every other team, or 'next' in line
+      pounce: false, // teams may first type a secret answer, for more or fewer points
+      pounceRight: null, // null: twice the question's own points
+      pounceWrong: null,
       passPoints: null, // what it is worth then; null keeps the question's own points
     },
     questions: [],

@@ -22,12 +22,20 @@ test('the demo uses every kind of question, slide and game', () => {
     [],
   );
   assert.ok(demo.questions.some(({ tiebreaker }) => tiebreaker));
+  for (const mode of ['pounce', 'requireTextAnswer', 'hideQuestionAfterBuzz', 'passOn']) {
+    assert.ok(
+      demo.questions.some(({ modes }) => modes?.[mode]),
+      mode,
+    );
+  }
 });
 
 test('every demo question is finished and its theme can be read', () => {
   for (const question of demo.questions) {
     assert.equal(itemProblem(question) || '', '', question.text);
-    const ownScoring = ['grid', 'rapid'].includes(question.preset);
+    const ownScoring = ['grid', 'rapid', 'crossword', 'top', 'wheel', 'boxes'].includes(
+      question.preset,
+    );
     if (!question.isSlide && !ownScoring) assert.ok(question.answer, question.text);
   }
   assert.deepEqual(readingProblems(INDIA_THEME.colors), []);

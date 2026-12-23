@@ -1,0 +1,66 @@
+<style>
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3cqh 1.6cqw;
+    width: 88cqw;
+  }
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    min-height: calc(54cqh / var(--rows));
+    padding: 1cqh 2cqw;
+    border-radius: 1.4cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: min(2.6cqw, calc(20cqh / var(--rows)));
+    font-weight: 600;
+    text-align: left;
+    transition:
+      background 0.5s,
+      color 0.5s,
+      opacity 0.5s;
+  }
+  .choice b {
+    color: var(--accent);
+    font-family: var(--font-display);
+  }
+  .choice.right,
+  .choice.right b {
+    background: var(--success);
+    color: var(--void);
+  }
+  .choice.out {
+    opacity: 0.3;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="choices" id="choices"></div>
+</div>
+<div data-host>
+  <p>Right answer: <strong id="letter"></strong></p>
+</div>
+<script>
+  const items = qnahut.data.items || [];
+  const order = mixedOrder(items.length);
+  const holder = document.getElementById('choices');
+  holder.style.setProperty('--rows', Math.max(1, Math.ceil(items.length / 2)));
+  document.getElementById('letter').textContent = 'ABCDEF'[order.indexOf(0)];
+
+  const choices = order.map((item, place) => {
+    const box = h('div', 'choice', h('b', '', 'ABCDEF'[place]), h('span', '', items[item].text));
+    holder.append(box);
+    return { box, isRight: item === 0 };
+  });
+
+  qnahut.setup({ showsAnswer: true });
+
+  qnahut.onChange(({ revealed, question }) => {
+    say(document.getElementById('title'), question.text);
+    choices.forEach(({ box, isRight }) => {
+      box.classList.toggle('right', revealed && isRight);
+      box.classList.toggle('out', revealed && !isRight);
+    });
+  });
+</script>

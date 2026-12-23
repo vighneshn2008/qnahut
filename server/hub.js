@@ -18,7 +18,17 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { ASSET_PATH, assetIdsIn, createAssetStore } from './assets.js';
-import { applyAnswer, applyBuzz, isLocked, isShutOut, modesOf, pruneBuzzer } from './buzzer.js';
+import {
+  applyAnswer,
+  applyBuzz,
+  hasPounced,
+  isLocked,
+  isPouncing,
+  isShutOut,
+  modesOf,
+  pouncePoints,
+  pruneBuzzer,
+} from './buzzer.js';
 import { isThisMachine, localHostAddress } from './network.js';
 import { checkPassword, hashPassword, isHashed } from './password.js';
 
@@ -71,6 +81,7 @@ const REMOTE_FIELDS = [
   'savedLive',
   'buzzerEpoch',
   'passed',
+  'pounce',
   'projectorView',
   'projectorQuestionRevealed',
   'scoreEvents',
@@ -190,6 +201,11 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       // A wrong answer passed this question on, perhaps this team's own.
       isPassed: Boolean(quiz.passed),
       isOut: quiz.passed?.out?.includes(client.teamId) === true,
+      // What a pounce is worth, while teams can.
+      pouncing: isPouncing(quiz)
+        ? pouncePoints(quiz.questions[quiz.currentQuestionIndex], modesOf(quiz))
+        : null,
+      hasPounced: hasPounced(quiz, client.teamId),
       teams: quiz.teams
         .filter((team) => team.id === client.teamId)
         .map(({ id, name, score, kind, members, photo }) => ({

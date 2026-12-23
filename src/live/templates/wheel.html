@@ -1,0 +1,99 @@
+<style>
+  .stand {
+    position: relative;
+    width: 78cqh;
+    max-width: 60cqw;
+  }
+  .stand::after {
+    content: '';
+    position: absolute;
+    top: -2cqh;
+    left: calc(50% - 3cqh);
+    border: 3cqh solid transparent;
+    border-top: 6cqh solid var(--text);
+    border-bottom: 0;
+  }
+  .wheel {
+    position: relative;
+    aspect-ratio: 1;
+    border: 1cqh solid var(--text);
+    border-radius: 50%;
+  }
+  .wheel span {
+    position: absolute;
+    inset: 0;
+    padding-top: 7cqh;
+    color: #fff;
+    font-size: min(calc(26cqh / var(--count)), 5cqh);
+    font-weight: 700;
+  }
+  .wheel em {
+    display: block;
+    max-width: calc(150cqh / var(--count));
+    margin: 0 auto;
+    font-style: normal;
+    line-height: 1.1;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="stand"><div class="wheel" id="wheel"></div></div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  const written = (qnahut.data.items || []).map(({ text }) => text);
+  const names = written.length ? written : qnahut.teams.map(({ name }) => name);
+  const SPIN_SECONDS = 4;
+  const slice = 360 / names.length;
+  const wheel = document.getElementById('wheel');
+  wheel.style.setProperty('--count', Math.max(4, names.length));
+  const colour = (i) => `hsl(${Math.round((i * 360) / names.length + 265)} 62% 36%)`;
+  wheel.style.background = `conic-gradient(${names
+    .map((_, i) => `${colour(i)} ${i * slice}deg ${(i + 1) * slice}deg`)
+    .join(',')})`;
+  names.forEach((name, i) => {
+    const label = h('span', '', h('em', '', name));
+    label.style.transform = `rotate(${(i + 0.5) * slice}deg)`;
+    wheel.append(label);
+  });
+
+  qnahut.setup({ buzzers: false, holdClock: true, showsAnswer: true });
+  document.getElementById('controls').append(
+    button(
+      'Spin',
+      () =>
+        qnahut.setState({
+          spins: (qnahut.state.spins || 0) + 1,
+          winner: Math.floor(Math.random() * names.length),
+        }),
+      'main',
+    ),
+  );
+
+  const angle = ({ spins, winner }) => spins * 1800 - (winner + 0.5) * slice;
+  const title = document.getElementById('title');
+  let seen = null;
+  let timer;
+  qnahut.onChange(({ state, question }) => {
+    const { spins = 0 } = state;
+    if (spins === seen) return;
+    const isFirst = seen === null;
+    seen = spins;
+    clearTimeout(timer);
+    if (!spins) {
+      say(title, question.text);
+      wheel.style.transform = '';
+      return;
+    }
+    // A screen that opens later shows where the wheel stopped, without a spin.
+    wheel.style.transition = isFirst
+      ? 'none'
+      : `transform ${SPIN_SECONDS}s cubic-bezier(0.1, 0.7, 0.1, 1)`;
+    wheel.style.transform = `rotate(${angle(state)}deg)`;
+    if (!isFirst) say(title, question.text);
+    timer = setTimeout(
+      () => say(title, `${names[state.winner]}!`, 'answer'),
+      isFirst ? 0 : SPIN_SECONDS * 1000,
+    );
+  });
+</script>

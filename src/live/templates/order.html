@@ -52,21 +52,7 @@
   const rows = document.getElementById('rows');
   rows.style.setProperty('--count', Math.max(items.length, 3));
 
-  // Mixed the same way on every screen: the order comes from the question's id.
-  let seed = [...qnahut.question.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7);
-  const random = () => {
-    seed = (seed * 48271 + 11) % 2147483647;
-    return seed / 2147483647;
-  };
-  seed %= 2147483647;
-  const mixed = items.map((_, i) => i);
-  for (let i = mixed.length - 1; i > 0; i -= 1) {
-    const other = Math.floor(random() * (i + 1));
-    [mixed[i], mixed[other]] = [mixed[other], mixed[i]];
-  }
-  // Never start in the right order.
-  if (mixed.every((item, place) => item === place)) mixed.push(mixed.shift());
-
+  const mixed = mixedOrder(items.length);
   const letterOf = (item) => String.fromCharCode(65 + mixed.indexOf(item));
   document.getElementById('letters').textContent = items.map((_, i) => letterOf(i)).join(', ');
 

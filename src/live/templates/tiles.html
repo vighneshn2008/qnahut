@@ -1,0 +1,61 @@
+<style>
+  .board {
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
+    height: 80cqh;
+    max-width: 94cqw;
+    aspect-ratio: 1.6;
+    overflow: hidden;
+    border-radius: 1.6cqw;
+    background: var(--void) center / contain no-repeat;
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--void);
+    background: var(--raised);
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-size: 7cqh;
+    font-weight: 700;
+    transition:
+      opacity 0.6s,
+      transform 0.6s;
+  }
+  .tile.gone {
+    opacity: 0;
+    transform: scale(0.4) rotate(20deg);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="board" id="board"></div>
+</div>
+<script>
+  const COUNT = 12;
+  const order = mixedOrder(COUNT);
+  const board = document.getElementById('board');
+  if (qnahut.data.image) board.style.backgroundImage = `url("${qnahut.data.image}")`;
+  const tiles = order.map((_, i) => {
+    const tile = h('div', 'tile', `${i + 1}`);
+    board.append(tile);
+    return tile;
+  });
+
+  qnahut.setup({
+    steps: COUNT,
+    stepName: 'tile',
+    points: fallingPoints(COUNT),
+    freshStart: true,
+    showsAnswer: true,
+  });
+
+  qnahut.onChange(({ step, revealed, question }) => {
+    tiles.forEach((tile, i) => {
+      tile.classList.toggle('gone', revealed || order.indexOf(i) < step);
+    });
+    const title = document.getElementById('title');
+    say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
+  });
+</script>

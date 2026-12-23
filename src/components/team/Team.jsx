@@ -4,6 +4,7 @@ import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
 
+import { signed } from '../../utils/format.js';
 import QuizEnded from '../common/QuizEnded.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 
@@ -94,6 +95,11 @@ export default function Team() {
   function statusMessage() {
     if (!online) return 'Reconnecting…';
     if (isSlide) return 'Next question coming up';
+    if (quiz.pouncing && !hasAnswered) {
+      const { right, wrong } = quiz.pouncing;
+      return `Sure? Pounce! Right ${signed(right)}, wrong ${signed(wrong)}`;
+    }
+    if (quiz.pouncing || quiz.hasPounced) return 'You pounced! Your answer is locked in';
     if (hasAnswered) return 'Answer sent';
     if (quiz.isOut) return 'You’ve had your go';
     if (isMyTurn) return 'Your turn! Answer now';
@@ -143,17 +149,18 @@ export default function Team() {
                 value={answerDraft}
                 onChange={(e) => setAnswerDraft(e.target.value)}
                 maxLength={500}
-                autoFocus
+                // A pounce is a choice, so the keyboard waits until it is wanted.
+                autoFocus={!quiz.pouncing}
               />
               <Button type="submit" variant="primary" block disabled={!answerDraft.trim()}>
-                Send answer
+                {quiz.pouncing ? 'Pounce' : 'Send answer'}
               </Button>
             </form>
           )}
         </div>
       ) : (
         <p role="status" className="team-status">
-          {isMyTurn ? 'Your turn! Answer now' : 'Watch the big screen'}
+          {quiz.hasPounced || isMyTurn ? statusMessage() : 'Watch the big screen'}
         </p>
       )}
 

@@ -1,0 +1,98 @@
+<style>
+  .boxes {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+    gap: 3cqh 1.6cqw;
+    width: 88cqw;
+    height: 72cqh;
+  }
+  .box {
+    display: grid;
+    place-items: center;
+    padding: 0 1cqw;
+    border-radius: 1.4cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-family: var(--font-display);
+    font-size: min(4cqw, calc(34cqh / var(--rows)));
+    font-weight: 700;
+    transition: background 0.4s;
+  }
+  .box.open {
+    background: var(--accent);
+    color: var(--void);
+  }
+  .box.bad {
+    background: var(--danger);
+    color: #fff;
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <div class="boxes" id="boxes"></div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  const items = (qnahut.data.items || []).map(({ text }) => text.trim());
+  const worth = (text) => (/^[+-]?\d+$/.test(text) ? Number(text) : null);
+  const label = (text) => (worth(text) > 0 ? `+${worth(text)}` : text);
+  const columns = items.length <= 4 ? 2 : Math.min(4, Math.ceil(items.length / 2));
+  const holder = document.getElementById('boxes');
+  holder.style.setProperty('--columns', columns);
+  holder.style.setProperty('--rows', Math.max(2, Math.ceil(items.length / columns)));
+  const boxes = items.map(() => {
+    const said = h('span');
+    const box = h('div', 'box', said);
+    holder.append(box);
+    return { box, said };
+  });
+
+  qnahut.setup({ buzzers: false, holdClock: true, keep: true, showsAnswer: true });
+
+  qnahut.onChange(({ state, teams, isHost, question }) => {
+    const { open = [], last = null } = state;
+    say(document.getElementById('title'), question.text);
+    boxes.forEach(({ box, said }, i) => {
+      const isOpen = open.includes(i);
+      box.classList.toggle('open', isOpen);
+      box.classList.toggle('bad', isOpen && worth(items[i]) < 0);
+      say(said, isOpen ? label(items[i]) : `${i + 1}`);
+    });
+    if (!isHost) return;
+    const controls = document.getElementById('controls');
+    if (last !== null && worth(items[last]) !== null) {
+      controls.replaceChildren(
+        h('p', '', `Box ${last + 1} has ${label(items[last])}. Who picked it?`),
+        ...teams.map(({ id, name }) =>
+          button(
+            name,
+            () => {
+              qnahut.addScore(id, worth(items[last]));
+              qnahut.setState({ last: null });
+            },
+            'main',
+          ),
+        ),
+        button('Nobody', () => qnahut.setState({ last: null })),
+        button('Close it again', () =>
+          qnahut.setState({ last: null, open: open.filter((other) => other !== last) }),
+        ),
+      );
+      return;
+    }
+    controls.replaceChildren(
+      h('p', '', open.length < items.length ? 'Which box do they pick?' : 'Every box is open.'),
+      ...items.flatMap((text, i) =>
+        open.includes(i)
+          ? []
+          : [
+              button(`${i + 1}: ${label(text)}`, () =>
+                qnahut.setState({ open: [...open, i], last: i }),
+              ),
+            ],
+      ),
+    );
+    if (open.length) {
+      controls.append(button('Close them all', () => qnahut.setState({ open: [], last: null })));
+    }
+  });
+</script>

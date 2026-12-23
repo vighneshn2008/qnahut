@@ -2,9 +2,10 @@
  * New versions, from the releases on GitHub. QNAHUT only looks while no quiz is
  * open, only downloads when asked, and works the same without internet.
  */
-const { app } = require('electron');
+const { app, shell } = require('electron');
 
 const LOOK_AGAIN_MS = 6 * 60 * 60_000;
+const RELEASES_URL = 'https://github.com/vighneshn2008/qnahut/releases/latest';
 
 function wireUpdates({ handle, send, isQuizOpen }) {
   let status = { state: 'none' };
@@ -36,6 +37,11 @@ function wireUpdates({ handle, send, isQuizOpen }) {
   });
 
   handle('updates:download', () => {
+    // A Mac only lets signed apps replace themselves, so the page opens instead.
+    if (process.platform === 'darwin') {
+      shell.openExternal(RELEASES_URL);
+      return;
+    }
     tell({ ...status, state: 'downloading', percent: 0 });
     autoUpdater.downloadUpdate().catch(() => {});
   });

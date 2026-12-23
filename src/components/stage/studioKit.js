@@ -100,20 +100,25 @@ export function createStudioKit(
         picture: { value: null },
         pictureSize: { value: new THREE.Vector2(1, 1) },
         hung: { value: 0 },
+        // Where the words end, up from the bottom of the screen. 1: there are none.
+        wordsFrom: { value: 1 },
       },
       vertexShader: `
         varying vec3 vPos;
+        varying vec4 vScreen;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.0);
           vPos = world.xyz;
           gl_Position = projectionMatrix * viewMatrix * world;
+          vScreen = gl_Position;
         }`,
       fragmentShader: `
-        uniform float level, hung;
+        uniform float level, hung, wordsFrom;
         uniform vec3 base, glow;
         uniform sampler2D picture;
         uniform vec2 pictureSize;
         varying vec3 vPos;
+        varying vec4 vScreen;
         void main() {
           vec2 p = (vPos.xy - vec2(0.0, 5.0)) / vec2(11.0, 6.0);
           float pool = (0.12 + exp(-dot(p, p))) * level;
@@ -128,6 +133,9 @@ export function createStudioKit(
             // The theme's picture stands on the floor and mirrors past its edges.
             vec2 at = vec2(vPos.x, vPos.y) / pictureSize + vec2(0.5, 0.0);
             cloth = texture2D(picture, at).rgb * (0.3 + 0.7 * level);
+            // Darker behind the words, so they read well over any picture.
+            float up = vScreen.y / vScreen.w * 0.5 + 0.5;
+            cloth = mix(cloth, base, 0.93 * smoothstep(wordsFrom, wordsFrom + 0.25, up));
           }
           gl_FragColor = vec4(cloth + (grain - 0.5) / 255.0, 1.0);
           #include <tonemapping_fragment>

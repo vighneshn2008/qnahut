@@ -21,6 +21,7 @@
     "desktop": "npm run build && electron .",
     "desktop:dev": "concurrently -k \"vite --host 0.0.0.0 --port 5173\" \"wait-on http://127.0.0.1:5173 && set NODE_ENV=development&& electron .\"",
     "desktop:dist": "npm run build && electron-builder --win --publish never",
+    "desktop:dist:mac": "npm run build && electron-builder --mac --publish never",
     "preview": "vite preview",
     "test": "node --test",
     "demo:package": "node scripts/make-demo-package.mjs",
@@ -97,6 +98,23 @@
           ]
         }
       ]
+    },
+    "mac": {
+      "icon": "public/logo.png",
+      "category": "public.app-category.entertainment",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "artifactName": "QNAHUT-${version}-mac.${ext}"
     },
     "nsis": {
       "artifactName": "QNAHUT-setup-${version}.${ext}",

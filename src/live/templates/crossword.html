@@ -1,0 +1,154 @@
+<style>
+  .puzzle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3cqw;
+    width: 96cqw;
+  }
+  .squares {
+    --size: min(calc(88cqh / var(--rows)), calc(48cqw / var(--columns)), 11cqh);
+
+    display: grid;
+    flex: none;
+    grid-template-rows: repeat(var(--rows), var(--size));
+    grid-template-columns: repeat(var(--columns), var(--size));
+  }
+  .square {
+    position: relative;
+    display: grid;
+    place-items: center;
+    margin: 4%;
+    border-radius: 12%;
+    background: var(--text);
+    color: var(--void);
+    font-size: calc(var(--size) * 0.55);
+    font-weight: 700;
+    transition: background 0.4s;
+  }
+  .square.now {
+    background: var(--accent);
+  }
+  .square small {
+    position: absolute;
+    top: 4%;
+    left: 9%;
+    font-size: calc(var(--size) * 0.24);
+    line-height: 1.1;
+  }
+  .clues {
+    display: grid;
+    gap: calc(8cqh / var(--count));
+    max-width: 42cqw;
+    text-align: left;
+  }
+  .clues p {
+    margin: 0;
+    color: var(--muted);
+    font-size: min(2.1cqw, calc(56cqh / var(--count)));
+    line-height: 1.25;
+  }
+  .clues .now {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .clues .done {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+</style>
+<div class="stage">
+  <div class="puzzle">
+    <div class="squares" id="squares"></div>
+    <div class="clues" id="clues"></div>
+  </div>
+</div>
+<div data-host id="controls"></div>
+<script>
+  const { rows, columns, words } = qnahut.data.puzzle;
+  const holder = document.getElementById('squares');
+  const list = document.getElementById('clues');
+  holder.style.setProperty('--rows', rows);
+  holder.style.setProperty('--columns', columns);
+  list.style.setProperty('--count', Math.max(5, words.length));
+
+  // One box for each square, and which words run through it.
+  const squares = new Map();
+  words.forEach(({ row, column, down, letters, number }, n) => {
+    letters.forEach((letter, i) => {
+      const [r, c] = down ? [row + i, column] : [row, column + i];
+      const key = `${r},${c}`;
+      if (!squares.has(key)) {
+        const box = h('div', 'square');
+        box.style.gridArea = `${r + 1} / ${c + 1}`;
+        holder.append(box);
+        squares.set(key, { box, letter, words: [], said: h('span'), number: 0 });
+        box.append(squares.get(key).said);
+      }
+      const square = squares.get(key);
+      square.words.push(n);
+      if (i === 0 && !square.number) {
+        square.number = number;
+        square.box.prepend(h('small', '', `${number}`));
+      }
+    });
+  });
+  const nameOf = ({ number, down }) => `${number} ${down ? 'down' : 'across'}`;
+  const clues = words.map((word) => {
+    const line = h('p', '', h('b', '', nameOf(word)), ` ${word.clue} (${word.letters.length})`);
+    list.append(line);
+    return line;
+  });
+
+  qnahut.setup({ holdClock: true, keep: true, showsAnswer: true });
+
+  function ask(n) {
+    qnahut.setState({ now: n, all: false });
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+    qnahut.startTimer();
+  }
+
+  function finish(done) {
+    qnahut.setState({ now: null, done });
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+  }
+
+  qnahut.onChange(({ state, revealed, isHost }) => {
+    const { now = null, done = [], all } = state;
+    squares.forEach(({ box, said, letter, words: through }) => {
+      const isKnown = revealed || all || through.some((n) => done.includes(n));
+      box.classList.toggle('now', through.includes(now));
+      if (isKnown) say(said, letter);
+      else {
+        said.textContent = '';
+        delete said.dataset.said;
+      }
+    });
+    clues.forEach((line, n) => {
+      line.className = n === now ? 'now' : done.includes(n) ? 'done' : '';
+    });
+
+    if (!isHost) return;
+    const controls = document.getElementById('controls');
+    if (now !== null) {
+      controls.replaceChildren(
+        h('p', '', `${words[now].clue}: `, h('strong', '', words[now].word)),
+        button('Write it in', () => finish([...done, now]), 'main'),
+        button('Leave it empty', () => finish(done)),
+      );
+      return;
+    }
+    controls.replaceChildren(
+      h('p', '', 'Choose a word to ask for.'),
+      ...words.flatMap((word, n) => (done.includes(n) ? [] : [button(nameOf(word), () => ask(n))])),
+      button(all ? 'Hide the answers' : 'Show all the answers', () =>
+        qnahut.setState({ all: !all }),
+      ),
+    );
+    if (done.length) {
+      controls.append(button('Start again', () => qnahut.setState({ done: [], all: false })));
+    }
+  });
+</script>

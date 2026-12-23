@@ -18,16 +18,16 @@ function useSeen(ref, inset = '12%') {
   return isSeen;
 }
 
-/** A heading whose words come up one after the other, like titles on a TV show. */
-export function RisingTitle({ as: Tag = 'h2', inset, children, ...rest }) {
+/** A heading whose words pop up one after the other, like titles on a TV show. */
+export function PopTitle({ as: Tag = 'h2', inset, children, ...rest }) {
   const ref = useRef(null);
   const isSeen = useSeen(ref, inset);
   return (
-    <Tag ref={ref} className={`rising ${isSeen ? 'is-seen' : ''}`} {...rest}>
+    <Tag ref={ref} className={`pop-title ${isSeen ? 'is-seen' : ''}`} {...rest}>
       {children.split(' ').map((word, index) => (
         <span key={`${word}${index}`}>
           {index > 0 && ' '}
-          <span className="rising-word">
+          <span className="pop-word">
             <span style={{ '--turn': index }}>{word}</span>
           </span>
         </span>
@@ -36,14 +36,14 @@ export function RisingTitle({ as: Tag = 'h2', inset, children, ...rest }) {
   );
 }
 
-/** Anything else that comes in softly. `turn` makes a row arrive in order. */
-export function Rise({ as: Tag = 'p', turn = 0, inset, className = '', style, children, ...rest }) {
+/** Anything else that pops into place. `turn` makes a row arrive in order. */
+export function Pop({ as: Tag = 'p', turn = 0, inset, className = '', style, children, ...rest }) {
   const ref = useRef(null);
   const isSeen = useSeen(ref, inset);
   return (
     <Tag
       ref={ref}
-      className={`rise ${isSeen ? 'is-seen' : ''} ${className}`}
+      className={`pop-in ${isSeen ? 'is-seen' : ''} ${className}`}
       style={{ ...style, '--turn': turn }}
       {...rest}
     >

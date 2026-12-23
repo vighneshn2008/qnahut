@@ -10,9 +10,17 @@ export const desktop = typeof window === 'undefined' ? undefined : window.qnahut
 const hasPickers = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 export const canSaveToFile = Boolean(desktop) || hasPickers;
 
-const TYPES = [
-  { description: 'QNAHUT quiz', accept: { 'application/x-qnahut': ['.qnahut'] } },
-  { description: 'Older quiz package', accept: { 'application/zip': ['.zip'] } },
+const TYPES = [{ description: 'QNAHUT quiz', accept: { 'application/x-qnahut': ['.qnahut'] } }];
+// Packages and JSON are what an AI makes, and what older versions saved.
+const OPEN_TYPES = [
+  {
+    description: 'Quizzes',
+    accept: {
+      'application/x-qnahut': ['.qnahut'],
+      'application/zip': ['.zip'],
+      'application/json': ['.json'],
+    },
+  },
 ];
 export const FILE_TYPES = '.qnahut,.zip,.json';
 
@@ -29,7 +37,7 @@ const unlessCancelled = (error) => {
 export async function pickOpen() {
   if (desktop) return desktop.pickOpen();
   if (hasPickers) {
-    const handles = await window.showOpenFilePicker({ types: TYPES }).catch(unlessCancelled);
+    const handles = await window.showOpenFilePicker({ types: OPEN_TYPES }).catch(unlessCancelled);
     return handles && { handle: handles[0], name: handles[0].name };
   }
   return new Promise((resolve) => {
@@ -48,7 +56,7 @@ export async function pickSave(quizName) {
   if (desktop) return desktop.pickSave(name);
   if (!hasPickers) return { name, download: true };
   const handle = await window
-    .showSaveFilePicker({ suggestedName: name, types: TYPES.slice(0, 1) })
+    .showSaveFilePicker({ suggestedName: name, types: TYPES })
     .catch(unlessCancelled);
   return handle && { handle, name: handle.name };
 }

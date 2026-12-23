@@ -1,0 +1,61 @@
+<style>
+  .stage #number {
+    margin-bottom: 3cqh;
+    color: var(--accent);
+    font-size: min(9cqw, 20cqh);
+  }
+  .guesses {
+    display: grid;
+    gap: 1.4cqh;
+    width: 60cqw;
+  }
+  .guess {
+    display: flex;
+    justify-content: space-between;
+    padding: 1.2cqh 2cqw;
+    border-radius: 1cqw;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: min(2.3cqw, calc(26cqh / var(--rows)));
+    font-weight: 600;
+  }
+  .guess:first-child {
+    background: var(--success);
+    color: var(--void);
+  }
+</style>
+<div class="stage">
+  <h2 id="title"></h2>
+  <h1 id="number"></h1>
+  <div class="guesses" id="guesses"></div>
+</div>
+<script>
+  const { number, unit } = qnahut.data;
+  const right = Number(number);
+  // "1,200 km" is 1200, and "3.5" stays 3.5.
+  const read = (text) =>
+    parseFloat(
+      String(text ?? '')
+        .replace(/,(?=\d{3}\b)/g, '')
+        .replace(/^[^\d.-]+/, ''),
+    );
+
+  qnahut.setup({ showsAnswer: true });
+
+  qnahut.onChange(({ revealed, teams, answers, question }) => {
+    say(document.getElementById('title'), question.text);
+    say(document.getElementById('number'), revealed ? `${number} ${unit || ''}`.trim() : '?');
+    const holder = document.getElementById('guesses');
+    if (!revealed) {
+      holder.replaceChildren();
+      return;
+    }
+    const list = teams
+      .map(({ id, name }) => ({ name, text: answers[id], guess: read(answers[id]) }))
+      .filter(({ guess }) => Number.isFinite(guess))
+      .sort((a, b) => Math.abs(a.guess - right) - Math.abs(b.guess - right));
+    holder.style.setProperty('--rows', Math.max(4, list.length));
+    holder.replaceChildren(
+      ...list.map(({ name, text }) => h('div', 'guess', h('span', '', name), h('b', '', text))),
+    );
+  });
+</script>

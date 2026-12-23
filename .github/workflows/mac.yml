@@ -1,0 +1,52 @@
+name: Mac app
+
+# Builds the Mac app and adds it to a new release. Started by hand, it only
+# keeps the app with the run, to try it out.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run desktop:dist:mac
+      - name: Open the finished app and ask it for a page
+        run: |
+          hdiutil attach release/QNAHUT-*-mac.dmg -mountpoint /tmp/qnahut -nobrowse
+          codesign --verify --deep --strict /tmp/qnahut/QNAHUT.app
+          lipo -archs /tmp/qnahut/QNAHUT.app/Contents/MacOS/QNAHUT
+          /tmp/qnahut/QNAHUT.app/Contents/MacOS/QNAHUT &
+          for _ in $(seq 30); do
+            curl -sf http://127.0.0.1:3000/ | grep -q QNAHUT && works=yes && break
+            sleep 1
+          done
+          sleep 5
+          screencapture -x release/screen.png || true
+          kill %1
+          test "$works" = yes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QNAHUT-mac
+          path: |
+            release/*.dmg
+            release/latest-mac.yml
+            release/screen.png
+      - name: Add it to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" release/*-mac.dmg release/latest-mac.yml

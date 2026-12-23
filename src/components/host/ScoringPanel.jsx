@@ -1,31 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Undo2 } from 'lucide-react';
+import { isPouncing } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { currentPoints } from '../../state/live.js';
-import { canPass, isOut, wasPassedOn } from '../../state/passing.js';
-import { ordinal } from '../../utils/format.js';
+import { isOut, wasPassedOn } from '../../state/passing.js';
+import { ordinal, signed, undoText } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
-
-const signed = (value) => (value > 0 ? `+${value}` : `${value}`);
 
 export default function ScoringPanel() {
   const { quiz, applyScore, undoScore } = useQuiz();
   const question = quiz.questions[quiz.currentQuestionIndex];
-  const canScore = Boolean(question) && !question.isSlide;
-  const points = currentPoints(quiz);
+  const canScore = Boolean(question) && !question.isSlide && !isPouncing(quiz);
   const last = quiz.scoreEvents.at(-1);
-  const passes = canPass(quiz);
-  const lastTeam = quiz.teams.find((team) => team.id === last?.teamId);
 
   return (
     <Panel
       title="Scores"
       action={
         <Button variant="ghost" icon={Undo2} onClick={undoScore} disabled={!last}>
-          {lastTeam
-            ? `Undo ${last.label === 'pass' ? 'pass' : signed(last.delta)} ${lastTeam.name}`
-            : 'Undo'}
+          {undoText(last, quiz.teams)}
         </Button>
       }
     >
@@ -35,9 +29,15 @@ export default function ScoringPanel() {
             key={team.id}
             team={team}
             place={quiz.buzzer.order.findIndex((entry) => entry.teamId === team.id)}
+            pouncing={isPouncing(quiz)}
             isOut={isOut(quiz, team.id)}
             isPassedOn={wasPassedOn(quiz)}
-            points={canScore ? { ...points, allowPartial: question.allowPartial, passes } : null}
+            pounce={quiz.pounce?.answers[team.id]}
+            points={
+              canScore
+                ? { ...currentPoints(quiz, team.id), allowPartial: question.allowPartial }
+                : null
+            }
             onScore={(delta, label) => applyScore(team.id, delta, label)}
           />
         ))}
@@ -53,8 +53,10 @@ function placeText(place, isOut, isPassedOn) {
   return isPassedOn ? 'Answering now' : 'Buzzed first';
 }
 
-function ScoreRow({ team, place, isOut, isPassedOn, points, onScore }) {
-  const note = placeText(place, isOut, isPassedOn);
+function ScoreRow({ team, place, pouncing, isOut, isPassedOn, pounce, points, onScore }) {
+  let note = placeText(place, isOut, isPassedOn);
+  if (pounce) note = `Pounced: ${pounce}`;
+  else if (pouncing) note = place >= 0 ? 'Pounced' : '';
   const [custom, setCustom] = useState('');
   const change = useScoreChange(team.score);
 
@@ -67,7 +69,7 @@ function ScoreRow({ team, place, isOut, isPassedOn, points, onScore }) {
   }
 
   return (
-    <li className={`score-row ${place === 0 ? 'is-first' : ''}`}>
+    <li className={`score-row ${place === 0 && !pouncing ? 'is-first' : ''}`}>
       <span className="score-name">
         {team.photo && <img src={team.photo} alt="" />}
         <span>{team.name}</span>
@@ -84,7 +86,7 @@ function ScoreRow({ team, place, isOut, isPassedOn, points, onScore }) {
               {signed(points.partial)}
             </Button>
           )}
-          {(points.wrong !== 0 || points.passes) && (
+          {points.canBeWrong && (
             <Button className="btn-wrong" onClick={() => onScore(points.wrong, 'wrong')}>
               {points.wrong === 0 ? 'Wrong' : signed(points.wrong)}
             </Button>

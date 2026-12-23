@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
 import { PRESETS, presetAnswer, presetProblem, startPreset } from '../src/live/presets.js';
 import { insertItem, moveItem, roundAt } from '../src/state/runningOrder.js';
-import { currentPoints } from '../src/state/live.js';
+import { currentPoints, soundOf } from '../src/state/live.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
 
 const make = () => ({
@@ -131,7 +131,12 @@ test('setup refuses nonsense and does not change anything twice', () => {
 test('every ready-made question has a working example', () => {
   for (const [key, preset] of Object.entries(PRESETS)) {
     const blank = createQuestion(startPreset(key));
-    assert.notEqual(presetProblem(blank), '', `${key} should not save while empty`);
+    // An empty wheel has the teams on it.
+    if (key !== 'wheel') {
+      assert.notEqual(presetProblem(blank), '', `${key} should not save while empty`);
+    }
+    // A film is too big to carry an example around.
+    if (key === 'film') continue;
     const form = { ...blank, ...preset.example() };
     assert.equal(presetProblem(form), '', key);
     assert.equal(typeof presetAnswer(form), 'string');
@@ -218,4 +223,56 @@ test('nothing is passed on unless the question asks for it', () => {
   const next = run(state, wrong(ids[1], 1000));
   assert.deepEqual(onTurn(next), [ids[1]]);
   assert.equal(next.buzzerEpoch, state.buzzerEpoch);
+});
+
+test('right and wrong answers make a sound, passes and corrections do not', () => {
+  assert.equal(soundOf({ label: 'correct', delta: 10 }), 'right');
+  assert.equal(soundOf({ label: 'partial', delta: 5 }), 'right');
+  assert.equal(soundOf({ label: 'wrong', delta: 0 }), 'wrong');
+  assert.equal(soundOf({ label: 'html', delta: -5 }), 'wrong');
+  assert.equal(soundOf({ label: 'pass', delta: 0 }), '');
+  assert.equal(soundOf({ label: 'custom', delta: -10 }), '');
+});
+
+const pouncing = () => {
+  const state = make();
+  state.teams.push(createTeam('Three', '1003'));
+  state.questions[0].modes = { pounce: true, buzzer: false, passOn: 'next' };
+  state.buzzer.answers = { [state.teams[1].id]: 'Paris' };
+  return state;
+};
+
+test('a closed pounce keeps its answers, and the bounce skips those teams', () => {
+  const start = pouncing();
+  const [one, two, three] = start.teams.map((team) => team.id);
+  const closed = run(start, { type: 'POUNCE_CLOSE', now: 1000 });
+  assert.deepEqual(closed.pounce.answers, { [two]: 'Paris' });
+  assert.deepEqual(closed.buzzer, { locked: false, order: [], answers: {} });
+  assert.equal(closed.buzzerEpoch, 1);
+  assert.equal(closed.timer.endsAt, 11000);
+  assert.equal(run(closed, { type: 'POUNCE_CLOSE', now: 2000 }), closed);
+
+  const wrong = (teamId) => ({
+    type: 'SCORE_APPLY',
+    payload: { teamId, delta: -5, label: 'wrong' },
+    now: 2000,
+  });
+  const bounced = run(closed, wrong(one));
+  assert.equal(bounced.buzzer.order[0].teamId, three);
+  // Marking the pounce itself never moves the question on.
+  assert.equal(run(bounced, wrong(two)).buzzer.order[0].teamId, three);
+  assert.equal(run(bounced, { type: 'NEXT_QUESTION', now: 3000 }).pounce, null);
+});
+
+test('a pounce is worth double, or its own points', () => {
+  const closed = run(pouncing(), { type: 'POUNCE_CLOSE', now: 0 });
+  const [one, two] = closed.teams;
+  const points = (state, team) => {
+    const { right, wrong } = currentPoints(state, team.id);
+    return [right, wrong];
+  };
+  assert.deepEqual(points(closed, one), [10, -5]);
+  assert.deepEqual(points(closed, two), [20, -10]);
+  Object.assign(closed.questions[0].modes, { pounceRight: 15, pounceWrong: 0 });
+  assert.deepEqual(points(closed, two), [15, 0]);
 });

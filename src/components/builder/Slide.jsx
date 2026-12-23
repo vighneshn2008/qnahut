@@ -1,4 +1,6 @@
 import { memo } from 'react';
+import { webVideo } from '../../utils/webVideo.js';
+import { WebVideoPicture } from '../common/WebVideo.jsx';
 import { hasMedia, hasSlideText, itemName, kindOf } from './itemKinds.js';
 
 /** Bigger type for short text, smaller for long, as on the big screen. */
@@ -97,6 +99,8 @@ function SlideMedia({ item, Icon }) {
       </span>
     );
   }
+  const onTheWeb = item.type.startsWith('video') && webVideo(item.mediaData);
+  if (onTheWeb) return <WebVideoPicture video={onTheWeb} className="slide-media" />;
   return item.type.startsWith('video') ? (
     <video className="slide-media" src={item.mediaData} preload="metadata" muted />
   ) : (

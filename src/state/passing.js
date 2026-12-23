@@ -5,7 +5,7 @@
  * `quiz.passed` is null until then, and `{ out, at }` after: the teams that have
  * had their go, and when the question last moved on.
  */
-import { modesOf } from '../../server/buzzer.js';
+import { hasPounced, modesOf } from '../../server/buzzer.js';
 
 export function canPass(quiz) {
   const item = quiz.questions[quiz.currentQuestionIndex];
@@ -24,21 +24,22 @@ export function wasPassedOn(quiz) {
 
 /** Who answers next and who is out, or null when this team isn't the one answering. */
 export function passFrom(quiz, teamId, now) {
-  if (!canPass(quiz) || isOut(quiz, teamId)) return null;
+  if (!canPass(quiz) || isOut(quiz, teamId) || hasPounced(quiz, teamId)) return null;
   const { order } = quiz.buzzer;
   if (order.length > 0 && order[0].teamId !== teamId) return null;
   const out = [...(quiz.passed?.out || []), teamId];
+  const isDone = (id) => out.includes(id) || hasPounced(quiz, id);
 
-  let next = order.filter((entry) => !out.includes(entry.teamId));
+  let next = order.filter((entry) => !isDone(entry.teamId));
   if (modesOf(quiz).passOn === 'next') {
     const place = quiz.teams.findIndex((team) => team.id === teamId);
     const others = [...quiz.teams.slice(place + 1), ...quiz.teams.slice(0, place)];
-    const heir = others.find((team) => !out.includes(team.id));
+    const heir = others.find((team) => !isDone(team.id));
     next = heir ? [{ teamId: heir.id, time: now }] : [];
   }
   return {
     passed: { out, at: now },
     order: next,
-    isOver: quiz.teams.every((team) => out.includes(team.id)),
+    isOver: quiz.teams.every((team) => isDone(team.id)),
   };
 }

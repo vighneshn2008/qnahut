@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Check as CheckIcon, Copy, Sparkles } from 'lucide-react';
-import { modesOf } from '../../../server/buzzer.js';
+import { canPounce, pouncePoints, rulesOf } from '../../../server/buzzer.js';
 import { PRESETS } from '../../live/presets.js';
 import Button from '../common/Button.jsx';
 import MediaUpload from '../common/MediaUpload.jsx';
 import PresetFields from '../common/PresetFields.jsx';
 import { EXTRA_KINDS, KIND_GROUPS, changeKind, hasMedia, kindKey } from './itemKinds.js';
 
-const GUIDE_URL = 'https://github.com/vighneshn2008/qnahut/blob/main/docs/html-questions.md';
+const GUIDE_URL = 'https://vighneshn2008.github.io/qnahut/guides/questions.html';
 
 const HTML_EXAMPLE = `<h2>Which animal is this?</h2>
 
@@ -104,7 +104,7 @@ export default function ItemSettings({ form, patch, modes, onUpdateAll }) {
         <div className="row gap-sm wrap">
           <div style={{ flex: 1, minWidth: 220 }}>
             <label className="label" htmlFor="q-media">
-              {form.type.startsWith('video') ? 'Video file' : 'Image file'}
+              {form.type.startsWith('video') ? 'Video' : 'Picture'}
             </label>
             <MediaUpload
               accept={form.type.startsWith('video') ? 'video/*' : 'image/*'}
@@ -177,7 +177,8 @@ export default function ItemSettings({ form, patch, modes, onUpdateAll }) {
           </div>
 
           <Rules
-            rules={modesOf({ modes }, form)}
+            item={form}
+            rules={rulesOf({ modes }, form)}
             onChange={(change) => patch({ modes: { ...form.modes, ...change } })}
             onUseEverywhere={(rules) => onUpdateAll({ modes: rules })}
           />
@@ -247,10 +248,36 @@ export default function ItemSettings({ form, patch, modes, onUpdateAll }) {
   );
 }
 
+/** The rules that change with "Teams answer by". */
+function answerBy(way, rules) {
+  if (way === 'pounce') {
+    return {
+      pounce: true,
+      requireTextAnswer: false,
+      allowMultipleBuzzes: false,
+      buzzer: false,
+      passOn: 'next',
+      passPoints: null,
+    };
+  }
+  // Without buzzers there is nothing to open again, and the bounce belongs to the pounce.
+  const dropsPass = rules.pounce || (way === 'aloud' && rules.passOn === 'open');
+  return {
+    pounce: false,
+    requireTextAnswer: way === 'typed',
+    buzzer: way !== 'aloud',
+    ...(dropsPass && { passOn: '' }),
+  };
+}
+
 /** How teams answer this question, and what the big screen shows beside it. */
-function Rules({ rules, onChange, onUseEverywhere }) {
+function Rules({ item, rules, onChange, onUseEverywhere }) {
   const [copied, setCopied] = useState(false);
-  const answering = rules.requireTextAnswer ? 'typed' : rules.buzzer ? 'buzz' : 'aloud';
+  const pounces = rules.pounce === true && canPounce(item);
+  let answering = rules.buzzer ? 'buzz' : 'aloud';
+  if (rules.requireTextAnswer) answering = 'typed';
+  if (pounces) answering = 'pounce';
+  const usual = pouncePoints(item, {});
 
   function change(next) {
     setCopied(false);
@@ -264,21 +291,52 @@ function Rules({ rules, onChange, onUseEverywhere }) {
           id="q-answering"
           className="select"
           value={answering}
-          onChange={({ target }) =>
-            change({
-              requireTextAnswer: target.value === 'typed',
-              buzzer: target.value !== 'aloud',
-              // Without buzzers there is nothing to open again.
-              ...(target.value === 'aloud' && rules.passOn === 'open' && { passOn: '' }),
-            })
-          }
+          onChange={({ target }) => change(answerBy(target.value, rules))}
         >
           <option value="buzz">Buzzing</option>
           <option value="typed">Typing on their phone</option>
           <option value="aloud">Talking, no buzzers</option>
+          {canPounce(item) && <option value="pounce">Pounce, then bounce</option>}
         </select>
       </Field>
-      {answering !== 'aloud' && (
+      {pounces && (
+        <>
+          <p className="rules-about">
+            Teams that are sure type their answer on their phone first. The others get the question
+            after that.
+          </p>
+          <div className="form-row">
+            <OptionalNumber
+              label="Pounce right"
+              id="q-pounce-right"
+              placeholder={usual.right}
+              value={rules.pounceRight}
+              onChange={(pounceRight) => change({ pounceRight })}
+            />
+            <OptionalNumber
+              label="Pounce wrong"
+              id="q-pounce-wrong"
+              placeholder={usual.wrong}
+              value={rules.pounceWrong}
+              onChange={(pounceWrong) => change({ pounceWrong })}
+            />
+          </div>
+          <Field label="After the pounce" id="q-after-pounce">
+            <select
+              id="q-after-pounce"
+              className="select"
+              value={rules.buzzer ? 'open' : 'next'}
+              onChange={({ target }) =>
+                change({ passOn: target.value, buzzer: target.value === 'open' })
+              }
+            >
+              <option value="next">It goes from team to team</option>
+              <option value="open">The other teams can buzz</option>
+            </select>
+          </Field>
+        </>
+      )}
+      {(answering === 'buzz' || answering === 'typed') && (
         <>
           <Check
             label={answering === 'typed' ? 'Every team can answer' : 'More than one team can buzz'}
@@ -292,7 +350,7 @@ function Rules({ rules, onChange, onUseEverywhere }) {
           />
         </>
       )}
-      {answering !== 'typed' && (
+      {(answering === 'buzz' || answering === 'aloud') && (
         <Field label="After a wrong answer" id="q-pass">
           <select
             id="q-pass"
@@ -306,19 +364,14 @@ function Rules({ rules, onChange, onUseEverywhere }) {
           </select>
         </Field>
       )}
-      {answering !== 'typed' && rules.passOn && (
-        <Field label="Points if right after passing" id="q-pass-points">
-          <input
-            id="q-pass-points"
-            type="number"
-            className="input"
-            placeholder="Same as before"
-            value={rules.passPoints ?? ''}
-            onChange={({ target }) =>
-              change({ passPoints: target.value === '' ? null : Number(target.value) })
-            }
-          />
-        </Field>
+      {(answering === 'buzz' || answering === 'aloud') && rules.passOn && (
+        <OptionalNumber
+          label="Points if right after passing"
+          id="q-pass-points"
+          placeholder="Same as before"
+          value={rules.passPoints}
+          onChange={(passPoints) => change({ passPoints })}
+        />
       )}
       <Check
         label="Show the timer on the big screen"
@@ -371,6 +424,22 @@ function NumberField({ label, id, onChange, ...rest }) {
         className="input"
         onChange={(event) => onChange(Number(event.target.value))}
         {...rest}
+      />
+    </Field>
+  );
+}
+
+/** A number that may be left empty, for the usual one shown in grey. */
+function OptionalNumber({ label, id, placeholder, value, onChange }) {
+  return (
+    <Field label={label} id={id}>
+      <input
+        id={id}
+        type="number"
+        className="input"
+        placeholder={placeholder}
+        value={value ?? ''}
+        onChange={({ target }) => onChange(target.value === '' ? null : Number(target.value))}
       />
     </Field>
   );

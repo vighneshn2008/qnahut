@@ -10,10 +10,44 @@ import order from './templates/order.html?raw';
 import rapid from './templates/rapid.html?raw';
 import sound from './templates/sound.html?raw';
 import whoami from './templates/whoami.html?raw';
+import boxes from './templates/boxes.html?raw';
+import choice from './templates/choice.html?raw';
+import closest from './templates/closest.html?raw';
+import crossword from './templates/crossword.html?raw';
+import film from './templates/film.html?raw';
+import match from './templates/match.html?raw';
+import memory from './templates/memory.html?raw';
+import scramble from './templates/scramble.html?raw';
+import shadow from './templates/shadow.html?raw';
+import tiles from './templates/tiles.html?raw';
+import top from './templates/top.html?raw';
+import wheel from './templates/wheel.html?raw';
+import zoom from './templates/zoom.html?raw';
 import unboundedUrl from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url';
 import onestUrl from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
 
-const TEMPLATES = { blur, connect, grid, order, rapid, sound, whoami };
+const TEMPLATES = {
+  blur,
+  connect,
+  grid,
+  order,
+  rapid,
+  sound,
+  whoami,
+  boxes,
+  choice,
+  closest,
+  crossword,
+  film,
+  match,
+  memory,
+  scramble,
+  shadow,
+  tiles,
+  top,
+  wheel,
+  zoom,
+};
 
 /** True for HTML that wants the scoring link, and so gets a frame of its own. */
 export function usesFrame(question) {

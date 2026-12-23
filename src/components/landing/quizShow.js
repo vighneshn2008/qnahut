@@ -856,7 +856,7 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     if (prelude) drawPrelude();
     else drawBoard(isNamed ? 'winner' : phase);
     bar.visible = !prelude && !correct && (phase !== 'slide' || slide === 0);
-    bar.scale.x = 5.2 * (1 - (Math.min(t, BUZZ) / BUZZ) * 0.45);
+    bar.scale.x = 5.2 * (1 - (Math.min(Math.max(t, 0), BUZZ) / BUZZ) * 0.45);
 
     const winner = seats[story.winner];
     seats.forEach((seat, i) => {

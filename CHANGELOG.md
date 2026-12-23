@@ -8,6 +8,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - The Surprise me button, from the theme window and the website.
 
+### Fixed
+
+- The timer bar in the opening scene no longer starts wider than its board.
+
 ## [2.1.0] - 2026-12-23
 
 ### Added

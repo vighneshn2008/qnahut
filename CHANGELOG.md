@@ -36,6 +36,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - Text beside a picture no longer spills off the board, and long team names fit
   on their tables.
+- The desktop app opens again straight after it was closed.
 - The desktop app says what to do when a firewall or antivirus blocks its port.
 
 ## [1.1.0] - 2026-12-23

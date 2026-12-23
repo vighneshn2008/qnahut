@@ -115,6 +115,11 @@ export default function SharePanel() {
         </Button>
       </div>
 
+      <p style={{ color: 'var(--color-text-muted)', fontSize: 12, margin: '0 0 16px' }}>
+        Phones can’t connect? Choose Allow if your firewall or antivirus asks about QNAHUT, and put
+        the phones on the same network.
+      </p>
+
       <p className="label" style={{ marginBottom: 8 }}>
         Team codes
       </p>

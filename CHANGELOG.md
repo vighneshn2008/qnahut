@@ -26,6 +26,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Disconnected phones are noticed; `Ctrl` shortcuts no longer trigger quiz actions.
 - Font sets load their fonts; new questions use the default timer.
 - The demo quiz introduces each round in the right place.
+- Opening the desktop app twice focuses the first window instead of failing on a
+  busy port; `npm run dev` no longer moves to another port without saying.
+- The numbered question chips are readable on dark themes.
+- The Share panel says what to do when a firewall blocks phones.
 
 ### Changed
 

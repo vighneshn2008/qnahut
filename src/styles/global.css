@@ -1855,3 +1855,13 @@ a {
 .projector-close {
   right: 70px;
 }
+
+/* Badges used as buttons: don't fall back to the browser's light button face. */
+button.badge {
+  background: var(--color-bg-raised);
+  font-family: inherit;
+}
+
+button.badge.mono {
+  font-family: var(--font-mono);
+}

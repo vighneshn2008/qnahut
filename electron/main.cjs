@@ -145,7 +145,7 @@ function launch() {
         dialog.showErrorBox(
           'QNAHUT could not start',
           error.code === 'EADDRINUSE'
-            ? `Port ${appPort} is already in use by another program. Close it, or set QNAHUT_PORT to a different number.`
+            ? `Port ${appPort} is already in use. Close the other copy of QNAHUT (or the "npm run dev" window), or set QNAHUT_PORT to a different number.`
             : error.message,
         );
         app.quit();

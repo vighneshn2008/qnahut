@@ -355,6 +355,25 @@ scripts with the host's access: only import packages from people you trust.
 
 ---
 
+## 🛠 Troubleshooting
+
+**Phones cannot open the join page**
+
+1. Put the phones on the same router as the host computer. Guest Wi-Fi and
+   "AP isolation" stop devices from reaching each other.
+2. On the phone, type the address shown in the Share panel, including `http://`
+   and the port.
+3. Allow QNAHUT (or `node.exe` for `npm run dev`) through the firewall. Windows
+   asks the first time. An antivirus with its own firewall, such as Quick Heal,
+   needs its own rule: allow the program, or incoming TCP port 3000.
+
+**"Port 3000 is already in use"**
+
+Another copy is still running. Close it, or find it with
+`netstat -ano | findstr :3000` (the last column is the process ID).
+
+---
+
 ## 🗂 Project structure
 
 ```

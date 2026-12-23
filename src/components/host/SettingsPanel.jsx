@@ -7,6 +7,7 @@ import Modal from '../common/Modal.jsx';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import ThemePanel from './ThemePanel.jsx';
+import CommitInput from '../common/CommitInput.jsx';
 
 export default function SettingsPanel({ onClose }) {
   const { quiz, updateMeta, updateModes, loadQuiz } = useQuiz();
@@ -28,7 +29,10 @@ export default function SettingsPanel({ onClose }) {
   async function handleExport() {
     setBusy(true);
     try {
+      setError('');
       await exportQuizPackage(quiz, theme);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -42,7 +46,15 @@ export default function SettingsPanel({ onClose }) {
     setError('');
     try {
       const { quiz: importedQuiz, theme: importedTheme } = await importQuizPackage(file);
-      loadQuiz({ ...importedQuiz, theme: importedTheme || importedQuiz.theme });
+      const replace = window.confirm(
+        `Replace "${quiz.name}" with "${importedQuiz.name}"? Teams will need to join again.`,
+      );
+      if (!replace) return;
+      loadQuiz({
+        ...importedQuiz,
+        hostPassword: importedQuiz.hostPassword || quiz.hostPassword,
+        theme: importedTheme || importedQuiz.theme,
+      });
       if (importedTheme) setTheme(importedTheme);
     } catch (err) {
       setError(err.message);
@@ -121,13 +133,18 @@ export default function SettingsPanel({ onClose }) {
               <label className="label" htmlFor="default-timer">
                 Default question timer (seconds)
               </label>
-              <input
+              <CommitInput
                 id="default-timer"
                 type="number"
                 className="input"
                 min={5}
-                value={quiz.modes.defaultTimer}
-                onChange={(e) => updateModes({ defaultTimer: Number(e.target.value) })}
+                value={String(quiz.modes.defaultTimer)}
+                onCommit={(value) => {
+                  const seconds = Math.round(Number(value));
+                  if (!(seconds >= 5)) return false;
+                  updateModes({ defaultTimer: seconds });
+                  return true;
+                }}
               />
             </div>
           </div>

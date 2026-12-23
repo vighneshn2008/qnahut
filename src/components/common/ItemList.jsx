@@ -36,7 +36,7 @@ function ItemIcon({ item }) {
  * add/edit/reorder/delete controls. Used inline in the setup wizard and
  * inside a modal mid-quiz — same component, same behaviour either way.
  */
-export default function ItemList({ items, onAdd, onUpdate, onDelete, onMove }) {
+export default function ItemList({ items, defaultTimer, onAdd, onUpdate, onDelete, onMove }) {
   const [editingId, setEditingId] = useState(null);
   const [adding, setAdding] = useState(false);
 
@@ -46,6 +46,7 @@ export default function ItemList({ items, onAdd, onUpdate, onDelete, onMove }) {
     return (
       <QuestionForm
         question={editingItem}
+        defaultTimer={defaultTimer}
         onSave={(item) => {
           onUpdate(editingId, item);
           setEditingId(null);
@@ -58,6 +59,7 @@ export default function ItemList({ items, onAdd, onUpdate, onDelete, onMove }) {
   if (adding) {
     return (
       <QuestionForm
+        defaultTimer={defaultTimer}
         onSave={(item) => {
           onAdd(item);
           setAdding(false);
@@ -115,7 +117,9 @@ export default function ItemList({ items, onAdd, onUpdate, onDelete, onMove }) {
             <Button
               variant="ghost"
               className="btn-icon"
-              onClick={() => onDelete(item.id)}
+              onClick={() => {
+                if (window.confirm(`Delete "${itemLabel(item)}"?`)) onDelete(item.id);
+              }}
               aria-label="Delete"
             >
               <Trash2 size={14} />

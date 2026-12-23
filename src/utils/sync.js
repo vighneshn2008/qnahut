@@ -1,279 +1,242 @@
-/**
- * Lets a quiz be mirrored into a separate browser window/tab (the pop-out
- * projector) without a real backend. The host tab is the source of truth:
- * every time its quiz state changes it writes a snapshot to localStorage
- * (keyed by the quiz's unique id, so several quizzes can live side by side)
- * and broadcasts the same snapshot over a BroadcastChannel. Any other
- * window/tab open on the same quiz id picks the change up immediately.
- */
+/** Everything the browser needs to talk to the room server (server/hub.js). */
 
-const STORAGE_PREFIX = 'qnahut:quiz:';
-const CHANNEL_PREFIX = 'qnahut-quiz-';
-const ACTIVE_QUIZ_KEY = 'qnahut:active-quiz';
-const SESSION_ACTIVE_QUIZ_KEY = 'qnahut:session-active-quiz';
-const TEAM_SESSION_KEY = 'qnahut:team-session';
 const WEBSOCKET_PATH = '/__qnahut-ws';
-let networkPublishQueue = Promise.resolve();
-let pendingNetworkQuiz = null;
-let isPublishingNetworkQuiz = false;
+const HOST_KEY_PREFIX = 'qnahut:host-key:';
+const SCREEN_KEY_PREFIX = 'qnahut:screen-key:';
+const TEAM_SESSION_KEY = 'qnahut:team-session';
+export const CLOSE_DENIED = 4003;
 
-export function saveTeamSession(quizId, teamId) {
-  if (!quizId || !teamId || typeof window === 'undefined') return;
+function read(key) {
   try {
-    window.localStorage.setItem(TEAM_SESSION_KEY, JSON.stringify({ quizId, teamId }));
+    return window.localStorage.getItem(key);
   } catch {
-    // Ignore storage failures; the current session can still continue.
+    return null;
   }
 }
+
+function write(key, value) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // Without storage the current tab still works until it is closed.
+  }
+}
+
+/* ---- Keys and sessions --------------------------------------------------- */
+
+const memoryKeys = new Map();
+
+export function getHostKey(quizId) {
+  return memoryKeys.get(quizId) || read(`${HOST_KEY_PREFIX}${quizId}`);
+}
+
+export function setHostKey(quizId, key) {
+  memoryKeys.set(quizId, key);
+  write(`${HOST_KEY_PREFIX}${quizId}`, key);
+}
+
+/** The secret that makes this browser the host of a quiz. */
+export function ensureHostKey(quizId) {
+  const existing = getHostKey(quizId);
+  if (existing) return existing;
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  setHostKey(quizId, key);
+  return key;
+}
+
+export const getScreenKey = (quizId) => read(`${SCREEN_KEY_PREFIX}${quizId}`);
+export const setScreenKey = (quizId, key) => write(`${SCREEN_KEY_PREFIX}${quizId}`, key);
 
 export function loadTeamSession() {
-  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(TEAM_SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const session = JSON.parse(read(TEAM_SESSION_KEY));
+    return session?.quizId && session.teamId && session.teamKey ? session : null;
   } catch {
     return null;
   }
 }
 
-function createAccessToken() {
-  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') return null;
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+export function saveTeamSession(session) {
+  write(TEAM_SESSION_KEY, session ? JSON.stringify(session) : null);
 }
 
-export function ensureQuizAccessToken(quiz) {
-  if (!quiz || quiz.accessToken || typeof window === 'undefined') return quiz;
-  const accessToken = createAccessToken();
-  return accessToken ? { ...quiz, accessToken } : quiz;
+/* ---- Clock --------------------------------------------------------------- */
+
+let clockOffset = 0;
+
+/** The server's time, so a phone with a wrong clock still shows the right countdown. */
+export const serverNow = () => Date.now() + clockOffset;
+
+function noteServerTime(serverTime) {
+  if (Number.isFinite(serverTime)) clockOffset = serverTime - Date.now();
 }
 
-export function quizStorageKey(quizId) {
-  return `${STORAGE_PREFIX}${quizId}`;
-}
+/* ---- HTTP ---------------------------------------------------------------- */
 
-export function persistQuizSnapshot(quiz) {
-  if (!quiz?.id || typeof window === 'undefined') return;
+async function requestJson(url, options) {
+  let response;
   try {
-    const snapshot = {
-      ...quiz,
-      teams: quiz.teams?.map((team) => ({ ...team, connected: false })),
-    };
-    window.localStorage.setItem(quizStorageKey(quiz.id), JSON.stringify(snapshot));
+    response = await fetch(url, options);
   } catch {
-    // Storage can fail (quota, private mode) — the tab itself still works fine.
+    throw new Error("Can't reach the quiz server. Check the Wi-Fi connection.");
   }
-}
-
-export function loadQuizSnapshot(quizId) {
-  if (!quizId || typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(quizStorageKey(quizId));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw Object.assign(new Error(body.error || `Request failed (${response.status}).`), {
+      status: response.status,
+      body,
+    });
   }
+  return body;
 }
 
-export function loadActiveQuizSnapshot() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const quizId =
-      window.sessionStorage.getItem(SESSION_ACTIVE_QUIZ_KEY) ||
-      window.localStorage.getItem(ACTIVE_QUIZ_KEY);
-    return loadQuizSnapshot(quizId);
-  } catch {
-    return null;
-  }
-}
-
-export function setActiveQuiz(quizId) {
-  if (!quizId || typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(ACTIVE_QUIZ_KEY, quizId);
-    window.sessionStorage.setItem(SESSION_ACTIVE_QUIZ_KEY, quizId);
-  } catch {
-    // The current tab can still host the quiz if storage is unavailable.
-  }
-}
-
-export function clearActiveQuiz() {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(ACTIVE_QUIZ_KEY);
-    window.sessionStorage.removeItem(SESSION_ACTIVE_QUIZ_KEY);
-  } catch {
-    // Ignore storage failures.
-  }
-}
-
-export function openQuizChannel(quizId) {
-  if (!quizId || typeof window === 'undefined' || typeof BroadcastChannel === 'undefined')
-    return null;
-  return new BroadcastChannel(`${CHANNEL_PREFIX}${quizId}`);
-}
-
-export function broadcastQuizSnapshot(channel, quiz) {
-  if (!channel || !quiz) return;
-  try {
-    channel.postMessage({ type: 'SYNC', quizId: quiz.id, quiz });
-  } catch {
-    // Ignore — the receiving window will still pick up localStorage on next read.
-  }
-}
-
-/**
- * Whether two quiz snapshots hold different state that should be applied to a
- * mirroring window. Mirrors tick the countdown themselves from `timer.endsAt`,
- * and the host deliberately skips republishing pure timer ticks, so snapshots
- * that differ only in `timer.remaining` are treated as identical — otherwise a
- * stale persisted value would keep overwriting the local countdown and the
- * display would flip-flop between two numbers.
- */
-export function quizSnapshotsDiffer(a, b) {
-  if (!a || !b) return a !== b;
-  const comparable = (value) => ({
-    ...value,
-    timer: value.timer ? { running: value.timer.running, endsAt: value.timer.endsAt } : value.timer,
+const postJson = (url, payload) =>
+  requestJson(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   });
-  return JSON.stringify(comparable(a)) !== JSON.stringify(comparable(b));
-}
+
+export const joinQuiz = (quizId, identifier) => postJson('/__qnahut-join', { quizId, identifier });
+
+export const loginAsHost = (quizId, password) => postJson('/__qnahut-login', { quizId, password });
+
+export const fetchActiveQuiz = () => requestJson('/__qnahut-active').catch(() => null);
 
 /**
- * Announces a team's connect/disconnect over the quiz's BroadcastChannel so
- * other windows on the same machine (host, projector) learn about it without
- * needing the WebSocket server — e.g. dev mode, where the local server that
- * relays QUIZ_PRESENCE is not started. Other devices still sync presence
- * over the WebSocket.
+ * Sends the host's changes to the server one at a time, always the newest.
+ * The server rejects a write based on an older revision than its own, so a
+ * stale tab cannot silently undo what the phone remote just did.
  */
-export function broadcastTeamPresence(channel, quizId, teamId, connected) {
-  if (!channel || !quizId || !teamId) return;
-  try {
-    channel.postMessage({ type: 'PRESENCE', quizId, teamId, connected });
-  } catch {
-    // Ignore — the WebSocket presence path still covers remote devices.
+export function createPublisher({ onAccepted, onConflict, onError }) {
+  let pending = null;
+  let busy = false;
+  let retryTimer = null;
+  let knownRevision = 0;
+
+  async function flush() {
+    if (busy || !pending) return;
+    busy = true;
+    const { quiz, buzzer } = pending;
+    pending = null;
+    let retryIn = 0;
+    try {
+      const body = await requestJson(`/__qnahut-quiz/${encodeURIComponent(quiz.id)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${ensureHostKey(quiz.id)}`,
+        },
+        body: JSON.stringify({
+          quiz,
+          buzzer,
+          baseRevision: Math.max(knownRevision, quiz.syncRevision || 0),
+        }),
+      });
+      knownRevision = body.revision;
+      onAccepted(quiz.id, body);
+    } catch (error) {
+      if (error.status === 409) {
+        pending = null;
+        knownRevision = error.body.revision;
+        onConflict(error.body);
+      } else {
+        onError(error);
+        // Network trouble is worth retrying; a refusal is not.
+        if (!error.status) {
+          pending ||= { quiz, buzzer };
+          retryIn = 1500;
+        }
+      }
+    }
+    busy = false;
+    if (retryIn) retryTimer = window.setTimeout(flush, retryIn);
+    else flush();
   }
+
+  return {
+    publish(quiz, buzzer) {
+      // A different quiz starts its own revision history.
+      if (pending?.quiz.id !== quiz.id && !busy) knownRevision = 0;
+      pending = { quiz, buzzer };
+      window.clearTimeout(retryTimer);
+      flush();
+    },
+    isBusy: () => busy || Boolean(pending),
+    reset() {
+      pending = null;
+      knownRevision = 0;
+      window.clearTimeout(retryTimer);
+    },
+  };
 }
 
-export function openQuizWebSocket(quizId, accessToken, onSnapshot, onPresence, teamId) {
-  if (!quizId || !accessToken || typeof window === 'undefined' || typeof WebSocket === 'undefined')
-    return null;
+/* ---- WebSocket ----------------------------------------------------------- */
 
+/** A subscription that reconnects by itself until closed or refused. */
+export function connectQuiz({ quizId, key, teamId }, { onMessage, onDenied, onStatus }) {
   let socket;
-  let reconnectTimer;
+  let timer;
   let closed = false;
 
   function connect() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     socket = new WebSocket(`${protocol}//${window.location.host}${WEBSOCKET_PATH}`);
     socket.addEventListener('open', () => {
-      socket.send(JSON.stringify({ type: 'SUBSCRIBE', quizId, accessToken, teamId }));
+      socket.send(JSON.stringify({ type: 'SUBSCRIBE', quizId, key, teamId }));
     });
     socket.addEventListener('message', (event) => {
+      if (closed) return;
       try {
         const message = JSON.parse(event.data);
-        if (message.type === 'QUIZ_SNAPSHOT' && message.quiz?.id === quizId)
-          onSnapshot(message.quiz);
-        if (message.type === 'QUIZ_PRESENCE') onPresence?.(message.teamIds || []);
+        noteServerTime(message.serverTime);
+        if (message.type === 'STATE') onStatus?.(true);
+        onMessage(message);
       } catch {
-        // Polling remains available when a server sends an invalid message.
+        // Ignore anything malformed.
       }
     });
-    socket.addEventListener('close', () => {
-      if (!closed) reconnectTimer = window.setTimeout(connect, 1000);
+    socket.addEventListener('close', (event) => {
+      if (closed) return;
+      onStatus?.(false);
+      if (event.code === CLOSE_DENIED) onDenied?.();
+      else timer = window.setTimeout(connect, 1000);
     });
   }
 
   connect();
   return {
+    send(message) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    },
     close() {
       closed = true;
-      window.clearTimeout(reconnectTimer);
-      socket?.close();
+      window.clearTimeout(timer);
+      socket.close();
     },
   };
 }
 
-export function publishNetworkQuizSnapshot(quiz) {
-  if (!quiz?.id || typeof window === 'undefined') return;
-  pendingNetworkQuiz = quiz;
-  if (isPublishingNetworkQuiz) return;
-
-  // The host tab and the remote controller (/remote) own authoritative quiz
-  // state (navigation, scoring, teams, timer). Team/join tabs are guests: the
-  // server only folds their buzzer events into the host's snapshot instead of
-  // overwriting it.
-  const origin =
-    window.location.pathname === '/host' ||
-    window.location.pathname === '/quiz' ||
-    window.location.pathname === '/remote'
-      ? 'host'
-      : 'guest';
-
-  isPublishingNetworkQuiz = true;
-  networkPublishQueue = networkPublishQueue
-    .then(async () => {
-      while (pendingNetworkQuiz) {
-        const nextQuiz = pendingNetworkQuiz;
-        pendingNetworkQuiz = null;
-        const snapshot = {
-          ...nextQuiz,
-          teams: nextQuiz.teams?.map((team) => ({ ...team, connected: false })),
-        };
-        const request = {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(snapshot),
-        };
-        const token = encodeURIComponent(snapshot.accessToken || '');
-        const params = `?token=${token}&origin=${origin}`;
-        await fetch(`/__qnahut-quiz/${encodeURIComponent(snapshot.id)}${params}`, request);
-        await fetch(`/__qnahut-active${params}`, request);
-      }
-    })
-    .catch(() => {})
-    .finally(() => {
-      isPublishingNetworkQuiz = false;
-    });
-}
-
-export async function loadNetworkActiveQuizSnapshot() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const response = await fetch('/__qnahut-active');
-    if (!response.ok) return null;
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-export async function loadNetworkQuizSnapshot(quizId, accessToken) {
-  if (!quizId || typeof window === 'undefined') return null;
-  try {
-    const token = accessToken ? `?token=${encodeURIComponent(accessToken)}` : '';
-    const response = await fetch(`/__qnahut-quiz/${encodeURIComponent(quizId)}${token}`);
-    if (!response.ok) return null;
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
+/* ---- Links --------------------------------------------------------------- */
 
 /** Builds the URL for a pop-out projector window for the given quiz. */
-export function buildProjectorUrl(quizId, accessToken) {
-  const url = new URL(window.location.href);
-  url.search = '';
+export function buildProjectorUrl(quizId) {
+  const url = new URL(window.location.origin);
   url.searchParams.set('view', 'projector');
   url.searchParams.set('quiz', quizId);
-  if (accessToken) url.searchParams.set('token', accessToken);
+  const key = getScreenKey(quizId);
+  if (key) url.searchParams.set('key', key);
   return url.toString();
 }
 
-/** Reads `?view=` / `?quiz=` from the current URL, if present. */
 export function readDeepLink() {
-  if (typeof window === 'undefined') return { view: null, quizId: null };
   const params = new URLSearchParams(window.location.search);
-  return { view: params.get('view'), quizId: params.get('quiz'), accessToken: params.get('token') };
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  return {
+    view: params.get('view'),
+    quizId: params.get('quiz'),
+    key: params.get('key') || hash.get('key'),
+  };
 }

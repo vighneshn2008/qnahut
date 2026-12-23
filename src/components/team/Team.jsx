@@ -6,34 +6,29 @@ import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 
 export default function Team() {
-  const { quiz, buzz, submitTeamAnswer, connectTeam, disconnectTeam } = useQuiz();
-  const { activeTeamId, setView } = useNavigation();
+  const { quiz, teamSession, online, buzz, submitTeamAnswer, enterRole, leaveTeam } = useQuiz();
+  const { setView } = useNavigation();
   const [answerDraft, setAnswerDraft] = useState('');
 
-  const team = quiz?.teams.find((t) => t.id === activeTeamId);
+  const team = quiz?.teams.find((t) => t.id === teamSession?.teamId);
   const buzzer = quiz?.buzzer || { order: [], answers: {}, locked: false };
   const myEntry = buzzer.order.find((entry) => entry.teamId === team?.id);
   const alreadyBuzzed = Boolean(myEntry);
   const hasAnswered = team ? buzzer.answers[team.id] !== undefined : false;
   const requiresTextAnswer = quiz?.modes.requireTextAnswer === true;
+  const isSlide = quiz?.currentIsSlide === true;
+  const canBuzz = online && !isSlide && !buzzer.locked && !alreadyBuzzed;
 
   useEffect(() => {
-    if (!team?.id) return undefined;
-    connectTeam(team.id);
-    return () => disconnectTeam(team.id);
-  }, [connectTeam, disconnectTeam, team?.id]);
+    enterRole('team');
+  }, [enterRole]);
 
-  if (!quiz) {
-    return (
-      <main className="container" style={{ maxWidth: 420 }}>
-        <Panel>
-          <p>No quiz is running right now.</p>
-        </Panel>
-      </main>
-    );
-  }
+  // A new question starts with an empty box.
+  useEffect(() => {
+    setAnswerDraft('');
+  }, [quiz?.buzzerEpoch]);
 
-  if (!team) {
+  if (!teamSession) {
     return (
       <main className="container" style={{ maxWidth: 420 }}>
         <Panel>
@@ -46,13 +41,31 @@ export default function Team() {
     );
   }
 
-  function handleBuzz() {
-    buzz(team.id, Date.now());
+  if (!team) {
+    return (
+      <main className="container" style={{ maxWidth: 420 }}>
+        <Panel>
+          <p>Connecting to the quiz…</p>
+          <Button variant="ghost" onClick={leaveTeam} style={{ marginTop: 12 }}>
+            Join a different quiz
+          </Button>
+        </Panel>
+      </main>
+    );
   }
 
   function handleSubmitAnswer(event) {
     event.preventDefault();
-    submitTeamAnswer(team.id, answerDraft, Date.now());
+    submitTeamAnswer(answerDraft);
+  }
+
+  function statusMessage() {
+    if (!online) return 'Reconnecting…';
+    if (isSlide) return 'Waiting for the next question.';
+    if (hasAnswered) return 'Answer submitted — waiting for the host.';
+    if (alreadyBuzzed) return 'You buzzed — waiting for the host.';
+    if (buzzer.locked) return 'Buzzer locked.';
+    return requiresTextAnswer ? 'Type your answer and submit.' : 'Ready — tap when you know it.';
   }
 
   return (
@@ -67,9 +80,10 @@ export default function Team() {
           <>
             {!requiresTextAnswer && (
               <button
-                onClick={handleBuzz}
-                disabled={buzzer.locked || alreadyBuzzed}
-                className={!buzzer.locked && !alreadyBuzzed ? 'pulse buzz-ready' : ''}
+                type="button"
+                onClick={buzz}
+                disabled={!canBuzz}
+                className={canBuzz ? 'pulse buzz-ready' : ''}
                 style={{
                   width: 'min(200px, 60vw)',
                   height: 'min(200px, 60vw)',
@@ -81,16 +95,12 @@ export default function Team() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  background: buzzer.locked || alreadyBuzzed
-                    ? 'var(--color-bg-raised)'
-                    : 'var(--color-accent-secondary)',
-                  color: buzzer.locked || alreadyBuzzed
-                    ? 'var(--color-text-muted)'
-                    : 'var(--color-bg-void)',
+                  background: canBuzz ? 'var(--color-accent-secondary)' : 'var(--color-bg-raised)',
+                  color: canBuzz ? 'var(--color-bg-void)' : 'var(--color-text-muted)',
                   fontSize: 22,
                   fontWeight: 700,
                   fontFamily: 'var(--font-display)',
-                  cursor: buzzer.locked || alreadyBuzzed ? 'not-allowed' : 'pointer',
+                  cursor: canBuzz ? 'pointer' : 'not-allowed',
                 }}
               >
                 <Zap size={36} aria-hidden="true" />
@@ -99,22 +109,13 @@ export default function Team() {
             )}
 
             <p
-              style={{
-                marginTop: 14,
-                fontSize: 15,
-                color: 'var(--color-text-primary)',
-              }}
+              role="status"
+              style={{ marginTop: 14, fontSize: 15, color: 'var(--color-text-primary)' }}
             >
-              {requiresTextAnswer && !hasAnswered && 'Type your answer and submit to buzz.'}
-              {!requiresTextAnswer && alreadyBuzzed && 'You buzzed — waiting for the host.'}
-              {!requiresTextAnswer &&
-                !alreadyBuzzed &&
-                !quiz.buzzer.locked &&
-                'Ready — tap when you know it.'}
-              {!requiresTextAnswer && !alreadyBuzzed && buzzer.locked && 'Buzzer locked.'}
+              {statusMessage()}
             </p>
 
-            {requiresTextAnswer && !hasAnswered && (!buzzer.locked || myEntry) && (
+            {requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || myEntry) && (
               <form
                 onSubmit={handleSubmitAnswer}
                 className="stack gap-sm"
@@ -125,6 +126,7 @@ export default function Team() {
                   placeholder="Your answer"
                   value={answerDraft}
                   onChange={(e) => setAnswerDraft(e.target.value)}
+                  maxLength={500}
                   autoFocus
                 />
                 <Button type="submit" variant="primary" block disabled={!answerDraft.trim()}>
@@ -132,16 +134,14 @@ export default function Team() {
                 </Button>
               </form>
             )}
-
-            {hasAnswered && (
-              <p style={{ marginTop: 12, fontSize: 13, color: 'var(--color-text-muted)' }}>
-                Answer submitted — waiting for the host.
-              </p>
-            )}
           </>
         ) : (
           <p>Buzzer mode is off for this quiz. Watch the shared screen for updates.</p>
         )}
+
+        <Button variant="ghost" onClick={leaveTeam} style={{ marginTop: 16 }}>
+          Leave team
+        </Button>
       </Panel>
     </main>
   );

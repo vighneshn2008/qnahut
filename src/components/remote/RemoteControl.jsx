@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Play,
   Pause,
@@ -17,11 +17,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import {
-  readDeepLink,
-  loadNetworkActiveQuizSnapshot,
-  loadNetworkQuizSnapshot,
-} from '../../utils/sync.js';
+import { loginAsHost } from '../../utils/sync.js';
 import Panel from '../common/Panel.jsx';
 import Button from '../common/Button.jsx';
 
@@ -30,7 +26,7 @@ const VIEW_BUTTONS = [
   { view: 'buzzer', Icon: Zap, title: 'Buzzer' },
   { view: 'leaderboard', Icon: Trophy, title: 'Leaderboard' },
   { view: 'timer', Icon: Timer, title: 'Timer' },
-  { view: 'answer', Icon: MessageSquare, title: 'Team answers' },
+  { view: 'answers', Icon: MessageSquare, title: 'Team answers' },
   { view: 'reveal', Icon: Eye, title: 'Reveal answer' },
 ];
 
@@ -43,7 +39,13 @@ function formatTime(seconds) {
 export default function RemoteControl() {
   const {
     quiz,
-    loadQuiz,
+    remoteQuizId,
+    remoteKey,
+    online,
+    syncError,
+    enterRole,
+    unlockRemote,
+    findRemoteQuiz,
     timerStart,
     timerPause,
     timerReset,
@@ -55,62 +57,33 @@ export default function RemoteControl() {
   } = useQuiz();
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showFullScreenQuestion, setShowFullScreenQuestion] = useState(false);
 
-  const deepLink = readDeepLink();
-  const quizId = deepLink.quizId;
-  const accessToken = deepLink.accessToken;
-
-  // Phone loads quiz from server (same flow as the Join screen).
-  const loadRemoteQuiz = useCallback(async () => {
-    if (quizId) {
-      const targetedSnapshot = await loadNetworkQuizSnapshot(quizId, accessToken);
-      if (targetedSnapshot) return targetedSnapshot;
-    }
-    const activeSnapshot = await loadNetworkActiveQuizSnapshot();
-    return !quizId || activeSnapshot?.id === quizId ? activeSnapshot : null;
-  }, [accessToken, quizId]);
-
   useEffect(() => {
-    if (quiz && (!quizId || quiz.id === quizId)) return undefined;
-    let active = true;
-    loadRemoteQuiz().then((snapshot) => {
-      if (active && snapshot) loadQuiz(snapshot);
-    });
-    return () => {
-      active = false;
-    };
-  }, [loadRemoteQuiz, quiz, quizId, loadQuiz]);
+    enterRole('remote');
+  }, [enterRole]);
 
+  // A link without ?quiz= controls whichever quiz is running.
   useEffect(() => {
-    if (!quiz) return;
-    setIsAuthenticated(
-      !quiz.hostPassword ||
-        window.sessionStorage.getItem(`qnahut:host-auth:${quiz.id}`) === 'true',
-    );
-  }, [quiz]);
+    if (remoteQuizId && remoteKey) return undefined;
+    findRemoteQuiz();
+    const interval = window.setInterval(findRemoteQuiz, 3000);
+    return () => window.clearInterval(interval);
+  }, [findRemoteQuiz, remoteKey, remoteQuizId]);
 
-  function handleUnlock(event) {
+  async function handleUnlock(event) {
     event.preventDefault();
-    if (hostPassword !== quiz.hostPassword) {
-      setPasswordError('Incorrect password.');
-      return;
-    }
-    window.sessionStorage.setItem(`qnahut:host-auth:${quiz.id}`, 'true');
     setPasswordError('');
-    setIsAuthenticated(true);
+    try {
+      const session = await loginAsHost(remoteQuizId, hostPassword);
+      setHostPassword('');
+      unlockRemote(session.quizId, session.hostKey);
+    } catch (error) {
+      setPasswordError(error.message);
+    }
   }
 
-  if (!quiz) {
-    return (
-      <main className="container" style={{ maxWidth: 440, padding: '24px 16px' }}>
-        <p>No quiz loaded.</p>
-      </main>
-    );
-  }
-
-  if (!isAuthenticated) {
+  if (!remoteKey) {
     return (
       <main className="container" style={{ maxWidth: 440, padding: '24px 16px' }}>
         <Panel title="Remote locked">
@@ -132,11 +105,19 @@ export default function RemoteControl() {
                 {passwordError}
               </p>
             )}
-            <Button variant="primary" type="submit" block>
+            <Button variant="primary" type="submit" block disabled={!hostPassword}>
               Unlock
             </Button>
           </form>
         </Panel>
+      </main>
+    );
+  }
+
+  if (!quiz) {
+    return (
+      <main className="container" style={{ maxWidth: 440, padding: '24px 16px' }}>
+        <p>Connecting to the quiz…</p>
       </main>
     );
   }
@@ -165,6 +146,11 @@ export default function RemoteControl() {
         WebkitTapHighlightColor: 'transparent',
       }}
     >
+      {(syncError || !online) && (
+        <div role="alert" className="sync-banner">
+          {syncError || 'Reconnecting…'}
+        </div>
+      )}
       <div className="stack gap-xs">
         {/* Compact status strip: timer + progress */}
         <div
@@ -173,14 +159,16 @@ export default function RemoteControl() {
         >
           <span
             className="mono"
-            style={{ fontSize: 40, fontWeight: 700, lineHeight: 1, color: 'var(--color-accent-primary)' }}
+            style={{
+              fontSize: 40,
+              fontWeight: 700,
+              lineHeight: 1,
+              color: 'var(--color-accent-primary)',
+            }}
           >
             {formatTime(quiz.timer.remaining)}
           </span>
-          <span
-            className="row gap-sm"
-            style={{ fontSize: 13, color: 'var(--color-text-muted)' }}
-          >
+          <span className="row gap-sm" style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
             {quiz.timer.running && (
               <span
                 className="badge"
@@ -225,7 +213,7 @@ export default function RemoteControl() {
             icon={ChevronRight}
             iconSize={22}
             onClick={nextQuestion}
-            disabled={!hasQuestion || quiz.currentQuestionIndex === quiz.questions.length - 1}
+            disabled={!hasQuestion || quiz.currentQuestionIndex >= quiz.questions.length - 1}
             style={{ flex: 1, minHeight: 48 }}
           />
           <Button
@@ -265,8 +253,7 @@ export default function RemoteControl() {
             }}
           >
             {VIEW_BUTTONS.map(({ view, Icon, title }) => {
-              const isActive =
-                view === 'reveal' ? activeView === 'answer' : activeView === view;
+              const isActive = view === 'reveal' ? activeView === 'answer' : activeView === view;
               return (
                 <button
                   key={view}
@@ -357,10 +344,7 @@ export default function RemoteControl() {
                 return (
                   <span key={`${entry.teamId}-${entry.time}`} className="badge mono">
                     #{i + 1} {team?.name || '?'}
-                    <span style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>
-                      {' '}
-                      {delta}
-                    </span>
+                    <span style={{ color: 'var(--color-text-muted)', fontSize: 11 }}> {delta}</span>
                   </span>
                 );
               })}

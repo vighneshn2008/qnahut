@@ -9,6 +9,13 @@ export const SLIDE_TYPES = ['round-header', 'info', 'image-slide'];
 /** Every type that can appear in the running order (questions + slides). */
 export const ITEM_TYPES = [...QUESTION_TYPES, ...SLIDE_TYPES];
 
+export function uniqueTeamCode(teams = []) {
+  const used = new Set(teams.map((team) => team.code));
+  let code = generateTeamCode();
+  while (used.has(code)) code = generateTeamCode();
+  return code;
+}
+
 export function createTeam(name, code = generateTeamCode(), email = '') {
   return {
     id: uid('team'),
@@ -82,13 +89,14 @@ export function createSlide(slideType = 'round-header', overrides = {}) {
 
 /** A brand-new, empty quiz — the starting point for the setup wizard. */
 export function createEmptyQuiz() {
+  const firstTeam = createTeam('Team 1');
   return {
     id: uid('quiz'),
     name: '',
     description: '',
     hostPassword: '',
     logoDataUrl: null,
-    teams: [createTeam('Team 1'), createTeam('Team 2')],
+    teams: [firstTeam, createTeam('Team 2', uniqueTeamCode([firstTeam]))],
     // Buzzer/leaderboard/timer defaults — edited from the host dashboard's
     // quiz settings panel, not the setup wizard.
     modes: {
@@ -110,4 +118,12 @@ export function createEmptyQuiz() {
     projectorView: 'question',
     projectorQuestionRevealed: false,
   };
+}
+
+/** Why these teams can't be used yet, or an empty string when they can. */
+export function teamsProblem(teams = []) {
+  if (teams.some((team) => !String(team.name || '').trim())) return 'Every team needs a name.';
+  if (teams.some((team) => !String(team.code || '').trim())) return 'Every team needs a code.';
+  if (hasDuplicateTeamIdentifiers(teams)) return 'Team codes and email addresses must be unique.';
+  return '';
 }

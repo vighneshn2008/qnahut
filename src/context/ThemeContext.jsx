@@ -17,19 +17,22 @@ function loadSessionTheme() {
 }
 
 export function ThemeProvider({ children }) {
-  const { quiz, isRemoteMirror, updateTheme } = useQuiz();
+  const { quiz, role, updateTheme } = useQuiz();
   const [theme, setThemeState] = useState(() => mergeTheme(quiz?.theme || loadSessionTheme()));
 
-  const setTheme = useCallback((nextTheme) => {
-    const mergedTheme = mergeTheme(nextTheme);
-    setThemeState(mergedTheme);
-    if (quiz) updateTheme(mergedTheme);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
-    } catch {
-      // The current tab still uses the theme if storage is unavailable.
-    }
-  }, [quiz, updateTheme]);
+  const setTheme = useCallback(
+    (nextTheme) => {
+      const mergedTheme = mergeTheme(nextTheme);
+      setThemeState(mergedTheme);
+      if (quiz) updateTheme(mergedTheme);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
+      } catch {
+        // The current tab still uses the theme if storage is unavailable.
+      }
+    },
+    [quiz, updateTheme],
+  );
 
   const resetTheme = useCallback(() => {
     setTheme(DEFAULT_THEME);
@@ -41,10 +44,10 @@ export function ThemeProvider({ children }) {
       if (JSON.stringify(nextTheme) !== JSON.stringify(theme)) {
         setThemeState(nextTheme);
       }
-    } else if (quiz && !isRemoteMirror && JSON.stringify(quiz.theme) !== JSON.stringify(theme)) {
+    } else if (quiz && role === 'host') {
       updateTheme(theme);
     }
-  }, [isRemoteMirror, quiz, theme, updateTheme]);
+  }, [role, quiz, theme, updateTheme]);
 
   const cssVars = useMemo(() => themeToCssVars(theme), [theme]);
 

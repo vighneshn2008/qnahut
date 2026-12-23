@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
-import {
-  createEmptyQuiz,
-  createTeam,
-  hasDuplicateTeamIdentifiers,
-} from '../../utils/quizFactory.js';
+import { createEmptyQuiz, createTeam, teamsProblem } from '../../utils/quizFactory.js';
+import { useTheme } from '../../context/ThemeContext.jsx';
 import { clearPendingImportedQuiz, getPendingImportedQuiz } from '../../utils/quizPackage.js';
 import Button from '../common/Button.jsx';
 import StepBasics from './StepBasics.jsx';
@@ -62,6 +59,7 @@ export default function Wizard() {
   const [stepIndex, setStepIndex] = useState(0);
   const { loadQuiz } = useQuiz();
   const { setView } = useNavigation();
+  const { theme } = useTheme();
 
   useEffect(() => {
     clearPendingImportedQuiz();
@@ -75,14 +73,21 @@ export default function Wizard() {
   const { Component } = STEPS[stepIndex];
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === STEPS.length - 1;
-  const hasDuplicateTeams = hasDuplicateTeamIdentifiers(draft.teams);
-  const canProceed =
-    stepIndex === 0 ? draft.name.trim().length > 0 && draft.hostPassword.trim().length > 0 : true;
+  const hasBasics = draft.name.trim().length > 0 && draft.hostPassword.trim().length > 0;
+  const problem = hasBasics
+    ? teamsProblem(draft.teams)
+    : 'Add a quiz name and a host password in Basics.';
+  const canProceed = stepIndex === 0 ? hasBasics : true;
 
   function handleCreate() {
     sessionStorage.removeItem('qnahut:import-draft');
     window.sessionStorage.setItem(`qnahut:host-auth:${draft.id}`, 'true');
-    loadQuiz({ ...draft, timer: { remaining: draft.modes.defaultTimer, running: false } });
+    loadQuiz({
+      ...draft,
+      // Whatever theme is on screen now, including changes made after an import.
+      theme,
+      timer: { remaining: draft.modes.defaultTimer, running: false, endsAt: null },
+    });
     setView(VIEWS.HOST);
   }
 
@@ -108,6 +113,12 @@ export default function Wizard() {
         <Component draft={draft} updateDraft={updateDraft} />
       </div>
 
+      {isLast && problem && (
+        <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13, marginTop: 12 }}>
+          {problem}
+        </p>
+      )}
+
       <div className="row" style={{ justifyContent: 'space-between', marginTop: 20 }}>
         <Button
           variant="ghost"
@@ -117,11 +128,7 @@ export default function Wizard() {
           Back
         </Button>
         {isLast ? (
-          <Button
-            variant="primary"
-            onClick={handleCreate}
-            disabled={!draft.name.trim() || hasDuplicateTeams}
-          >
+          <Button variant="primary" onClick={handleCreate} disabled={Boolean(problem)}>
             Create quiz
           </Button>
         ) : (

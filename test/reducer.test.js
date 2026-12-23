@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
+import { createDemoQuiz } from '../src/data/demoQuiz.js';
+import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
+
+const make = () => ({
+  id: 'q',
+  modes: { defaultTimer: 30 },
+  questions: [
+    createQuestion({ text: 'a', timer: 10 }),
+    createQuestion({ text: 'b', timer: 20 }),
+    createQuestion({ text: 'c', timer: 30 }),
+  ],
+  currentQuestionIndex: 0,
+  timer: { remaining: 10, running: false, endsAt: null },
+  buzzerEpoch: 0,
+  buzzer: { locked: false, order: [], answers: {} },
+  teams: [createTeam('One', '1001'), createTeam('Two', '1002')],
+  scoreEvents: [],
+  projectorView: 'question',
+});
+
+const run = (state, ...actions) => actions.reduce(quizReducer, state);
+
+test('moving on hides the previous answer and starts the clock', () => {
+  const state = run({ ...make(), projectorView: 'answer' }, { type: 'NEXT_QUESTION', now: 1000 });
+  assert.equal(state.projectorView, 'question');
+  assert.deepEqual(state.timer, { remaining: 20, running: true, endsAt: 21000 });
+});
+
+test('Next on the last item changes nothing', () => {
+  const state = { ...make(), currentQuestionIndex: 2 };
+  assert.equal(run(state, { type: 'NEXT_QUESTION', now: 0 }), state);
+});
+
+test('reordering and deleting keep the same question on screen', () => {
+  const start = { ...make(), currentQuestionIndex: 1 };
+  const [first, current] = start.questions;
+  const moved = run(start, {
+    type: 'MOVE_QUESTION',
+    payload: { id: current.id, direction: -1 },
+    now: 0,
+  });
+  assert.equal(moved.questions[moved.currentQuestionIndex].id, current.id);
+  const deleted = run(start, { type: 'DELETE_QUESTION', payload: first.id, now: 0 });
+  assert.equal(deleted.questions[deleted.currentQuestionIndex].id, current.id);
+});
+
+test('pause, reset and restart are all published', () => {
+  const running = run(make(), { type: 'TIMER_START', now: 0 });
+  const paused = run(running, { type: 'TIMER_PAUSE', now: 4000 });
+  assert.equal(paused.timer.remaining, 6);
+  const reset = run(paused, { type: 'TIMER_RESET' });
+  assert.notEqual(publishableContent(paused), publishableContent(reset));
+});
+
+test('starting a finished timer runs it again', () => {
+  const finished = { ...make(), timer: { remaining: 0, running: false, endsAt: null } };
+  assert.equal(run(finished, { type: 'TIMER_START', now: 0 }).timer.remaining, 10);
+});
+
+test('fractional scores stay tidy and undo restores them', () => {
+  const start = make();
+  const teamId = start.teams[0].id;
+  const score = (delta) => ({ type: 'SCORE_APPLY', payload: { teamId, delta, label: 'x' } });
+  const state = run(start, score(0.1), score(0.2));
+  assert.equal(state.teams[0].score, 0.3);
+  assert.equal(run(state, { type: 'SCORE_UNDO' }).teams[0].score, 0.1);
+});
+
+test('a slide has no running timer', () => {
+  const state = make();
+  state.questions[1] = createSlide('info');
+  assert.equal(run(state, { type: 'NEXT_QUESTION', now: 0 }).timer.running, false);
+});
+
+test('the demo quiz has whole-number marks and nobody pre-connected', () => {
+  const demo = createDemoQuiz();
+  assert.ok(demo.questions.every((q) => Number.isInteger(q.pointsWrong)));
+  assert.ok(demo.teams.every((team) => !team.connected));
+});
+
+test('the demo introduces each round just before its questions', () => {
+  const { questions } = createDemoQuiz();
+  assert.equal(questions.length, 89);
+  assert.equal(questions[1].round, 1);
+  assert.equal(questions[1].isSlide, false);
+  const rounds = questions.map((q) => q.round);
+  assert.deepEqual(
+    rounds,
+    [...rounds].sort((a, b) => a - b),
+  );
+});

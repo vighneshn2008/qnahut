@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { loadTeamSession } from '../utils/sync.js';
 
 export const VIEWS = {
   LANDING: 'landing',
@@ -23,16 +22,8 @@ function viewForPath(pathname, search = '') {
 
 function pathForView(view) {
   if (view === VIEWS.REMOTE) return '/remote';
-  if (view === VIEWS.JOIN) return '/team';
-  if (view === VIEWS.TEAM) {
-    const params = new URLSearchParams(window.location.search);
-    const quizId = params.get('quiz');
-    const accessToken = params.get('token');
-    const query = new URLSearchParams({ joined: '1' });
-    if (quizId) query.set('quiz', quizId);
-    if (accessToken) query.set('token', accessToken);
-    return `/team?${query}`;
-  }
+  if (view === VIEWS.JOIN) return '/join';
+  if (view === VIEWS.TEAM) return '/team?joined=1';
   if (view !== VIEWS.HOST) return '/';
   const activeQuizId =
     window.sessionStorage.getItem('qnahut:session-active-quiz') ||
@@ -44,7 +35,6 @@ export function NavigationProvider({ children }) {
   const [view, setViewState] = useState(() =>
     viewForPath(window.location.pathname, window.location.search),
   );
-  const [activeTeamId, setActiveTeamId] = useState(() => loadTeamSession()?.teamId || null);
 
   useEffect(() => {
     function handlePopState() {
@@ -64,10 +54,7 @@ export function NavigationProvider({ children }) {
     }
   }
 
-  const value = useMemo(
-    () => ({ view, setView, activeTeamId, setActiveTeamId }),
-    [view, activeTeamId],
-  );
+  const value = useMemo(() => ({ view, setView }), [view]);
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }

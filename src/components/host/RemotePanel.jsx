@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import Panel from '../common/Panel.jsx';
 import Button from '../common/Button.jsx';
+import { getHostKey } from '../../utils/sync.js';
 
 export default function RemotePanel() {
   const { quiz } = useQuiz();
@@ -28,7 +29,11 @@ export default function RemotePanel() {
     };
   }, []);
 
-  const remoteLink = `${shareOrigin}/remote?quiz=${encodeURIComponent(quiz.id)}&token=${encodeURIComponent(quiz.accessToken || '')}`;
+  // With a password the phone signs in itself. Without one (the demo) the link
+  // carries the host key, after '#' so it is never sent in a request.
+  const needsPassword = Boolean(quiz.hostPassword);
+  const hostKey = needsPassword ? '' : `#key=${getHostKey(quiz.id) || ''}`;
+  const remoteLink = `${shareOrigin}/remote?quiz=${encodeURIComponent(quiz.id)}${hostKey}`;
 
   useEffect(() => {
     if (!showQr) return undefined;
@@ -68,8 +73,9 @@ export default function RemotePanel() {
       {showQr ? (
         <>
           <p style={{ fontSize: 13, marginBottom: 12 }}>
-            Scan to open the remote on your phone. Everything is protected by
-            the host password.
+            {needsPassword
+              ? 'Scan to open the remote on your phone, then enter the host password.'
+              : 'This quiz has no password: anyone who scans this code can control it.'}
           </p>
           {qrDataUrl ? (
             <img
@@ -107,8 +113,8 @@ export default function RemotePanel() {
         </>
       ) : (
         <p style={{ fontSize: 13, margin: 0 }}>
-          Give yourself next/previous, timer and buzzer controls on a phone —
-          handy when you walk the room.
+          Give yourself next/previous, timer and buzzer controls on a phone — handy when you walk
+          the room.
         </p>
       )}
     </Panel>

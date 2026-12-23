@@ -62,12 +62,8 @@ export default function Landing() {
     if (!file) return;
     try {
       const { quiz, theme } = await importQuizPackage(file);
-      const hydratedQuiz = {
-        ...quiz,
-        hostPassword: quiz.hostPassword || 'imported-quiz',
-        theme: theme || quiz.theme,
-        timer: quiz.timer || { remaining: quiz.modes.defaultTimer, running: false },
-      };
+      // Packages carry no password; the wizard asks for a new one.
+      const hydratedQuiz = { ...quiz, theme: theme || quiz.theme };
       setPendingImportedQuiz(hydratedQuiz);
       try {
         sessionStorage.setItem('qnahut:import-draft', JSON.stringify(hydratedQuiz));

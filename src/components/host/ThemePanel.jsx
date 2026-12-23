@@ -56,9 +56,8 @@ export default function ThemePanel() {
   }
 
   const currentFontLabel =
-    FONT_SETS.find(
-      (set) => set.display === theme.fonts.display && set.body === theme.fonts.body,
-    )?.label || 'Custom';
+    FONT_SETS.find((set) => set.display === theme.fonts.display && set.body === theme.fonts.body)
+      ?.label || 'Custom';
 
   return (
     <Panel
@@ -161,8 +160,7 @@ export default function ThemePanel() {
               value={currentFontLabel}
               onChange={(e) => {
                 const set = FONT_SETS.find((option) => option.label === e.target.value);
-                if (set)
-                  patch({ fonts: { display: set.display, body: set.body, mono: set.mono } });
+                if (set) patch({ fonts: { display: set.display, body: set.body, mono: set.mono } });
               }}
             >
               {FONT_SETS.map((set) => (
@@ -195,7 +193,11 @@ export default function ThemePanel() {
             Background image
           </span>
           <div className="row gap-sm wrap">
-            <Button variant="ghost" icon={Upload} onClick={() => backgroundInputRef.current?.click()}>
+            <Button
+              variant="ghost"
+              icon={Upload}
+              onClick={() => backgroundInputRef.current?.click()}
+            >
               {theme.backgroundImage ? 'Replace background' : 'Upload background'}
             </Button>
             {theme.backgroundImage && (
@@ -267,7 +269,9 @@ export default function ThemePanel() {
           <input
             className="input"
             type="url"
-            value={/^https?:\/\//i.test(theme.buzzerSoundDataUrl || '') ? theme.buzzerSoundDataUrl : ''}
+            value={
+              /^https?:\/\//i.test(theme.buzzerSoundDataUrl || '') ? theme.buzzerSoundDataUrl : ''
+            }
             onChange={(e) => patch({ buzzerSoundDataUrl: e.target.value.trim() })}
             placeholder="Or paste an MP3/PCM audio URL"
             style={{ width: '100%' }}

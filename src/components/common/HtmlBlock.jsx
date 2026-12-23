@@ -12,8 +12,10 @@ export default function HtmlBlock({ html, className, style }) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    container.querySelectorAll('script').forEach((oldScript) => {
+    // Skip scripts already re-created, so none runs twice for the same markup.
+    container.querySelectorAll('script:not([data-ran])').forEach((oldScript) => {
       const script = document.createElement('script');
+      script.dataset.ran = 'true';
       for (const attribute of oldScript.attributes) {
         script.setAttribute(attribute.name, attribute.value);
       }

@@ -7,12 +7,15 @@ import {
   Timer as TimerIcon,
   Maximize2,
   Minimize2,
+  X,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import { serverNow } from '../../utils/sync.js';
+import { timerSecondsLeft } from '../../state/quizReducer.js';
 
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
@@ -20,13 +23,7 @@ function formatTime(seconds) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-// Derive displayed countdown from the absolute deadline rather than the stored
-// `remaining` so every window (host and mirror) shows the same number and
-// stale persisted values can never cause the display to flip-flop.
-function timerSeconds(timer) {
-  if (timer?.endsAt) return Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
-  return Math.max(0, timer?.remaining ?? 0);
-}
+const timerSeconds = (timer) => timerSecondsLeft(timer, serverNow());
 
 let cachedBuzzAudio = null;
 
@@ -125,13 +122,22 @@ export default function Projector() {
     announcementTimeoutRef.current = window.setTimeout(() => setBuzzAnnouncement(null), 1250);
 
     return undefined;
-  }, [quiz, currentQuestionIndex, firstBuzz, firstBuzzTeamId, firstBuzzTime, theme?.buzzerSoundDataUrl]);
+  }, [
+    quiz,
+    currentQuestionIndex,
+    firstBuzz,
+    firstBuzzTeamId,
+    firstBuzzTime,
+    theme?.buzzerSoundDataUrl,
+  ]);
 
   useEffect(() => () => window.clearTimeout(announcementTimeoutRef.current), []);
 
   useEffect(() => {
     if (!quiz) return undefined;
-    const connectedIds = new Set(quiz.teams.filter((team) => team.connected).map((team) => team.id));
+    const connectedIds = new Set(
+      quiz.teams.filter((team) => team.connected).map((team) => team.id),
+    );
     const previousIds = previousConnectedRef.current;
     if (previousIds) {
       const disconnectedTeam = quiz.teams.find(
@@ -153,7 +159,7 @@ export default function Projector() {
   useEffect(() => () => window.clearTimeout(offlineTimeoutRef.current), []);
 
   if (!quiz) {
-    return <FullBleed>No quiz loaded.</FullBleed>;
+    return <FullBleed>Waiting for the host…</FullBleed>;
   }
 
   let view;
@@ -237,19 +243,32 @@ function FullscreenToggle() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      className="projector-fullscreen-toggle"
-      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-      title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-    >
-      {isFullscreen ? (
-        <Minimize2 size={16} aria-hidden="true" />
-      ) : (
-        <Maximize2 size={16} aria-hidden="true" />
+    <>
+      {window.qnahutWindowControls && (
+        <button
+          type="button"
+          onClick={() => window.qnahutWindowControls.close()}
+          className="projector-fullscreen-toggle projector-close"
+          aria-label="Close window"
+          title="Close window"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
       )}
-    </button>
+      <button
+        type="button"
+        onClick={toggle}
+        className="projector-fullscreen-toggle"
+        aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      >
+        {isFullscreen ? (
+          <Minimize2 size={16} aria-hidden="true" />
+        ) : (
+          <Maximize2 size={16} aria-hidden="true" />
+        )}
+      </button>
+    </>
   );
 }
 
@@ -321,16 +340,10 @@ function ProjectorHeader({ quiz }) {
     <header className="projector-header">
       <div className="row gap-sm" style={{ minWidth: 0 }}>
         {quiz?.logoDataUrl && (
-          <img
-            src={quiz.logoDataUrl}
-            alt="Quiz logo"
-            className="projector-header__logo"
-          />
+          <img src={quiz.logoDataUrl} alt="Quiz logo" className="projector-header__logo" />
         )}
         <div style={{ minWidth: 0 }}>
-          <strong
-            style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: 18 }}
-          >
+          <strong style={{ display: 'block', fontFamily: 'var(--font-display)', fontSize: 18 }}>
             {quiz?.name}
           </strong>
           {quiz?.description && (
@@ -342,7 +355,9 @@ function ProjectorHeader({ quiz }) {
       </div>
       <span className="projector-header__live">
         <span className="projector-header__live-dot" aria-hidden="true" />
-        <span className="badge badge-success" style={{ fontSize: 13 }}>LIVE</span>
+        <span className="badge badge-success" style={{ fontSize: 13 }}>
+          LIVE
+        </span>
       </span>
     </header>
   );
@@ -357,9 +372,11 @@ function QuestionView() {
     quiz.modes.hideQuestionAfterBuzz === true &&
     buzzer.order.length > 0 &&
     quiz.projectorQuestionRevealed !== true;
-  const hideQuestionAfterTimer = question.hideAfterTimer === true && timerSeconds(quiz.timer) === 0;
 
   if (!question) return <FullBleed>Waiting for the host to load a question…</FullBleed>;
+
+  const hideQuestionAfterTimer = question.hideAfterTimer === true && timerSeconds(quiz.timer) === 0;
+  const isHidden = hideQuestionAfterBuzz || hideQuestionAfterTimer;
 
   if (question.type === 'image-slide') {
     return (
@@ -416,7 +433,7 @@ function QuestionView() {
     );
   }
 
-  if (question.type === 'html' && question.fullscreenMedia) {
+  if (!isHidden && question.type === 'html' && question.fullscreenMedia) {
     return (
       <FullBleed>
         <HtmlBlock
@@ -432,7 +449,7 @@ function QuestionView() {
   const isVideoOnly = question.type === 'video-only';
   const hasMedia = ['image', 'video', 'image-only', 'video-only'].includes(question.type);
 
-  if (hasMedia && question.fullscreenMedia) {
+  if (!isHidden && hasMedia && question.fullscreenMedia) {
     return (
       <FullBleed>
         <div key={question.id} className="question-enter">
@@ -479,7 +496,13 @@ function QuestionView() {
               </span>
               <h1
                 className="projector-question-title"
-                style={{ fontSize: 44, maxWidth: 1000, lineHeight: 1.15, textShadow: '0 0 40px color-mix(in srgb, var(--color-accent-primary) 40%, transparent)' }}
+                style={{
+                  fontSize: 44,
+                  maxWidth: 1000,
+                  lineHeight: 1.15,
+                  textShadow:
+                    '0 0 40px color-mix(in srgb, var(--color-accent-primary) 40%, transparent)',
+                }}
               >
                 {firstBuzzTeam?.name || 'Team'} buzzed
               </h1>
@@ -491,7 +514,13 @@ function QuestionView() {
               </span>
               <h1
                 className="projector-question-title"
-                style={{ fontSize: 44, maxWidth: 1000, lineHeight: 1.15, textShadow: '0 0 40px color-mix(in srgb, var(--color-accent-secondary) 40%, transparent)' }}
+                style={{
+                  fontSize: 44,
+                  maxWidth: 1000,
+                  lineHeight: 1.15,
+                  textShadow:
+                    '0 0 40px color-mix(in srgb, var(--color-accent-secondary) 40%, transparent)',
+                }}
               >
                 Time&apos;s up
               </h1>
@@ -503,7 +532,8 @@ function QuestionView() {
                 style={{
                   fontSize: 15,
                   fontWeight: 600,
-                  boxShadow: '0 0 14px color-mix(in srgb, var(--color-accent-primary) 20%, transparent)',
+                  boxShadow:
+                    '0 0 14px color-mix(in srgb, var(--color-accent-primary) 20%, transparent)',
                 }}
               >
                 Question {quiz.currentQuestionIndex + 1}
@@ -523,7 +553,8 @@ function QuestionView() {
                       maxWidth: 1000,
                       lineHeight: 1.18,
                       whiteSpace: 'pre-wrap',
-                      textShadow: '0 0 48px color-mix(in srgb, var(--color-accent-primary) 35%, transparent)',
+                      textShadow:
+                        '0 0 48px color-mix(in srgb, var(--color-accent-primary) 35%, transparent)',
                     }}
                   >
                     {question.text}
@@ -656,7 +687,10 @@ function AnswerView() {
 
   return (
     <FullBleed>
-      <div className="question-enter stack gap-md" style={{ width: 'min(1100px, 100%)', alignItems: 'center' }}>
+      <div
+        className="question-enter stack gap-md"
+        style={{ width: 'min(1100px, 100%)', alignItems: 'center' }}
+      >
         <span
           className="badge mono"
           style={{
@@ -781,7 +815,7 @@ function BuzzerView() {
   }, []);
 
   useEffect(() => {
-    const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}&token=${encodeURIComponent(quiz.accessToken || '')}`;
+    const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}`;
     let active = true;
     QRCode.toDataURL(joinLink, {
       width: 280,
@@ -798,7 +832,7 @@ function BuzzerView() {
     return () => {
       active = false;
     };
-  }, [quiz.accessToken, quiz.id, shareOrigin]);
+  }, [quiz.id, shareOrigin]);
 
   if (buzzer.order.length === 0) {
     return (
@@ -806,12 +840,7 @@ function BuzzerView() {
         <ConnectedTeams quiz={quiz} />
         {qrDataUrl && (
           <div className="projector-qr-frame question-enter">
-            <img
-              src={qrDataUrl}
-              alt="Scan to join this quiz"
-              width="240"
-              height="240"
-            />
+            <img src={qrDataUrl} alt="Scan to join this quiz" width="240" height="240" />
             <span
               style={{
                 fontSize: 13,
@@ -834,7 +863,10 @@ function BuzzerView() {
     <FullBleed>
       <ConnectedTeams quiz={quiz} />
       <div className="question-enter stack" style={{ alignItems: 'center' }}>
-        <span className="pulse badge badge-danger" style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>
+        <span
+          className="pulse badge badge-danger"
+          style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}
+        >
           FIRST BUZZ
         </span>
         <h1
@@ -861,14 +893,21 @@ function BuzzerView() {
               }}
             >
               <span className="row gap-sm" style={{ alignItems: 'center', minWidth: 0 }}>
-                <span className={index === 0 ? 'projector-rank projector-rank--gold' : 'projector-rank'}>
+                <span
+                  className={index === 0 ? 'projector-rank projector-rank--gold' : 'projector-rank'}
+                >
                   #{index + 1}
                 </span>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
                   {teamById[entry.teamId]?.name}
                 </span>
               </span>
-              <span className="mono" style={{ color: 'var(--color-text-muted)', fontSize: 14, flexShrink: 0 }}>
+              <span
+                className="mono"
+                style={{ color: 'var(--color-text-muted)', fontSize: 14, flexShrink: 0 }}
+              >
                 +{(entry.time - firstBuzzTime).toFixed(0)}ms
               </span>
             </div>
@@ -1007,7 +1046,10 @@ function TeamAnswersView() {
 
   return (
     <FullBleed>
-      <div className="question-enter stack" style={{ width: 'min(900px, 100%)', textAlign: 'left' }}>
+      <div
+        className="question-enter stack"
+        style={{ width: 'min(900px, 100%)', textAlign: 'left' }}
+      >
         <div>
           <span className="badge mono" style={{ fontSize: 14, fontWeight: 600 }}>
             TEAM ANSWERS
@@ -1015,7 +1057,9 @@ function TeamAnswersView() {
           <h1 style={{ fontSize: 42, marginTop: 10, fontFamily: 'var(--font-display)' }}>
             Submitted answers
           </h1>
-          <p style={{ color: 'var(--color-text-muted)' }}>Question {quiz.currentQuestionIndex + 1}</p>
+          <p style={{ color: 'var(--color-text-muted)' }}>
+            Question {quiz.currentQuestionIndex + 1}
+          </p>
         </div>
         {answers.length === 0 ? (
           <div

@@ -8,8 +8,10 @@ import Button from '../common/Button.jsx';
 const windowControls = typeof window !== 'undefined' ? window.qnahutWindowControls : undefined;
 
 export default function TopBar() {
-  const { quiz, reset } = useQuiz();
-  const { setView } = useNavigation();
+  const { quiz, role, reset } = useQuiz();
+  const { view, setView } = useNavigation();
+  // Team phones and the remote get the brand only: nothing that changes the quiz.
+  const isGuest = view === VIEWS.JOIN || view === VIEWS.TEAM || view === VIEWS.REMOTE;
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -19,10 +21,15 @@ export default function TopBar() {
   }, []);
 
   function handleLogoClick() {
-    setView(quiz ? VIEWS.HOST : VIEWS.LANDING);
+    if (view === VIEWS.TEAM || view === VIEWS.REMOTE) return;
+    setView(quiz && role === 'host' ? VIEWS.HOST : VIEWS.LANDING);
   }
 
   function handleExit() {
+    const confirmed = window.confirm(
+      'Exit this quiz? Teams will be left waiting. Export a package first if you want to reopen it.',
+    );
+    if (!confirmed) return;
     reset();
     setView(VIEWS.LANDING);
   }
@@ -56,8 +63,8 @@ export default function TopBar() {
       </button>
 
       <div className="row gap-md topbar-actions">
-        <ThemeControls />
-        {quiz && (
+        {!isGuest && <ThemeControls />}
+        {!isGuest && role === 'host' && quiz && (
           <Button variant="ghost" onClick={handleExit}>
             Exit quiz
           </Button>
@@ -80,7 +87,11 @@ export default function TopBar() {
               title={maximized ? 'Restore' : 'Maximize'}
               aria-label={maximized ? 'Restore' : 'Maximize'}
             >
-              {maximized ? <Copy size={14} aria-hidden="true" /> : <Square size={13} aria-hidden="true" />}
+              {maximized ? (
+                <Copy size={14} aria-hidden="true" />
+              ) : (
+                <Square size={13} aria-hidden="true" />
+              )}
             </button>
             <button
               type="button"

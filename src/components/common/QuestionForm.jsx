@@ -25,8 +25,8 @@ const TYPE_GROUPS = [
  * order — a scored question, or a non-scored slide (round header / info).
  * Pass `question` to edit in place, or omit it to create a new one.
  */
-export default function QuestionForm({ question, onSave, onCancel }) {
-  const [form, setForm] = useState(question || createQuestion());
+export default function QuestionForm({ question, defaultTimer = 30, onSave, onCancel }) {
+  const [form, setForm] = useState(() => question || createQuestion({ timer: defaultTimer }));
   const isSlide = SLIDE_TYPES.includes(form.type);
   const needsMedia = ['image', 'video', 'image-only', 'video-only', 'image-slide'].includes(
     form.type,
@@ -40,11 +40,14 @@ export default function QuestionForm({ question, onSave, onCancel }) {
   }
 
   function handleTypeChange(type) {
-    patch({ type, isSlide: SLIDE_TYPES.includes(type) });
+    const kind = (value) => (value.startsWith('video') ? 'video' : 'image');
+    // A picture can't stay attached to a video question, or the reverse.
+    const media = kind(type) === kind(form.type) ? {} : { mediaData: null, mediaLabel: '' };
+    patch({ type, isSlide: SLIDE_TYPES.includes(type), ...media });
   }
 
   function handleSave() {
-    onSave({ ...form, isSlide });
+    onSave({ ...form, isSlide, timer: form.timer > 0 ? Math.round(form.timer) : defaultTimer });
   }
 
   const canSave = isImageSlide
@@ -208,8 +211,9 @@ export default function QuestionForm({ question, onSave, onCancel }) {
               <input
                 id="q-timer"
                 type="number"
+                min={1}
                 className="input"
-                value={form.timer}
+                value={form.timer || ''}
                 onChange={(e) => patch({ timer: Number(e.target.value) })}
               />
             </div>

@@ -4,6 +4,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A 4 minute film on the website that shows a whole quiz on all its screens, with a voice
+  and subtitles.
+
 ### Removed
 
 - The Surprise me button, from the theme window and the website.

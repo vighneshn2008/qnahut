@@ -7,6 +7,7 @@ import Story from '../src/components/landing/Story.jsx';
 import { DEFAULT_THEME, FONT_SETS } from '../src/data/defaultTheme.js';
 import { themeToCssVars } from '../src/utils/theme.js';
 import Downloads from './Downloads.jsx';
+import Film from './Film.jsx';
 import FromSlides from './FromSlides.jsx';
 import HardwareBuzzer from './HardwareBuzzer.jsx';
 import JoinDialog from './JoinDialog.jsx';
@@ -149,6 +150,7 @@ export default function Site() {
           <span>QNAHUT</span>
         </a>
         <nav aria-label="On this page">
+          <a href="#watch">Watch</a>
           <a href="#play">Play a round</a>
           <a href="#show">The show</a>
           <a href="#start">Get started</a>
@@ -168,6 +170,7 @@ export default function Site() {
         logo={logo}
       >
         <div className="site-body" ref={bodyRef}>
+          <Film />
           <PlayRound />
           <Show pictures={pictures} />
           <Steps />

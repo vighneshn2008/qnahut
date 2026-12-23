@@ -111,6 +111,28 @@ html {
   margin-top: 24px;
 }
 
+/* ---- The film ---- */
+.site-film {
+  padding-top: clamp(80px, 7vw, 104px);
+  padding-bottom: clamp(32px, 4vw, 56px);
+  text-align: center;
+}
+
+.landing .site-film h2 {
+  font-size: clamp(30px, 3.8vw, 56px);
+}
+
+/* As wide as it can be while the title and the whole picture fit on one screen. */
+.site-film video {
+  display: block;
+  width: 100%;
+  max-width: clamp(320px, calc((100vh - 280px) * 16 / 9), 1320px);
+  height: auto;
+  margin: clamp(24px, 2.6vw, 40px) auto 0;
+  border-radius: clamp(12px, 1.6vw, 26px);
+  background: #05060c;
+}
+
 /* ---- Play a round ---- */
 .site-play {
   position: relative;

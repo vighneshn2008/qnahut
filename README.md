@@ -67,9 +67,8 @@ your Wi-Fi.
   projector screen, per-team phones with a thumb-sized buzzer, and a phone
   remote control for the host. All of them stay in sync in real time.
 - **Zero setup** — no env vars, no cloud accounts, no databases. `npm install` + run.
-- **Millisecond-fair buzzing** — buzzes are timestamped by the server (or the
-  host device), never by the phone's own clock, so the first press wins even
-  on flaky Wi-Fi.
+- **Fair buzzing** — the server orders and timestamps buzzes, never the phone's
+  own clock, so the first press to reach it wins.
 - **Per-team buzzer lock** — once a team buzzes, their button locks until the
   host resets the buzzer; optionally let multiple teams buzz per question.
 - **Rich question types** — text, image, video, image-only, video-only, and
@@ -84,6 +83,7 @@ your Wi-Fi.
   custom logo, custom buzzer sound, and font presets — exported with the quiz.
 - **Quiz packages** — export everything (questions, slides, settings, theme,
   and every uploaded image/video) as one `.zip` to back up or move servers.
+- **Cheat-resistant** — team phones never receive questions, answers or codes.
 - **Real-time everywhere** — devices sync over WebSocket + a tiny built-in HTTP
   server; multiple quizzes can run from one server at once (unique quiz IDs).
 - **Built-in demo** — a fully populated 80-question / 8-round sample quiz you
@@ -98,14 +98,13 @@ your Wi-Fi.
 - **React 18 + Redux Toolkit** — all UI lives in one SPA with a shared state store.
 - **Vite 5** — dev server and production build. A small dev-only plugin serves
   the sync endpoints.
-- **`ws` (WebSocket) + native HTTP** — real-time state sync across the LAN.
+- **`ws` (WebSocket) + native HTTP** — the room server in `server/`.
 - **`qrcode`** — QR codes for team join and phone remote links.
 - **`jszip`** — quiz package export/import as `.zip`.
 - **Electron + electron-builder** — optional desktop app / installer.
-- **BroadcastChannel** — instant sync between windows on the same machine.
 
-No backend database and no sign-ups: quiz state lives in localStorage on the
-host device and is pushed to the room over the wire.
+No backend database and no sign-ups: the quiz is saved in the host browser
+(IndexedDB) and pushed to the room over the wire.
 
 ---
 
@@ -126,7 +125,7 @@ npm install
 npm run dev
 ```
 
-This starts the Vite dev server (default `http://localhost:5173` — use
+This starts the Vite dev server (default `http://localhost:3000` — use
 `--port` to change it). Open it on the laptop controlling the quiz. Phones and
 the projector join through the share links/QR codes shown in the host's
 dashboard — the app auto-detects the machine's LAN address, so everything
@@ -140,8 +139,8 @@ npm run desktop:dev   # dev mode: Vite + Electron with the sync server embedded
 npm run desktop:dist  # produce a Windows installer (electron-builder, NSIS)
 ```
 
-When running as the desktop app, the embedded server listens on
-`http://127.0.0.1:3000` by default (`QNAHUT_PORT` to override).
+When running as the desktop app, the embedded server listens on port 3000
+(`QNAHUT_PORT` to override).
 
 ---
 
@@ -160,7 +159,7 @@ Start a new quiz from the landing page. The wizard walks you through:
 
 ![Wizard](docs/screenshots/02-wizard.png)
 
-### Host dashboard (`/quiz`, `?view=projector` for the mirror URL)
+### Host dashboard (`/quiz`)
 
 ![Host dashboard](docs/screenshots/03-host-dashboard.png)
 
@@ -169,10 +168,11 @@ Start a new quiz from the landing page. The wizard walks you through:
 | **Main panel** | Current question, media, timer controls (Start / Pause / Reset), next / previous question, **reveal answer**. |
 | **Scoring panel** | One-tap scoring per team for the current question, a custom score field, and **Undo last**. |
 | **Sidebar** | Per-question status, current index, team list with connection dots. |
-| **Share panel** | LAN address + QR for the join page, the projector link, and the phone remote link. |
+| **Share panel** | LAN address + QR for the join page, and the team codes. |
+| **Projector view** | Choose what the big screen shows, and open the projector window. |
 | **Manage running order** | Add, edit, delete, duplicate, or reorder questions and slides. |
 | **Settings** | Modes (leaderboard, buzzer, text-answer, multiple buzzes, projector widgets), theme, logo, timer default, quiz package export/import. |
-| **Remote panel** | QR link to open the phone remote. Everything is protected by the quiz's host password. |
+| **Remote panel** | QR link to open the phone remote, which asks for the host password. |
 
 **Keyboard shortcuts** (host dashboard):
 
@@ -186,7 +186,7 @@ Start a new quiz from the landing page. The wizard walks you through:
 
 ### The projector
 
-Open the projector link (from the Share panel) on the big screen. It's
+Use **Open in new window** on the dashboard and drag it to the big screen. It's
 chrome-free and built for large displays, always mirroring what the host has
 selected. It can show:
 
@@ -208,13 +208,12 @@ selected. It can show:
 ![Team join](docs/screenshots/11-team-join.png)
 
 Teams open the link (or scan the QR) from the Share panel and type their
-4-digit code on `/join` — no account, no sign-up. They land on `/team`:
+4-digit code (or email) on `/join` — no account, no sign-up. They land on `/team`:
 
 - A large, thumb-sized **BUZZ** button; the button locks once the team buzzes
   (`YOU BUZZED FIRST` / `BUZZER LOCKED` / `TOO LATE`).
 - In text-answer mode, a text field replaces the buzzer button.
-- Reconnecting after a dropped connection restores the team's identity as long
-  as the same browser tab/session is used.
+- A phone that drops off reconnects by itself, and stays joined after a reload.
 
 ![Team buzzer](docs/screenshots/09-team-buzzer.png)
 
@@ -315,7 +314,7 @@ npm run demo:package
 The app ships fully seeded — open it instantly to try every feature:
 
 - **Quiz ID:** `demo`
-- **Host:** open `/quiz?demo=1` (auto-fills the host token)
+- **Host:** choose **Try the demo** on the landing page (no password)
 - **Team codes:** `1001` Team Alpha · `1002` Team Nova · `1003` Team Vector · `1004` Team Omega
 - **Projector/team/remote:** use the share links from the dashboard
 - **Content:** 80 questions across 8 rounds (text, image, video-only, HTML, …)
@@ -328,30 +327,31 @@ The app ships fully seeded — open it instantly to try every feature:
 ```
 Host machine
   └─ the app (Vite dev server, or Electron desktop)
-       └─ tiny built-in server (HTTP + WebSocket)
-              ├─ /__qnahut-host        → advertises the LAN address
-              ├─ /__qnahut-active      → list of live quizzes
-              ├─ /__qnahut-quiz/:id    → snapshot hydration for late joiners
-              └─ /__qnahut-ws          → real-time state channel
+       └─ room server (server/, HTTP + WebSocket)
+              ├─ /__qnahut-host        → the LAN address
+              ├─ /__qnahut-active      → id and name of the running quiz
+              ├─ /__qnahut-quiz/:id    → the host publishes changes here
+              ├─ /__qnahut-join        → team code → team key
+              ├─ /__qnahut-login       → host password → host key (remote)
+              └─ /__qnahut-ws          → live updates, buzzes and answers
                      │
-                     ├─ Host dashboard (the source of truth)
-                     ├─ Projector mirror(s)   (open the ?view=projector URL)
-                     ├─ Team phones           (/join → /team)
-                     └─ Phone remote          (/remote · password protected)
+                     ├─ Host dashboard and phone remote (read + write)
+                     ├─ Projector                        (read only)
+                     └─ Team phones                      (own team only; buzz)
 ```
 
-- The host keeps the authoritative quiz state in memory + localStorage and
-  pushes snapshots out over a WebSocket channel.
-- Windows on the same machine also sync instantly via **BroadcastChannel**,
-  with a WebSocket tap merged in for LAN devices.
-- Receivers derive the display from absolute timestamps (e.g. the timer counts
-  down from a deadline, never from a stored "remaining" value) so laggy or
-  stale connections can't show a different clock.
-- Buzzer events are stamped by the server to stay fair, then merged from the
-  WebSocket tap. The projector deep-links with a token so random visitors can't
-  connect.
-- A quiz stays unique via its **quiz ID** — you can host several different
-  quizzes from one server and each keeps its own teams, scores, and projector.
+- The host browser saves the quiz and publishes each change. A write based on an
+  out-of-date copy is refused, so the dashboard and remote cannot silently undo
+  each other.
+- The buzzer lives on the server, which sets the order and the timestamps.
+- Timers are shared as a deadline on the server's clock.
+- Several quizzes can run on one server, each with its own keys.
+
+### Security notes
+
+Traffic is plain HTTP, so use it on a network you trust. A quiz can only be
+started from the computer running the server. Custom HTML questions can run
+scripts with the host's access: only import packages from people you trust.
 
 ---
 
@@ -360,31 +360,22 @@ Host machine
 ```
 qnahut/
 ├── package.json
-├── vite.config.js              # dev server + sync plugin (HTTP + WebSocket)
+├── vite.config.js              # dev and preview server, mounts the room server
+├── server/                     # room server: roles, sync, buzzer
 ├── electron/
-│   ├── main.cjs                # desktop shell + embedded sync server (port 3000)
+│   ├── main.cjs                # desktop shell, runs the room server
 │   └── preload.cjs             # frameless window controls bridge
+├── test/                       # node --test
 ├── scripts/
 │   └── make-demo-package.mjs   # demo quiz → .zip package
 ├── docs/screenshots/           # README screenshots
-├── demo/                       # build output of the demo quiz package
 └── src/
-    ├── main.jsx                # entry → App
-    ├── App.jsx                 # routes / landing / host / projector / team / remote
-    ├── contexts/               # QuizContext, NavigationContext, ThemeContext
-    ├── store/                  # Redux store
-    ├── utils/                  # sync (ws + BroadcastChannel), quizPackage, quizFactory, theme
-    ├── data/                   # demoQuiz.js, defaultTheme.js
-    ├── hooks/                  # useHostShortcuts, etc.
-    └── components/
-        ├── common/             # Button, Modal, Panel, MediaUpload, QuestionForm…
-        ├── landing/            # Landing page
-        ├── wizard/             # Basics → Teams → Running order → Review
-        ├── host/               # HostDashboard + MainPanel/ScoringPanel/Sidebar/
-        │                       # SharePanel/QuestionManager/SettingsPanel/RemotePanel
-        ├── projector/          # Projector + per-view widgets
-        ├── team/               # /join and /team screens
-        └── remote/             # RemoteControl
+    ├── context/                # quiz, navigation and theme providers
+    ├── state/, store/          # reducer and Redux store
+    ├── utils/                  # sync, storage, packages, theme
+    ├── data/                   # demo quiz and themes
+    ├── hooks/                  # shortcuts, timer tick
+    └── components/             # landing, wizard, host, projector, join, team, remote
 ```
 
 ---
@@ -399,6 +390,7 @@ qnahut/
 | `npm run desktop` | `build` then launch the Electron app |
 | `npm run desktop:dev` | Vite + Electron together (hot, with embedded server) |
 | `npm run desktop:dist` | Build a Windows installer (`release/`) |
+| `npm test` | Server, reducer and package tests |
 | `npm run demo:package` | Write the demo quiz as a `.zip` package |
 | `npm run lint` | ESLint (warnings fail) |
 | `npm run format` | Prettier write |

@@ -22,7 +22,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - The theme builder is new: live preview, Surprise me, and a warning with a fix
   when text can't be read. The default look is now Midnight.
-- The lightning bolt logo is redrawn, bolder and with a black border.
+- The lightning bolt logo is redrawn, with sharp facets and a black border.
 - The demo is The Great India Quiz, opened from an ordinary quiz package.
 - HTML questions run in a sandbox. Pages that reached into the app itself must
   use the `qnahut` link instead.

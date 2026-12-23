@@ -89,7 +89,7 @@ export function createDemoQuiz() {
     type: 'html',
     text: 'The script on this HTML slide reveals the answer itself after a countdown.',
     htmlContent:
-      '<div style="text-align:center"><h2>Which prime number comes after 11?</h2><p style="font-size:72px;font-weight:800">&#63;</p><script>var el=document.querySelector("p");var n=3;var t=setInterval(function(){if(n===0){el.textContent="13";clearInterval(t);}else{el.textContent=n;n-=1;}},700);</script></div>',
+      '<div style="text-align:center"><h2>Which prime number comes after 11?</h2><p style="font-size:72px;font-weight:800">&#63;</p><script>var el=document.currentScript.parentNode.querySelector("p");var n=3;var t=setInterval(function(){if(n===0){el.textContent="13";clearInterval(t);}else{el.textContent=n;n-=1;}},700);</script></div>',
     answer: '13',
     timer: 25,
     pointsCorrect: 10,
@@ -202,7 +202,7 @@ export function createDemoQuiz() {
       timer: 20,
       tiebreaker: i === 2,
       pointsCorrect: points,
-      pointsWrong: -points / 2,
+      pointsWrong: -Math.round(points / 2),
       allowPartial: false,
       hideAfterTimer: i === 8,
     }, 5, 'Tricky Traps'),
@@ -255,14 +255,14 @@ export function createDemoQuiz() {
       type: i % 4 === 0 ? 'html' : 'text',
       htmlContent:
         i % 4 === 0
-          ? `<div style="text-align:center"><h2>${text}</h2><script>(function(){var b=document.createElement("button");b.textContent="Tap for hint";b.style.cssText="margin-top:14px;padding:10px 18px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:16px;cursor:pointer";b.onclick=function(){b.textContent="⭐ Short & sweet"};document.body.appendChild(b);})();</script></div>`
+          ? `<div style="text-align:center"><h2>${text}</h2><script>(function(){var host=document.currentScript.parentNode;var b=document.createElement("button");b.textContent="Tap for hint";b.style.cssText="margin-top:14px;padding:10px 18px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:16px;cursor:pointer";b.onclick=function(){b.textContent="⭐ Short & sweet"};host.appendChild(b);})();</script></div>`
           : '',
       text,
       answer,
       timer: 15,
       tiebreaker,
       pointsCorrect: points,
-      pointsWrong: -points / 3,
+      pointsWrong: -Math.round(points / 3),
       allowPartial: true,
       pointsPartial: Math.round(points / 2),
       hideAfterTimer: i === 8,
@@ -303,7 +303,7 @@ export function createDemoQuiz() {
       timer: i % 3 === 0 ? 15 : 25,
       tiebreaker,
       pointsCorrect: points,
-      pointsWrong: points ? -points / 2 : 0,
+      pointsWrong: points ? -Math.round(points / 2) : 0,
       allowPartial: !(i % 2),
       pointsPartial: points ? Math.round(points / 2) : 0,
       fullscreenMedia: i === 6,
@@ -322,7 +322,7 @@ export function createDemoQuiz() {
       createTeam('Team Nova', '1002'),
       createTeam('Team Vector', '1003'),
       createTeam('Team Omega', '1004'),
-    ].map((t) => ({ ...t, connected: true })),
+    ],
     modes: {
       leaderboard: true,
       buzzer: true,

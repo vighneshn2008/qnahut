@@ -1,5 +1,19 @@
 import JSZip from 'jszip';
 import { DEFAULT_THEME } from '../data/defaultTheme.js';
+import { createEmptyQuiz } from './quizFactory.js';
+import { uid } from './id.js';
+
+const MIME_TYPES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+};
 
 let pendingImportedQuiz = null;
 
@@ -46,6 +60,15 @@ function isRemoteUrl(value) {
 export async function exportQuizPackage(quiz, theme) {
   const zip = new JSZip();
   const media = zip.folder('media');
+  // Packages get shared, so secrets and live-session details stay behind.
+  const {
+    hostPassword: _password,
+    accessToken: _token,
+    syncRevision: _revision,
+    buzzerEpoch: _epoch,
+    buzzer: _buzzer,
+    ...shareable
+  } = quiz;
 
   const questions = quiz.questions.map((q) => {
     const clean = { ...q };
@@ -71,7 +94,7 @@ export async function exportQuizPackage(quiz, theme) {
   const manifest = {
     formatVersion: 1,
     exportedAt: new Date().toISOString(),
-    quiz: { ...quiz, questions, logoDataUrl, logoFile },
+    quiz: { ...shareable, questions, logoDataUrl, logoFile },
     theme: theme || DEFAULT_THEME,
   };
 
@@ -88,13 +111,11 @@ export async function exportQuizPackage(quiz, theme) {
   URL.revokeObjectURL(url);
 }
 
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Could not read media file from package.'));
-    reader.readAsDataURL(blob);
-  });
+/** Zip entries carry no MIME type, so it comes from the file extension. */
+async function entryToDataUrl(entry) {
+  const extension = entry.name.split('.').pop().toLowerCase();
+  const type = MIME_TYPES[extension] || 'application/octet-stream';
+  return `data:${type};base64,${await entry.async('base64')}`;
 }
 
 /** Reads a .zip package produced by exportQuizPackage and rehydrates it. */
@@ -122,9 +143,7 @@ export async function importQuizPackage(file) {
       if (!q.mediaFile || !zip) return q;
       const entry = zip.file(q.mediaFile);
       if (!entry) return q;
-      const blob = await entry.async('blob');
-      const mediaData = await blobToDataUrl(blob);
-      const clean = { ...q, mediaData };
+      const clean = { ...q, mediaData: await entryToDataUrl(entry) };
       delete clean.mediaFile;
       return clean;
     }),
@@ -133,13 +152,36 @@ export async function importQuizPackage(file) {
   let logoDataUrl = null;
   if (manifest.quiz.logoFile && zip) {
     const entry = zip.file(manifest.quiz.logoFile);
-    if (entry) logoDataUrl = await blobToDataUrl(await entry.async('blob'));
+    if (entry) logoDataUrl = await entryToDataUrl(entry);
   }
 
+  const empty = createEmptyQuiz();
+  const {
+    accessToken: _token,
+    syncRevision: _revision,
+    buzzerEpoch: _epoch,
+    logoFile: _logoFile,
+    ...imported
+  } = manifest.quiz;
+  const teams =
+    Array.isArray(imported.teams) && imported.teams.length > 0 ? imported.teams : empty.teams;
   const quiz = {
-    ...manifest.quiz,
+    ...empty,
+    ...imported,
+    // A new id, so an import never collides with a quiz already on the server.
+    id: uid('quiz'),
+    hostPassword: imported.hostPassword || '',
+    modes: { ...empty.modes, ...imported.modes },
+    teams: teams.map((team) => ({ ...team, score: Number(team.score) || 0, connected: false })),
+    scoreEvents: Array.isArray(imported.scoreEvents) ? imported.scoreEvents : [],
     questions,
-    logoDataUrl: manifest.quiz.logoDataUrl || logoDataUrl,
+    currentQuestionIndex: Math.max(
+      0,
+      Math.min(Number(imported.currentQuestionIndex) || 0, questions.length - 1),
+    ),
+    timer: empty.timer,
+    buzzer: empty.buzzer,
+    logoDataUrl: imported.logoDataUrl || logoDataUrl,
   };
 
   return {

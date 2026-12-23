@@ -27,6 +27,7 @@ export default function StepQuestions({ draft, updateDraft }) {
       <h2 style={{ fontSize: 18 }}>Running order</h2>
       <ItemList
         items={draft.questions}
+        defaultTimer={draft.modes.defaultTimer}
         onAdd={addItem}
         onUpdate={updateItem}
         onDelete={removeItem}

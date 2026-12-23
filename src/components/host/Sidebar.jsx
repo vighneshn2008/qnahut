@@ -1,44 +1,42 @@
+import { useState } from 'react';
 import { Trophy, Zap, RotateCcw, Wifi, WifiOff, Minus, Plus } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { createTeam } from '../../utils/quizFactory.js';
+import { createTeam, hasDuplicateTeamIdentifiers, uniqueTeamCode } from '../../utils/quizFactory.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
+import CommitInput from '../common/CommitInput.jsx';
 
 export default function Sidebar() {
   const { quiz, resetBuzzer, updateTeams } = useQuiz();
   const ranked = [...quiz.teams].sort((a, b) => b.score - a.score);
   const teamById = Object.fromEntries(quiz.teams.map((t) => [t.id, t]));
   const firstBuzzTime = quiz.buzzer.order[0]?.time;
+  const [teamError, setTeamError] = useState('');
 
   function handleAddTeam() {
     const nextName = `Team ${quiz.teams.length + 1}`;
-    updateTeams([...quiz.teams, createTeam(nextName)]);
+    updateTeams([...quiz.teams, createTeam(nextName, uniqueTeamCode(quiz.teams))]);
   }
 
-  function handleRenameTeam(teamId, name) {
-    updateTeams(
-      quiz.teams.map((team) =>
-        team.id === teamId ? { ...team, name: name.trim() || team.name } : team,
-      ),
+  /** Returns false, leaving the old value, if the change isn't allowed. */
+  function changeTeam(teamId, field, value) {
+    if (!value && field !== 'email') return false;
+    const teams = quiz.teams.map((team) =>
+      team.id === teamId ? { ...team, [field]: value } : team,
     );
-  }
-
-  function handleUpdateTeamCode(teamId, code) {
-    updateTeams(
-      quiz.teams.map((team) =>
-        team.id === teamId ? { ...team, code: code.trim() || team.code } : team,
-      ),
-    );
-  }
-
-  function handleUpdateTeamEmail(teamId, email) {
-    updateTeams(
-      quiz.teams.map((team) => (team.id === teamId ? { ...team, email: email.trim() } : team)),
-    );
+    if (hasDuplicateTeamIdentifiers(teams)) {
+      setTeamError('Another team already uses that code or email.');
+      return false;
+    }
+    setTeamError('');
+    updateTeams(teams);
+    return true;
   }
 
   function handleRemoveTeam(teamId) {
     if (quiz.teams.length <= 1) return;
+    const team = quiz.teams.find((candidate) => candidate.id === teamId);
+    if (!window.confirm(`Remove ${team.name}? Its score will be lost.`)) return;
     // UPDATE_TEAMS in the reducer also prunes this team's buzzer order entry
     // and any text answer, so a single dispatch keeps every slice in sync.
     updateTeams(quiz.teams.filter((team) => team.id !== teamId));
@@ -130,6 +128,11 @@ export default function Sidebar() {
           </div>
         }
       >
+        {teamError && (
+          <p role="alert" style={{ color: 'var(--color-accent-secondary)', fontSize: 12 }}>
+            {teamError}
+          </p>
+        )}
         <ul className="stack gap-xs" style={{ listStyle: 'none', padding: 0 }}>
           {quiz.teams.map((team) => (
             <li
@@ -138,10 +141,10 @@ export default function Sidebar() {
               style={{ paddingBottom: 8, borderBottom: '1px solid var(--color-border)' }}
             >
               <div className="row gap-sm" style={{ alignItems: 'center' }}>
-                <input
+                <CommitInput
                   className="input"
                   value={team.name}
-                  onChange={(event) => handleRenameTeam(team.id, event.target.value)}
+                  onCommit={(value) => changeTeam(team.id, 'name', value)}
                   aria-label={`Rename ${team.name}`}
                   style={{ minWidth: 0, flex: 1 }}
                 />
@@ -168,18 +171,18 @@ export default function Sidebar() {
                 </div>
               </div>
               <div className="row gap-sm">
-                <input
+                <CommitInput
                   className="input mono"
                   value={team.code}
-                  onChange={(event) => handleUpdateTeamCode(team.id, event.target.value)}
+                  onCommit={(value) => changeTeam(team.id, 'code', value)}
                   aria-label={`Team code for ${team.name}`}
                   style={{ maxWidth: 96, textAlign: 'center', letterSpacing: 2 }}
                 />
-                <input
+                <CommitInput
                   className="input"
                   type="email"
                   value={team.email || ''}
-                  onChange={(event) => handleUpdateTeamEmail(team.id, event.target.value)}
+                  onCommit={(value) => changeTeam(team.id, 'email', value)}
                   placeholder="team@email.com"
                   style={{ flex: 1 }}
                 />

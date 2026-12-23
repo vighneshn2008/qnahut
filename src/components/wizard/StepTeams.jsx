@@ -1,13 +1,13 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
-import { createTeam, hasDuplicateTeamIdentifiers } from '../../utils/quizFactory.js';
+import { createTeam, teamsProblem, uniqueTeamCode } from '../../utils/quizFactory.js';
 import Button from '../common/Button.jsx';
 
 export default function StepTeams({ draft, updateDraft }) {
-  const hasDuplicateTeams = hasDuplicateTeamIdentifiers(draft.teams);
+  const problem = teamsProblem(draft.teams);
 
   function setTeamCount(count) {
     const teams = [...draft.teams];
-    while (teams.length < count) teams.push(createTeam(`Team ${teams.length + 1}`));
+    while (teams.length < count) teams.push(createTeam(`Team ${teams.length + 1}`, uniqueTeamCode(teams)));
     while (teams.length > Math.max(2, count)) teams.pop();
     updateDraft({ teams });
   }
@@ -101,10 +101,8 @@ export default function StepTeams({ draft, updateDraft }) {
           </div>
         ))}
       </div>
-      {hasDuplicateTeams && (
-        <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13 }}>
-          Team codes and email addresses must be unique.
-        </p>
+      {problem && (
+        <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13 }}>{problem}</p>
       )}
     </div>
   );

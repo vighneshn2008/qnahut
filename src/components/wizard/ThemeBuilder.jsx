@@ -183,6 +183,9 @@ Use a cohesive palette, readable contrast, and a matching Unsplash background im
           <option value="6px">Compact</option>
           <option value="10px">Soft</option>
           <option value="16px">Rounded</option>
+          {!['0px', '6px', '10px', '16px'].includes(draft.radius) && (
+            <option value={draft.radius}>{draft.radius}</option>
+          )}
         </select>
       </div>
 

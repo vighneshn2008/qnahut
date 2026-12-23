@@ -16,13 +16,17 @@ import Panel from '../common/Panel.jsx';
 const PROJECTOR_VIEWS = ['question', 'timer', 'buzzer', 'leaderboard', 'answers'];
 
 export default function HostDashboard() {
-  const { quiz, setProjectorView } = useQuiz();
+  const { quiz, role, syncError, online, setProjectorView, resumeHost } = useQuiz();
   const [showQuestionManager, setShowQuestionManager] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  useHostShortcuts();
+  useHostShortcuts(isAuthenticated && !showQuestionManager && !showSettings);
+
+  useEffect(() => {
+    if (role !== 'host') resumeHost();
+  }, [role, resumeHost]);
 
   useEffect(() => {
     if (!quiz) return;
@@ -49,7 +53,7 @@ export default function HostDashboard() {
     setIsAuthenticated(true);
   }
 
-  if (!quiz) {
+  if (!quiz || role !== 'host') {
     return (
       <main className="container">
         <p>No quiz loaded yet. Go back and create one, or try the demo.</p>
@@ -90,6 +94,11 @@ export default function HostDashboard() {
   }
   return (
     <main className="container" style={{ maxWidth: 1280 }}>
+      {(syncError || !online) && (
+        <div role="alert" className="sync-banner">
+          {syncError || 'Reconnecting to the quiz server…'}
+        </div>
+      )}
       <div
         className="host-dashboard-grid"
         style={{
@@ -110,7 +119,7 @@ export default function HostDashboard() {
                 icon={Monitor}
                 onClick={() =>
                   window.open(
-                    buildProjectorUrl(quiz.id, quiz.accessToken),
+                    buildProjectorUrl(quiz.id),
                     '_blank',
                     'width=1440,height=900,minWidth=960,minHeight=640,resizable=yes,scrollbars=no',
                   )

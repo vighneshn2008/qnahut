@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useQuiz } from '../../context/QuizContext.jsx';
@@ -7,6 +7,7 @@ import Button from '../common/Button.jsx';
 
 export default function SharePanel() {
   const { quiz } = useQuiz();
+  const linkRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [shareOrigin, setShareOrigin] = useState(() =>
@@ -28,7 +29,7 @@ export default function SharePanel() {
     };
   }, []);
 
-  const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}&token=${encodeURIComponent(quiz.accessToken || '')}`;
+  const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}`;
 
   useEffect(() => {
     let active = true;
@@ -50,14 +51,17 @@ export default function SharePanel() {
     };
   }, [joinLink]);
 
-  function handleCopy() {
-    navigator.clipboard
-      ?.writeText(joinLink)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      })
-      .catch(() => {});
+  async function handleCopy() {
+    const input = linkRef.current;
+    try {
+      await navigator.clipboard.writeText(joinLink);
+    } catch {
+      // The clipboard API is missing on plain-http LAN addresses.
+      input?.select();
+      if (!document.execCommand('copy')) return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   return (
@@ -94,7 +98,7 @@ export default function SharePanel() {
       )}
 
       <div className="row gap-sm" style={{ marginBottom: 16 }}>
-        <input className="input mono" readOnly value={joinLink} style={{ fontSize: 12 }} />
+        <input ref={linkRef} className="input mono" readOnly value={joinLink} style={{ fontSize: 12 }} />
         <Button
           variant="ghost"
           className="btn-icon"

@@ -8,7 +8,7 @@ export function useTimerTick() {
 
   useEffect(() => {
     if (!running) return undefined;
-    const interval = setInterval(timerTick, 1000);
+    const interval = setInterval(timerTick, 250);
     return () => clearInterval(interval);
   }, [running, timerTick]);
 }

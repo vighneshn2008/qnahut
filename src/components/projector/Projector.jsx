@@ -7,12 +7,15 @@ import {
   Timer as TimerIcon,
   Maximize2,
   Minimize2,
+  X,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
+import { serverNow } from '../../utils/sync.js';
+import { timerSecondsLeft } from '../../state/quizReducer.js';
 
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
@@ -20,13 +23,7 @@ function formatTime(seconds) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-// Derive displayed countdown from the absolute deadline rather than the stored
-// `remaining` so every window (host and mirror) shows the same number and
-// stale persisted values can never cause the display to flip-flop.
-function timerSeconds(timer) {
-  if (timer?.endsAt) return Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
-  return Math.max(0, timer?.remaining ?? 0);
-}
+const timerSeconds = (timer) => timerSecondsLeft(timer, serverNow());
 
 let cachedBuzzAudio = null;
 
@@ -153,7 +150,7 @@ export default function Projector() {
   useEffect(() => () => window.clearTimeout(offlineTimeoutRef.current), []);
 
   if (!quiz) {
-    return <FullBleed>No quiz loaded.</FullBleed>;
+    return <FullBleed>Waiting for the host…</FullBleed>;
   }
 
   let view;
@@ -237,10 +234,22 @@ function FullscreenToggle() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      className="projector-fullscreen-toggle"
+    <>
+      {window.qnahutWindowControls && (
+        <button
+          type="button"
+          onClick={() => window.qnahutWindowControls.close()}
+          className="projector-fullscreen-toggle projector-close"
+          aria-label="Close window"
+          title="Close window"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={toggle}
+        className="projector-fullscreen-toggle"
       aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
       title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
     >
@@ -249,7 +258,8 @@ function FullscreenToggle() {
       ) : (
         <Maximize2 size={16} aria-hidden="true" />
       )}
-    </button>
+      </button>
+    </>
   );
 }
 
@@ -357,9 +367,11 @@ function QuestionView() {
     quiz.modes.hideQuestionAfterBuzz === true &&
     buzzer.order.length > 0 &&
     quiz.projectorQuestionRevealed !== true;
-  const hideQuestionAfterTimer = question.hideAfterTimer === true && timerSeconds(quiz.timer) === 0;
 
   if (!question) return <FullBleed>Waiting for the host to load a question…</FullBleed>;
+
+  const hideQuestionAfterTimer = question.hideAfterTimer === true && timerSeconds(quiz.timer) === 0;
+  const isHidden = hideQuestionAfterBuzz || hideQuestionAfterTimer;
 
   if (question.type === 'image-slide') {
     return (
@@ -416,7 +428,7 @@ function QuestionView() {
     );
   }
 
-  if (question.type === 'html' && question.fullscreenMedia) {
+  if (!isHidden && question.type === 'html' && question.fullscreenMedia) {
     return (
       <FullBleed>
         <HtmlBlock
@@ -432,7 +444,7 @@ function QuestionView() {
   const isVideoOnly = question.type === 'video-only';
   const hasMedia = ['image', 'video', 'image-only', 'video-only'].includes(question.type);
 
-  if (hasMedia && question.fullscreenMedia) {
+  if (!isHidden && hasMedia && question.fullscreenMedia) {
     return (
       <FullBleed>
         <div key={question.id} className="question-enter">
@@ -781,7 +793,7 @@ function BuzzerView() {
   }, []);
 
   useEffect(() => {
-    const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}&token=${encodeURIComponent(quiz.accessToken || '')}`;
+    const joinLink = `${shareOrigin}/join?quiz=${encodeURIComponent(quiz.id)}`;
     let active = true;
     QRCode.toDataURL(joinLink, {
       width: 280,
@@ -798,7 +810,7 @@ function BuzzerView() {
     return () => {
       active = false;
     };
-  }, [quiz.accessToken, quiz.id, shareOrigin]);
+  }, [quiz.id, shareOrigin]);
 
   if (buzzer.order.length === 0) {
     return (

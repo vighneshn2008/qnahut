@@ -1,4 +1,5 @@
 import { createQuestion, createSlide, createTeam } from '../utils/quizFactory.js';
+import { uid } from '../utils/id.js';
 
 const VIDEO_SAMPLE = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample';
 
@@ -310,7 +311,8 @@ export function createDemoQuiz() {
   });
 
   return {
-    id: 'demo',
+    // Unique per load, so two computers can each run their own demo.
+    id: uid('demo'),
     name: 'QNAHUT Demo — 80 Questions',
     description:
       'Eighty questions across eight rounds: text, HTML slides with live scripts, image rounds, video clips, negative marking, partial credit, tiebreakers, image slides and fast buzzer rounds.',

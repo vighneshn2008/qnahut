@@ -5,7 +5,7 @@ import { useQuiz } from '../context/QuizContext.jsx';
  * Space: start/pause timer · N: next question · P: previous question
  * B: reset buzzer · L: jump projector to the leaderboard
  */
-export function useHostShortcuts() {
+export function useHostShortcuts(enabled = true) {
   const {
     quiz,
     timerStart,
@@ -17,9 +17,12 @@ export function useHostShortcuts() {
   } = useQuiz();
 
   useEffect(() => {
-    if (!quiz) return undefined;
+    if (!enabled || !quiz) return undefined;
     function handleKeyDown(event) {
+      // Leave browser shortcuts (Ctrl+P, Ctrl+L…), typing and held keys alone.
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) return;
+      if (event.target.isContentEditable) return;
       switch (event.key.toLowerCase()) {
         case ' ':
           event.preventDefault();
@@ -43,5 +46,5 @@ export function useHostShortcuts() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [quiz, timerStart, timerPause, nextQuestion, prevQuestion, resetBuzzer, setProjectorView]);
+  }, [enabled, quiz, timerStart, timerPause, nextQuestion, prevQuestion, resetBuzzer, setProjectorView]);
 }

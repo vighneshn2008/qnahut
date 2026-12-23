@@ -192,6 +192,6 @@ laptop and a hall projector.
 - **Pictures and sounds** from web links need the internet on the day. A
   `data:` link works without it.
 - **Sound** may only start after someone has clicked once on the big screen.
-- **Saved state** can hold about 20,000 characters. Don't put pictures in it.
+- **saved state** can hold about 20,000 characters. Don't put pictures in it.
 - **Without** `qnahut`, `data-step`, `data-answer` or `data-host`, your HTML is
   shown the old way, inside the page itself. Questions you already have keep working.

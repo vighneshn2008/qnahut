@@ -2,7 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-23
+
+### Security
+
+- Updated `ws`, so a device on the network can no longer exhaust the server's memory.
 
 ### Added
 
@@ -17,6 +21,7 @@ This project follows [Semantic Versioning](https://semver.org/).
   an optional About team text.
 - The first player raises a hand when their team buzzes.
 - A theme's background picture hangs behind the teams.
+- A guide to building [physical buzzers](docs/physical-buzzers.md) with an ESP32.
 
 ### Changed
 
@@ -31,6 +36,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - Text beside a picture no longer spills off the board, and long team names fit
   on their tables.
+- The desktop app says what to do when a firewall or antivirus blocks its port.
 
 ## [1.1.0] - 2026-12-23
 

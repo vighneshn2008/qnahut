@@ -1,6 +1,9 @@
 import { isHex } from './colour.js';
 import { DEFAULT_EFFECTS, DEFAULT_THEME, EFFECT_OPTIONS } from '../data/defaultTheme.js';
 
+/** Saved themes may still carry what the default look used to be called. */
+const OLD_DEFAULT_NAMES = ['Studio Blue', 'Midnight Gold'];
+
 /** Keeps only known effect choices; anything else falls back to the default. */
 function mergeEffects(effects) {
   const merged = { ...DEFAULT_EFFECTS };
@@ -29,8 +32,9 @@ export function applyPreset(theme, preset) {
 export function mergeTheme(imported) {
   if (!imported || typeof imported !== 'object') return DEFAULT_THEME;
   return {
-    // The default look had another name before 1.2.
-    name: (imported.name !== 'Studio Blue' && imported.name) || DEFAULT_THEME.name,
+    name: OLD_DEFAULT_NAMES.includes(imported.name)
+      ? DEFAULT_THEME.name
+      : imported.name || DEFAULT_THEME.name,
     colors: mergeColors(imported.colors),
     fonts: { ...DEFAULT_THEME.fonts, ...(imported.fonts || {}) },
     radius: imported.radius || DEFAULT_THEME.radius,

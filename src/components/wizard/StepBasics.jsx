@@ -31,7 +31,6 @@ export default function StepBasics({ draft, updateDraft }) {
 
   return (
     <div className="stack gap-md">
-      <h2 style={{ fontSize: 18 }}>Basics</h2>
       <div>
         <label className="label" htmlFor="quiz-name">
           Quiz name
@@ -46,13 +45,13 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
       <div>
         <label className="label" htmlFor="quiz-description">
-          Description
+          Description (optional)
         </label>
         <textarea
           id="quiz-description"
           className="textarea"
           rows={3}
-          placeholder="A short description shown to teams before the quiz starts."
+          placeholder="Optional. A line about your quiz."
           value={draft.description}
           onChange={(e) => updateDraft({ description: e.target.value })}
         />
@@ -66,7 +65,7 @@ export default function StepBasics({ draft, updateDraft }) {
           id="host-password"
           className="input"
           type="password"
-          placeholder="Choose a password for the host dashboard"
+          placeholder="Only you use this, to open the quiz master’s desk"
           value={draft.hostPassword}
           onChange={(e) => updateDraft({ hostPassword: e.target.value })}
           autoComplete="new-password"
@@ -74,7 +73,7 @@ export default function StepBasics({ draft, updateDraft }) {
       </div>
 
       <div>
-        <label className="label">Quiz logo</label>
+        <label className="label">Quiz logo (optional)</label>
         <div className="row gap-sm">
           {draft.logoDataUrl && (
             <img

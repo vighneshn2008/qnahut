@@ -48,10 +48,10 @@ function readInitialDraft() {
 }
 
 const STEPS = [
-  { key: 'basics', label: 'Basics', Component: StepBasics },
-  { key: 'teams', label: 'Teams', Component: StepTeams },
-  { key: 'questions', label: 'Running order', Component: StepQuestions },
-  { key: 'review', label: 'Review', Component: StepReview },
+  { key: 'basics', label: 'Basics', title: 'Name your quiz', Component: StepBasics },
+  { key: 'teams', label: 'Teams', title: 'Who is playing?', Component: StepTeams },
+  { key: 'questions', label: 'Questions', title: 'Add your questions', Component: StepQuestions },
+  { key: 'review', label: 'Ready', title: 'Ready to go', Component: StepReview },
 ];
 
 export default function Wizard() {
@@ -70,7 +70,7 @@ export default function Wizard() {
     setDraft((prev) => ({ ...prev, ...patch }));
   }
 
-  const { Component } = STEPS[stepIndex];
+  const { Component, title } = STEPS[stepIndex];
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === STEPS.length - 1;
   const hasBasics = draft.name.trim().length > 0 && draft.hostPassword.trim().length > 0;
@@ -92,34 +92,34 @@ export default function Wizard() {
   }
 
   return (
-    <main className="container" style={{ maxWidth: 800 }}>
-      <ol
-        className="row gap-sm"
-        style={{ listStyle: 'none', padding: 0, marginBottom: 24, flexWrap: 'wrap' }}
-      >
+    <main className="wizard">
+      <ol className="wizard-steps">
         {STEPS.map((step, index) => (
           <li key={step.key}>
             <button
+              type="button"
               onClick={() => setStepIndex(index)}
-              className={`badge wizard-step ${index === stepIndex ? 'is-active' : ''}`}
+              className={index === stepIndex ? 'is-active' : index < stepIndex ? 'is-done' : ''}
+              aria-current={index === stepIndex ? 'step' : undefined}
             >
-              {index + 1}. {step.label}
+              <span>{index + 1}</span>
+              {step.label}
             </button>
           </li>
         ))}
       </ol>
 
-      <div key={stepIndex} className="panel view-fade-in">
+      <div key={stepIndex} className="panel wizard-panel view-fade-in">
+        <h1 className="page-title">{isLast && problem ? 'Almost there' : title}</h1>
         <Component draft={draft} updateDraft={updateDraft} />
+        {isLast && problem && (
+          <p role="alert" className="form-error" style={{ marginTop: 16 }}>
+            {problem}
+          </p>
+        )}
       </div>
 
-      {isLast && problem && (
-        <p style={{ color: 'var(--color-accent-secondary)', fontSize: 13, marginTop: 12 }}>
-          {problem}
-        </p>
-      )}
-
-      <div className="row" style={{ justifyContent: 'space-between', marginTop: 20 }}>
+      <div className="wizard-nav">
         <Button
           variant="ghost"
           onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
@@ -128,12 +128,18 @@ export default function Wizard() {
           Back
         </Button>
         {isLast ? (
-          <Button variant="primary" onClick={handleCreate} disabled={Boolean(problem)}>
+          <Button
+            variant="primary"
+            className="btn-big"
+            onClick={handleCreate}
+            disabled={Boolean(problem)}
+          >
             Create quiz
           </Button>
         ) : (
           <Button
             variant="primary"
+            className="btn-big"
             onClick={() => setStepIndex((i) => Math.min(STEPS.length - 1, i + 1))}
             disabled={!canProceed}
           >

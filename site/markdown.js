@@ -32,7 +32,8 @@ export function renderGuide(source) {
     renderer: {
       heading({ tokens, depth, text }) {
         const id = slug(text);
-        if (depth === 2) sections.push({ id, text });
+        if (depth === 2) sections.push({ id, text, parts: [] });
+        if (depth === 3) sections.at(-1)?.parts.push({ id, text });
         return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>`;
       },
       link({ href, tokens }) {
@@ -44,9 +45,13 @@ export function renderGuide(source) {
         const rows = token.rows.map((row) => cells(row, 'td')).join('');
         return `<div class="guide-table" tabindex="0"><table><thead>${cells(token.header, 'th')}</thead><tbody>${rows}</tbody></table></div>`;
       },
-      code({ text }) {
+      code({ text, lang }) {
         const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        return `<div class="guide-code"><button type="button" data-copy>Copy</button><pre tabindex="0"><code>${safe}</code></pre></div>`;
+        // ```html try: the page plays this one, in the space after it.
+        const canTry = /\btry\b/.test(lang || '');
+        const tryButton = canTry ? '<button type="button" data-try>Try it</button>' : '';
+        const place = canTry ? '<div class="guide-try"></div>' : '';
+        return `<div class="guide-code">${tryButton}<button type="button" data-copy>Copy</button><pre tabindex="0"><code>${safe}</code></pre></div>${place}`;
       },
     },
   });

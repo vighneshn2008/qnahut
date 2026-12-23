@@ -47,7 +47,7 @@ export default function HardwareBuzzer() {
         fontSize="38"
         fontWeight="800"
       >
-        Team 1
+        Team 3
       </text>
       {/* The button moves down when it's pressed */}
       <ellipse cx="216" cy="203" rx="98" ry="25" fill="#0b0b12" />

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Download, Smartphone, Star } from 'lucide-react';
+import { ArrowRight, Smartphone, Star } from 'lucide-react';
 import logo from '../public/logo.png';
 import Button from '../src/components/common/Button.jsx';
-import { Rise, RisingTitle } from '../src/components/common/Rise.jsx';
+import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import Story from '../src/components/landing/Story.jsx';
 import { DEFAULT_THEME, FONT_SETS } from '../src/data/defaultTheme.js';
 import { themeToCssVars } from '../src/utils/theme.js';
+import Downloads from './Downloads.jsx';
+import FromSlides from './FromSlides.jsx';
 import HardwareBuzzer from './HardwareBuzzer.jsx';
 import JoinDialog from './JoinDialog.jsx';
 import OwnQuestion from './OwnQuestion.jsx';
@@ -14,14 +16,13 @@ import PlayRound from './PlayRound.jsx';
 import Shot from './Shot.jsx';
 
 const REPO = 'https://github.com/vighneshn2008/qnahut';
-const DOWNLOAD = `${REPO}/releases/latest`;
 
 // The story above says what each does; these only show it.
 const PICTURES = [
   [
     'question',
     'A picture question on the projector',
-    'A picture question about a monument, with four teams at their desks below it',
+    'A picture question about a monument, with three teams at their desks below it',
   ],
   [
     'buzzed',
@@ -31,7 +32,7 @@ const PICTURES = [
   [
     'scores',
     'The podiums between questions',
-    'Four teams standing on podiums of different heights, with confetti under the winners',
+    'Three teams standing on podiums of different heights, with confetti under the winners',
   ],
   [
     'desk',
@@ -66,16 +67,25 @@ const QUESTIONS = [
     <>It connects again by itself, and the team is back where it was with its points.</>,
   ],
   [
-    'Why does Windows warn me about the installer?',
+    'What if two teams buzz at the same time?',
     <>
-      It isn’t signed with a paid certificate. Choose <strong>More info</strong>, then{' '}
-      <strong>Run anyway</strong>. All the code is <a href={REPO}>open to read</a>.
+      There is always one first team: the one whose buzz reaches the quiz computer first. The other
+      buzzers lock straight away.
+    </>,
+  ],
+  [
+    'Why does my computer warn me about QNAHUT?',
+    <>
+      It isn’t signed with a paid certificate. On Windows, choose <strong>More info</strong>, then{' '}
+      <strong>Run anyway</strong>. On a Mac, open <strong>System Settings</strong>, then{' '}
+      <strong>Privacy &amp; Security</strong>, and choose <strong>Open Anyway</strong>. All the code
+      is <a href={REPO}>open to read</a>.
     </>,
   ],
   [
     'Does it run on a Mac?',
     <>
-      The installer is for Windows. On a Mac or Linux you can run it from the{' '}
+      Yes, on both Intel and Apple chips. On Linux you can run it from the{' '}
       <a href={`${REPO}#readme`}>source code</a>. Teams can use any phone.
     </>,
   ],
@@ -108,11 +118,7 @@ export default function Site() {
     if (next.name !== OWN_THEME) setPictures(next.name);
   }
 
-  const download = (
-    <a key="download" className={`btn btn-big ${joinFirst ? '' : 'btn-primary'}`} href={DOWNLOAD}>
-      <Download size={20} aria-hidden="true" /> Download for Windows
-    </a>
-  );
+  const download = <Downloads key="download" quiet={joinFirst} />;
   const join = (
     <Button
       key="join"
@@ -168,6 +174,7 @@ export default function Site() {
           <OwnQuestion guide="guides/questions.html" />
           <OwnTheme theme={theme} setTheme={changeTheme} font={font} setFont={setFont} />
           <Hardware />
+          <FromSlides />
           <Faq />
           <Finale>{actions}</Finale>
         </div>
@@ -180,10 +187,10 @@ export default function Site() {
 function Show({ pictures }) {
   return (
     <section className="site-band site-show" id="show" aria-labelledby="show-title">
-      <RisingTitle id="show-title">What it looks like on the night</RisingTitle>
+      <PopTitle id="show-title">What it looks like on the night</PopTitle>
       <ul className="site-pictures">
         {PICTURES.map(([name, title, alt]) => (
-          <Rise as="li" key={name} className={`is-${name}`}>
+          <Pop as="li" key={name} className={`is-${name}`}>
             <Shot
               name={name}
               themeName={pictures}
@@ -191,7 +198,7 @@ function Show({ pictures }) {
               {...(name === 'phone-first' && { width: 430, height: 900 })}
             />
             <h3>{title}</h3>
-          </Rise>
+          </Pop>
         ))}
       </ul>
     </section>
@@ -201,13 +208,13 @@ function Show({ pictures }) {
 function Steps() {
   return (
     <section className="site-band site-steps" id="start" aria-labelledby="start-title">
-      <RisingTitle id="start-title">Four steps to the first question</RisingTitle>
+      <PopTitle id="start-title">Four steps to the first question</PopTitle>
       <ol>
         {STEPS.map(([title, text], index) => (
-          <Rise as="li" key={title} turn={index * 1.6}>
+          <Pop as="li" key={title} turn={index * 1.6}>
             <h3>{title}</h3>
             <p>{text}</p>
-          </Rise>
+          </Pop>
         ))}
       </ol>
     </section>
@@ -219,11 +226,11 @@ function Hardware() {
     <section className="site-band site-hardware" aria-labelledby="hardware-title">
       <HardwareBuzzer />
       <div>
-        <RisingTitle id="hardware-title">Want a button you can slam?</RisingTitle>
-        <Rise turn={2}>
+        <PopTitle id="hardware-title">Want a button you can slam?</PopTitle>
+        <Pop turn={2}>
           Connect any hardware over WebSocket. It joins on the same Wi-Fi and buzzes like any phone,
           and the guide shows every message it needs.
-        </Rise>
+        </Pop>
         <a className="btn btn-big" href="guides/hardware.html">
           Read the hardware guide <ArrowRight size={18} aria-hidden="true" />
         </a>
@@ -235,7 +242,7 @@ function Hardware() {
 function Faq() {
   return (
     <section className="site-band site-faq" aria-labelledby="faq-title">
-      <RisingTitle id="faq-title">FAQ</RisingTitle>
+      <PopTitle id="faq-title">FAQ</PopTitle>
       <div>
         {QUESTIONS.map(([title, answer], index) => (
           <details key={title} open={index === 0}>
@@ -252,7 +259,7 @@ function Finale({ children }) {
   return (
     <footer className="site-finale">
       <Spotlights />
-      <RisingTitle>The stage is yours</RisingTitle>
+      <PopTitle>The stage is yours</PopTitle>
       <div className="landing-actions">{children}</div>
       <p>
         QNAHUT is free and open source. <a href={REPO}>Code</a>

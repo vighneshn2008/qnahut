@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../src/components/common/Button.jsx';
-import { Rise, RisingTitle } from '../src/components/common/Rise.jsx';
+import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import { playBuzzerHit, playCorrect } from '../src/utils/sound.js';
 
 const ROUND = [
@@ -99,10 +99,10 @@ export default function PlayRound() {
   return (
     <section className="site-band site-play" id="play" aria-labelledby="play-title">
       <header>
-        <RisingTitle id="play-title">Go on, press it</RisingTitle>
-        <Rise turn={2}>
+        <PopTitle id="play-title">Go on, press it</PopTitle>
+        <Pop turn={2}>
           Three questions against two quick teams. Buzz first, then say your answer out loud.
-        </Rise>
+        </Pop>
       </header>
 
       <div className="play-stage" ref={stageRef}>

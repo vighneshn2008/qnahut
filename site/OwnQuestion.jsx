@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, RotateCcw } from 'lucide-react';
 import Button from '../src/components/common/Button.jsx';
-import { Rise, RisingTitle } from '../src/components/common/Rise.jsx';
+import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 
-// The example from docs/html-questions.md.
+// The example from docs/question-types.md.
 const HINTS = [
   ['It sleeps standing up', 30],
   ['It has a very long neck', 20],
@@ -67,11 +67,11 @@ export default function OwnQuestion({ guide }) {
         </pre>
       </div>
       <div>
-        <RisingTitle id="own-question-title">Want a question nobody has seen?</RisingTitle>
-        <Rise turn={2}>
+        <PopTitle id="own-question-title">Want a question nobody has seen?</PopTitle>
+        <Pop turn={2}>
           Build your own type in HTML, with hints, falling points and buttons only you can see. Not
-          a coder? Pick a ready-made game such as Connect or Rapid fire and fill in the boxes.
-        </Rise>
+          a coder? Fill in one of twenty ready-made games, such as a crossword or Rapid fire.
+        </Pop>
         <a className="btn btn-big" href={guide}>
           Read the question guide <ArrowRight size={18} aria-hidden="true" />
         </a>

@@ -1,6 +1,6 @@
 import { ArrowRight, Shuffle } from 'lucide-react';
 import Button from '../src/components/common/Button.jsx';
-import { Rise, RisingTitle } from '../src/components/common/Rise.jsx';
+import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import FontChoices from '../src/components/landing/FontChoices.jsx';
 import { mix, readableOn, shadesOf, surprisePalette } from '../src/utils/colour.js';
 
@@ -52,11 +52,11 @@ export default function OwnTheme({ theme, setTheme, font, setFont }) {
         </div>
       </div>
       <div>
-        <RisingTitle id="own-theme-title">Want it in your own colours?</RisingTitle>
-        <Rise turn={2}>
+        <PopTitle id="own-theme-title">Want it in your own colours?</PopTitle>
+        <Pop turn={2}>
           Make a theme for your school, your office or your pub. The app keeps every colour easy to
           read, and has corners, effects, a background picture and a buzzer sound to change too.
-        </Rise>
+        </Pop>
         <div className="own-colours" role="group" aria-label="Colours">
           {COLOURS.map(([key, label]) => (
             <label key={key}>

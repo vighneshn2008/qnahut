@@ -216,9 +216,7 @@ export default function RemoteControl() {
         <div className="remote-pad">
           <TimeBar quiz={quiz} />
           <div className="remote-timer">
-            <span className={`host-timer ${timer.remaining <= 5 ? 'is-critical' : ''}`}>
-              {formatTime(timer.remaining)}
-            </span>
+            <span className="host-timer">{formatTime(timer.remaining)}</span>
             <Button
               icon={timer.running ? Pause : Play}
               iconSize={22}

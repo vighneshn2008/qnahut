@@ -15,8 +15,10 @@ export function createBackdrop({ track, palette, mesh, scene }) {
     base: { value: palette.void },
     cloth: { value: palette.raised },
     light: { value: palette.primary },
-    second: { value: palette.secondary },
     white: { value: palette.text },
+    // The lamps at its foot: their colour, and how bright they are.
+    lamp: { value: palette.primary },
+    lit: { value: 0 },
     // A flash of lightning over the whole wall.
     flash: { value: 0 },
     flashColor: { value: new THREE.Color() },
@@ -41,8 +43,8 @@ export function createBackdrop({ track, palette, mesh, scene }) {
         }`,
       fragmentShader: `
         uniform int kind;
-        uniform float level, hung, wordsFrom, flash, clock;
-        uniform vec3 base, cloth, light, second, white, flashColor, pool;
+        uniform float level, hung, wordsFrom, flash, clock, lit;
+        uniform vec3 base, cloth, light, white, flashColor, pool, lamp;
         uniform sampler2D picture;
         uniform vec2 pictureSize;
         varying vec3 vPos;
@@ -58,7 +60,7 @@ export function createBackdrop({ track, palette, mesh, scene }) {
           return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
         }
 
-        // Curtains of soft colour that drift past each other.
+        // Soft veils of the main colour that drift past each other.
         vec3 aurora(vec2 p, float glow) {
           vec2 q = p * 0.13;
           float t = clock * 0.09;
@@ -66,8 +68,8 @@ export function createBackdrop({ track, palette, mesh, scene }) {
           float b = sin(q.x * 0.8 - t * 1.2 + sin(q.y * 1.2 + t) * 1.7 + 2.1);
           float c = sin(q.y * 1.5 + t * 0.9 + sin(q.x * 0.9 - t) * 1.6 + 4.0);
           vec3 color = cloth * (0.2 + 0.7 * smoothstep(-1.0, 1.0, a));
-          color += light * 0.17 * pow(max(0.0, b * 0.5 + 0.5), 3.0);
-          color += second * 0.13 * pow(max(0.0, c * 0.5 + 0.5), 3.0);
+          color += cloth * 0.7 * pow(max(0.0, b * 0.5 + 0.5), 3.0);
+          color = mix(color, light * 0.3, 0.55 * pow(max(0.0, c * 0.5 + 0.5), 4.0));
           return color * (0.3 + 0.9 * glow);
         }
 
@@ -84,7 +86,7 @@ export function createBackdrop({ track, palette, mesh, scene }) {
         vec3 stars(vec2 p, float glow) {
           vec2 q = p * 0.09;
           float cloud = sin(q.x * 1.3 + sin(q.y * 2.1) * 1.4 + clock * 0.03) * 0.5 + 0.5;
-          vec3 color = cloth * (0.12 + 0.5 * cloud * glow) + second * 0.05 * cloud * cloud * glow;
+          vec3 color = cloth * (0.12 + 0.6 * cloud * glow);
           for (int i = 0; i < 2; i++) {
             vec2 at = p * (i == 0 ? 1.1 : 2.3) + float(i) * 17.0;
             vec2 cell = floor(at);
@@ -97,8 +99,8 @@ export function createBackdrop({ track, palette, mesh, scene }) {
           return color;
         }
 
-        // A wall of lamps with waves of light running across it.
-        vec3 lamps(vec2 p, float glow) {
+        // A wall of dots with waves of light running across it.
+        vec3 dots(vec2 p, float glow) {
           vec2 at = p / 0.52;
           vec2 cell = floor(at);
           float r = length(fract(at) - 0.5);
@@ -112,12 +114,31 @@ export function createBackdrop({ track, palette, mesh, scene }) {
           return color;
         }
 
+        // How much the three lamps at the foot shine here.
+        float shone(vec2 p) {
+          if (lit < 0.01) return 0.0;
+          float part = 0.0;
+          for (int i = -1; i < 2; i++) {
+            float off = p.x - float(i) * 5.6;
+            float wide = 2.7 + p.y * 0.36;
+            part += exp(-off * off / (wide * wide)) * exp(-p.y * 0.17);
+          }
+          return min(1.0, part) * lit;
+        }
+
+        // They turn the wall into their own colour. shade is how much light it gives back.
+        vec3 washed(vec3 color, vec2 p, float shade) {
+          return color + (lamp * shade * level - min(color, vec3(0.3)) * 0.95) * shone(p);
+        }
+
         void main() {
           vec3 color;
           if (hung > 0.5) {
             // The theme's picture stands on the floor and mirrors past its edges.
             vec2 at = vec2(vPos.x, vPos.y) / pictureSize + vec2(0.5, 0.0);
             color = texture2D(picture, at).rgb * (0.3 + 0.7 * level);
+            float grey = dot(color, vec3(0.3, 0.59, 0.11));
+            color = mix(color, lamp * (0.03 + grey * 2.2), 0.62 * shone(vPos.xy));
             // Darker behind the words, so they read well over any picture.
             float up = vScreen.y / vScreen.w * 0.5 + 0.5;
             color = mix(color, base, 0.93 * smoothstep(wordsFrom, wordsFrom + 0.25, up));
@@ -129,8 +150,8 @@ export function createBackdrop({ track, palette, mesh, scene }) {
             else if (kind == 2) color = cloth * glow * 0.66;
             else if (kind == 3) color = rays(vPos.xy, glow);
             else if (kind == 4) color = stars(vPos.xy, glow);
-            else color = lamps(vPos.xy, glow);
-            color = base * 0.55 + (color + cloth * foot * 0.6) * level;
+            else color = dots(vPos.xy, glow);
+            color = washed(base * 0.55 + (color + cloth * foot * 0.6) * level, vPos.xy, 0.3);
             color += cloth * flash * (0.6 + 1.4 * glow);
             // Darker behind the words, unless it is a plain wall.
             float up = vScreen.y / vScreen.w * 0.5 + 0.5;
@@ -151,6 +172,7 @@ export function createBackdrop({ track, palette, mesh, scene }) {
             color += cloth * front * (0.07 + round01 * 1.05) * level;
             color += cloth * foot * (0.25 + 0.75 * front) * 1.15 * level;
             color += mix(cloth, light, 0.1) * sheen * (round01 * 0.5 + foot * 0.4) * level;
+            color = washed(color, vPos.xy, 0.05 + 0.6 * front);
             color += cloth * flash * (0.5 + 2.2 * front);
           }
           color += flashColor * flash * 0.035;

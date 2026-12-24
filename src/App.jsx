@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { ThemeProvider, useTheme } from './context/ThemeContext.jsx';
 import { QuizProvider, useQuiz } from './context/QuizContext.jsx';
 import { NavigationProvider, useNavigation, VIEWS } from './context/NavigationContext.jsx';
 import { usePageColour } from './hooks/usePageColour.js';
 import { useTimerTick } from './hooks/useTimerTick.js';
+import { setSounds } from './utils/sound.js';
 
 import Backdrop from './components/common/Backdrop.jsx';
 import TopBar from './components/layout/TopBar.jsx';
@@ -78,8 +80,9 @@ function ViewRouter() {
 
 function ThemedRoot() {
   const { cssVars, theme } = useTheme();
-  const { surface, entrance, buzzer, motion } = theme.effects;
+  const { surface, entrance, buzzer, motion, frame, sounds } = theme.effects;
   usePageColour(theme);
+  useEffect(() => setSounds(sounds), [sounds]);
   const { view } = useNavigation();
   const { isRemoteMirror } = useQuiz();
   const isFullBleed = view === VIEWS.PROJECTOR || isRemoteMirror;
@@ -92,6 +95,7 @@ function ThemedRoot() {
       data-entrance={entrance}
       data-buzzer={buzzer}
       data-motion={motion}
+      data-frame={frame}
     >
       {!isFullBleed && !has3dPage(view) && <Backdrop />}
       {!isFullBleed && <TopBar />}

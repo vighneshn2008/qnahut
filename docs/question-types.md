@@ -1186,7 +1186,6 @@ It starts with the names of your teams. Write a list of your own to change that.
     position: absolute;
     inset: 0;
     padding-top: 1.1rem;
-    color: #fff;
     font-weight: 700;
   }
   #winner {
@@ -1200,7 +1199,12 @@ It starts with the names of your teams. Write a list of your own to change that.
 
   const slice = 360 / names.length;
   const wheel = document.getElementById('wheel');
-  const colours = names.map((_, i) => `hsl(${(i * 360) / names.length} 60% 38%)`);
+  // Two tones by turns. The last of an odd number gets one in between.
+  const isLast = (i) => i % 2 === 0 && i === names.length - 1;
+  const colours = names.map((_, i) => {
+    if (isLast(i)) return 'color-mix(in srgb, var(--accent) 45%, var(--void))';
+    return i % 2 ? 'var(--raised)' : 'var(--accent)';
+  });
   wheel.style.background = `conic-gradient(${colours
     .map((colour, i) => `${colour} ${i * slice}deg ${(i + 1) * slice}deg`)
     .join(',')})`;
@@ -1208,6 +1212,7 @@ It starts with the names of your teams. Write a list of your own to change that.
     const label = document.createElement('span');
     label.textContent = name;
     label.style.transform = `rotate(${(i + 0.5) * slice}deg)`;
+    label.style.color = i % 2 || isLast(i) ? 'var(--text)' : 'var(--void)';
     wheel.append(label);
   });
 

@@ -8,9 +8,10 @@ copy.
 - [How it works](#how-it-works)
 - [Colours](#colours)
 - [Letters](#letters)
+- [Stage](#stage)
 - [Effects](#effects)
-- [Shape and movement](#shape-and-movement)
-- [Picture and sound](#picture-and-sound)
+- [Pages and phones](#pages-and-phones)
+- [Sound and picture](#sound-and-picture)
 - [Save it and share it](#save-it-and-share-it)
 - [Let an AI make one](#let-an-ai-make-one)
 - [The theme file](#the-theme-file)
@@ -25,25 +26,30 @@ copy.
 3. Change **Main colour** to your own colour.
 4. Choose **Done**.
 
-Everything you change shows at once in the small preview beside the settings, and on every
-screen that is open. **Undo changes** takes you back to how it was.
+Everything you change shows at once on the small stage beside the settings, and on every
+screen that is open. Press **Try it** to see a whole buzz with a right answer on that stage.
+**Undo changes** takes you back to how it was.
 
 ## How it works
 
-A theme has six parts. A ready-made look only changes the first two, so you can try all
-of them without losing your fonts, effects, picture or sound.
+A ready-made look changes the first three of these parts, and leaves the rest as you had it.
+So you can try all nine without losing your fonts, picture or sound.
 
-| Part              | What it changes                                                | Changed by a ready-made look |
-| ----------------- | -------------------------------------------------------------- | ---------------------------- |
-| Colours           | Every page, on every screen                                    | Yes                          |
-| Movement          | The background, how questions appear, the buzzer's shape       | Yes                          |
-| Letters           | Headings and reading text                                      | No                           |
-| Effects           | Fire, smoke, confetti and the rest of what goes off            | No                           |
-| Corners           | How round boards and buttons are                               | No                           |
-| Picture and sound | What is behind the teams, and what the room hears after a buzz | No                           |
+| Part              | What it changes                                             | Changed by a ready-made look |
+| ----------------- | ----------------------------------------------------------- | ---------------------------- |
+| Colours           | Every page, on every screen                                 | Yes                          |
+| Stage             | Background, floor, lights, the board's frame, confetti      | Yes                          |
+| Pages and phones  | Panels, how questions appear, the buzzer's shape            | Yes                          |
+| Letters           | Headings and reading text                                   | No                           |
+| Effects           | Fire, smoke and the rest of what goes off, and the movement | No                           |
+| Corners           | How round boards and buttons are                            | No                           |
+| Sound and picture | How much is to be heard, and your own picture and buzzer    | No                           |
 
 The nine looks are Midnight, Cyber Arena, Neon Noir, Ocean, Molten, Emerald, Royal Gold,
-Mono and Out of Galaxy.
+Mono and Out of Galaxy. Each has a stage of its own: Out of Galaxy plays under the stars, and
+Royal Gold on a checkerboard in golden light.
+
+The players aren't part of a theme. You choose them with the teams.
 
 Your theme is saved inside the quiz, so another quiz can look completely different.
 
@@ -94,40 +100,89 @@ Each choice is a pair: one font for headings and one for reading.
 Showtime is built in. The others come from the internet, so without it a plain font takes
 their place.
 
+## Stage
+
+What stands around the teams on the big screen. The background is also behind the pages you
+work in.
+
+| Setting            | Choices                                                                         |
+| ------------------ | ------------------------------------------------------------------------------- |
+| Background         | Studio curtain, Soft glow, Rays of light, Starry night, Wall of lights, Plain   |
+| Floor              | Polished tiles, Wooden boards, Checkerboard, Lines of light, Dance floor, Matte |
+| Lights             | Warm white, Cool white, Gold, Orange, Main colour, Second colour                |
+| Frame of the board | Neon line, Slim line, Double line, Dashes, Corners, Metal                       |
+| Glow               | None to a lot: how far the light spreads around everything that shines          |
+
+- **Lights** always have one colour. It shines on the wall behind the teams, so faces stay as
+  they are.
+- **The frame** is also the clock: its light burns down as the time runs out.
+- **With a background picture**, that picture hangs in front of the background you chose.
+  **Take the picture down** brings the background back.
+
 ## Effects
 
 Everything that goes off at a buzz, an answer, a new round and the winners has a switch of
 its own. All of them are on until you turn them off.
 
-| Switch            | What you see                                                              |
-| ----------------- | ------------------------------------------------------------------------- |
-| Fire              | Flames beside the teams, and around the buzzer on a phone                 |
-| Pyro sparks       | Fountains of sparks on the stage, and sparks out of a buzzer              |
-| Smoke             | Jets of smoke for a right answer, and a smoking buzzer after a wrong one  |
-| Fireworks         | Rockets behind the stage                                                  |
-| Lightning         | Bolts into the stage and into a buzzer                                    |
-| Confetti          | Paper for right answers and winners                                       |
-| Flashes of light  | Light that bursts out behind a team, and a power cut after a wrong answer |
-| Rings of light    | Rings that run across the floor, and out of a buzzer                      |
-| Moving spotlights | Beams that swing to whoever has the floor                                 |
-| Shaking           | The picture jolts when something big happens                              |
+| Switch           | What you see                                                              |
+| ---------------- | ------------------------------------------------------------------------- |
+| Fire             | Flames beside the teams, and around the buzzer on a phone                 |
+| Pyro sparks      | Fountains of sparks on the stage, and sparks out of a buzzer              |
+| Smoke            | Jets of smoke for a right answer, and a smoking buzzer after a wrong one  |
+| Fireworks        | Rockets behind the stage                                                  |
+| Lightning        | Bolts into the stage and into a buzzer                                    |
+| Confetti         | Paper for right answers and winners                                       |
+| Flashes of light | Light that bursts out behind a team, and a power cut after a wrong answer |
+| Rings of light   | Rings that run across the floor, and out of a buzzer                      |
+| Shaking          | The picture jolts when something big happens                              |
 
 - **To try one**, turn it on: it goes off at the buzzer in the preview. Press that buzzer to
   see a whole buzz.
-- **Turn all off** leaves the teams, the words and the colours, and nothing else.
-- With **Movement** set to Calm, none of them show, whatever the switches say.
+- **Turn all off** leaves the teams, the words and the lights, and nothing else.
 
-## Shape and movement
+Two more settings are for all of them together:
 
-| Setting                     | Choices                             | What it changes                                                |
-| --------------------------- | ----------------------------------- | -------------------------------------------------------------- |
-| Corners                     | Square to very round                | Boards, buttons and cards                                      |
-| Background behind the pages | Studio curtain, Soft colours, Plain | What moves slowly behind everything                            |
-| How questions appear        | Rise, 3D flip, Zoom, Slide          | The way each new question arrives                              |
-| Buzzer on the phones        | Dome, Arcade key, Light ring        | The shape of the button teams press                            |
-| Movement                    | Full, Calm                          | Choose Calm on a slow computer, or if movement bothers someone |
+| Setting                | Choices                                      |
+| ---------------------- | -------------------------------------------- |
+| Colour of the confetti | Theme colours, Gold, Silver, Snow, Red, Blue |
+| Movement               | Calm, Gentle, Medium, Full, Lively, Wild     |
 
-## Picture and sound
+**Movement** is how much goes off, and how fast questions and names arrive:
+
+| Choice | The show                                                               |
+| ------ | ---------------------------------------------------------------------- |
+| Calm   | Nothing moves, and none of the effects show, whatever the switches say |
+| Gentle | A quarter of it, slower                                                |
+| Medium | Half of it, right in the middle between Calm and Full                  |
+| Full   | The usual show                                                         |
+| Lively | A third more, faster                                                   |
+| Wild   | Nearly twice as much                                                   |
+
+Choose Calm on a slow computer, or if movement bothers someone.
+
+## Pages and phones
+
+| Setting              | Choices                                           | What it changes                      |
+| -------------------- | ------------------------------------------------- | ------------------------------------ |
+| Panels               | Glass, Solid, Outline, Raised, Lit edge, Clear    | The boxes on your desk and on phones |
+| How questions appear | 3D flip, Rise, Zoom, Fade, Drop, Unfold           | The way each new question arrives    |
+| Buzzer on the phones | Dome, Arcade key, Light ring, Jewel, Steel, Alarm | The button that teams press          |
+| Corners              | Square to very round                              | Boards, buttons and cards            |
+
+## Sound and picture
+
+**Sounds** says how much of the show can be heard, on every screen of the quiz:
+
+| Choice                  | What you hear                                     |
+| ----------------------- | ------------------------------------------------- |
+| Full                    | Everything                                        |
+| Soft                    | Everything, about half as loud                    |
+| Quiet                   | Everything, only just to be heard                 |
+| Only buzzes and answers | Buzzes, and right and wrong answers               |
+| Only buzzes             | Buzzes                                            |
+| None                    | Nothing. Videos and music in questions still play |
+
+You can also bring two files of your own:
 
 | Setting            | Where it goes                                                        | What works best                   |
 | ------------------ | -------------------------------------------------------------------- | --------------------------------- |
@@ -188,9 +243,15 @@ A theme is a plain JSON file, so you can also write one by hand. This is a whole
   "buzzerSoundDataUrl": "",
   "effects": {
     "background": "curtain",
+    "floor": "wood",
+    "lights": "warm",
+    "frame": "slim",
+    "paper": "theme",
+    "surface": "solid",
     "entrance": "rise",
     "buzzer": "arcade",
-    "motion": "full",
+    "motion": "medium",
+    "sounds": "full",
     "glow": 60,
     "fire": false
   }
@@ -253,20 +314,23 @@ that doesn't have the first.
 
 ### effects
 
-| Field        | Takes                              | If you leave it out |
-| ------------ | ---------------------------------- | ------------------- |
-| `background` | `curtain`, `aurora` or `none`      | `curtain`           |
-| `entrance`   | `rise`, `flip`, `zoom` or `slide`  | `flip`              |
-| `buzzer`     | `dome`, `arcade` or `ring`         | `dome`              |
-| `motion`     | `full` or `calm`                   | `full`              |
-| `glow`       | 0 to 100: how strongly things glow | `60`                |
-
-Two of them only exist in the file: `glow` above, and `surface`, which takes `glass`,
-`solid` or `outline`.
+| Field        | In the settings        | Takes                                                     | If you leave it out |
+| ------------ | ---------------------- | --------------------------------------------------------- | ------------------- |
+| `background` | Background             | `curtain`, `aurora`, `rays`, `stars`, `wall` or `none`    | `curtain`           |
+| `floor`      | Floor                  | `polished`, `wood`, `checker`, `grid`, `dance` or `matte` | `polished`          |
+| `lights`     | Lights                 | `warm`, `cool`, `gold`, `orange`, `theme` or `second`     | `warm`              |
+| `frame`      | Frame of the board     | `neon`, `slim`, `double`, `dashes`, `corners` or `metal`  | `neon`              |
+| `paper`      | Colour of the confetti | `theme`, `gold`, `silver`, `snow`, `red` or `blue`        | `theme`             |
+| `surface`    | Panels                 | `glass`, `solid`, `outline`, `raised`, `lit` or `clear`   | `glass`             |
+| `entrance`   | How questions appear   | `flip`, `rise`, `zoom`, `fade`, `drop` or `unfold`        | `flip`              |
+| `buzzer`     | Buzzer on the phones   | `dome`, `arcade`, `ring`, `jewel`, `steel` or `alarm`     | `dome`              |
+| `motion`     | Movement               | `calm`, `gentle`, `medium`, `full`, `lively` or `wild`    | `full`              |
+| `sounds`     | Sounds                 | `full`, `soft`, `quiet`, `answers`, `buzzes` or `off`     | `full`              |
+| `glow`       | Glow                   | 0 to 100                                                  | `60`                |
 
 The switches from [Effects](#effects) go here too. Each takes `true` or `false`, and is on
 if you leave it out: `fire`, `sparks`, `smoke`, `fireworks`, `lightning`, `confetti`,
-`flashes`, `ripples` (rings of light), `spotlights` and `shake`.
+`flashes`, `ripples` (rings of light) and `shake`.
 
 ## Examples
 
@@ -295,7 +359,13 @@ Copy one, open **Save, open, or make one with AI**, paste it into the box and ch
     "body": "'Inter', system-ui, sans-serif"
   },
   "radius": "6px",
-  "effects": { "background": "aurora", "entrance": "slide", "buzzer": "arcade" }
+  "effects": {
+    "background": "wall",
+    "lights": "cool",
+    "frame": "corners",
+    "entrance": "drop",
+    "buzzer": "alarm"
+  }
 }
 ```
 
@@ -321,7 +391,14 @@ Copy one, open **Save, open, or make one with AI**, paste it into the box and ch
     "body": "'Nunito', system-ui, sans-serif"
   },
   "radius": "26px",
-  "effects": { "entrance": "zoom", "buzzer": "dome", "glow": 80 }
+  "effects": {
+    "floor": "dance",
+    "lights": "second",
+    "entrance": "zoom",
+    "buzzer": "jewel",
+    "motion": "wild",
+    "glow": 80
+  }
 }
 ```
 
@@ -333,6 +410,24 @@ Midnight for a school hall, where the show should stay friendly.
 {
   "name": "School hall",
   "effects": { "fire": false, "smoke": false, "lightning": false, "shake": false }
+}
+```
+
+### An evening in the library
+
+Little that moves, and only the buzzes are to be heard.
+
+```json
+{
+  "name": "Library",
+  "effects": {
+    "floor": "wood",
+    "lights": "gold",
+    "frame": "slim",
+    "surface": "solid",
+    "motion": "gentle",
+    "sounds": "buzzes"
+  }
 }
 ```
 

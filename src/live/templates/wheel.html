@@ -23,7 +23,6 @@
     position: absolute;
     inset: 0;
     padding-top: 7cqh;
-    color: #fff;
     font-size: min(calc(26cqh / var(--count)), 5cqh);
     font-weight: 700;
   }
@@ -47,13 +46,20 @@
   const slice = 360 / names.length;
   const wheel = document.getElementById('wheel');
   wheel.style.setProperty('--count', Math.max(4, names.length));
-  const colour = (i) => `hsl(${Math.round((i * 360) / names.length + 265)} 62% 36%)`;
+  // Two tones by turns, each with its letters. The last of an odd number gets one in between.
+  const TONES = [
+    ['var(--accent)', 'var(--void)'],
+    ['var(--raised)', 'var(--text)'],
+    ['color-mix(in srgb, var(--accent) 45%, var(--void))', 'var(--text)'],
+  ];
+  const toneOf = (i) => TONES[i % 2 === 0 && i === names.length - 1 ? 2 : i % 2];
   wheel.style.background = `conic-gradient(${names
-    .map((_, i) => `${colour(i)} ${i * slice}deg ${(i + 1) * slice}deg`)
+    .map((_, i) => `${toneOf(i)[0]} ${i * slice}deg ${(i + 1) * slice}deg`)
     .join(',')})`;
   names.forEach((name, i) => {
     const label = h('span', '', h('em', '', name));
     label.style.transform = `rotate(${(i + 0.5) * slice}deg)`;
+    label.style.color = toneOf(i)[1];
     wheel.append(label);
   });
 

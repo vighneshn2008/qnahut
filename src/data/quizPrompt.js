@@ -3,6 +3,7 @@
  * show the same text, and test/quizPrompt.test.js opens its example, so what it
  * promises has to work. src/utils/writtenQuiz.js reads the answer.
  */
+import { effectWords } from '../utils/theme.js';
 import { FONT_SETS } from './defaultTheme.js';
 
 export const PROMPT_EXAMPLE = {
@@ -91,11 +92,16 @@ export const PROMPT_EXAMPLE = {
     font: 'Showtime',
     radius: '18px',
     effects: {
-      background: 'curtain',
+      background: 'stars',
+      floor: 'grid',
+      lights: 'theme',
+      frame: 'neon',
+      paper: 'theme',
       surface: 'glass',
       entrance: 'flip',
       buzzer: 'dome',
       motion: 'full',
+      sounds: 'full',
       glow: 60,
     },
   },
@@ -193,7 +199,7 @@ Make a theme that matches the slides: their colours if they have clear ones, oth
 - "textPrimary" must be very easy to read on "bgRaised", and "textMuted" on "bgPanel".
 - "accentPrimary" is one strong main colour, bright against the background. "accentSecondary" is the buzzer and must look different from it. "accentWarn" is a warning, "accentSuccess" means right.
 - "font" is one of: ${FONT_SETS.map(({ label }) => label).join(', ')}
-- "effects": "background" is curtain, aurora or none. "surface" is glass, solid or outline. "entrance" is rise, flip, zoom or slide. "buzzer" is dome, arcade or ring. "motion" is full or calm. "glow" is 0 to 100.
+- "effects" is the stage and how things move. Choose what suits the topic, but leave "motion" and "sounds" at full. ${effectWords()} "glow" is 0 to 100.
 
 # 8. A short example of the whole file
 

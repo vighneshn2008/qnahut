@@ -5,11 +5,12 @@ import { createConfetti, createLightning, createSparks } from './effects.js';
 import { APART, createFloor, NOT_MIRRORED } from './floor.js';
 import { createPicture } from './picture.js';
 import { emberOf } from '../../utils/colour.js';
+import { energyOf, glowOf, lampColour, paperColours } from '../../utils/theme.js';
 import { createBurst, createFireworks, createFlames } from './pyro.js';
 
 /**
- * The empty arena every 3D screen is built in: camera, light, curtain, polished
- * floor and the big moments, all recoloured with the theme.
+ * The empty arena every 3D screen is built in: camera, light, curtain, floor and
+ * the big moments, all as the theme wants them.
  */
 
 // When the power fails: dark at once, one flicker, and slowly back. [second, how light]
@@ -90,6 +91,11 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   // What the theme lets go off, such as isOn('fire'): everything, unless it says no.
   let choices = {};
   const isOn = (effect) => choices[effect] !== false;
+  // How much of it, by the theme's kind of movement: 1 is all of it, 'wild' is even more.
+  let energy = 1;
+  const sizeOf = (size) => size * energy ** 0.45;
+  // Light gets softer when there is less of it, and never brighter than usual.
+  const softly = (light) => light * Math.min(1, energy);
 
   const palette = {};
   const names = 'void panel raised text primary secondary warn success ember';
@@ -141,14 +147,23 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   scene.add(fill, key, key.target, rimA, rimB);
 
   /* ---- The parts ---- */
-  const floor = createFloor({ renderer, scene, camera, track, isOn });
+  const floor = createFloor({ renderer, scene, camera, track, palette, isOn, softly });
   const backdrop = createBackdrop({ track, palette, mesh, scene });
   const beams = createBeams({ scene, track, palette, mats, still });
-  const confetti = createConfetti({ scene, track, palette, compact, groundAt, isOn });
-  const sparks = createSparks({ scene, track, palette, compact, isOn });
-  const lightning = createLightning({ scene, track, palette, compact, isOn });
-  const flames = createFlames({ scene, track, palette, compact, isOn });
-  const burst = createBurst({ scene, track, palette, isOn });
+  backdrop.uniforms.lamp.value = beams.lamp;
+  const confetti = createConfetti({
+    scene,
+    track,
+    palette,
+    compact,
+    groundAt,
+    isOn,
+    energy: () => energy,
+  });
+  const sparks = createSparks({ scene, track, palette, compact, isOn, sizeOf });
+  const lightning = createLightning({ scene, track, palette, compact, isOn, softly });
+  const flames = createFlames({ scene, track, palette, compact, isOn, sizeOf });
+  const burst = createBurst({ scene, track, palette, isOn, softly });
   // Every rocket that opens lights up the wall behind it.
   const fireworks = createFireworks({
     scene,
@@ -156,6 +171,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     palette,
     compact,
     isOn,
+    sizeOf,
     onBang: () => flashWall(),
   });
   const picture = createPicture(renderer, scene, camera);
@@ -167,6 +183,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     scene.environmentIntensity = 0.5 * (1 - 0.7 * amount);
     fill.intensity = 0.55 * (1 - 0.7 * amount);
     backdrop.uniforms.level.value = 1 - 0.4 * amount;
+    floor.setLevel(1 - 0.6 * amount);
   }
 
   /** Shows the scene on the layer APART instead of the stage, or the stage again. */
@@ -263,12 +280,12 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   function flashWall(power = 1) {
     if (!isOn('flashes')) return;
     backdrop.uniforms.flashColor.value.copy(palette.text);
-    blast = Math.max(blast, power);
+    blast = Math.max(blast, softly(power));
   }
 
   /** Jolts the camera, as something heavy lands. 1 is as hard as the lightning. */
   function jolt(power) {
-    if (isOn('shake')) shake = Math.max(shake, power);
+    if (isOn('shake')) shake = Math.max(shake, power * energy);
   }
 
   /** Lightning into `point`: the whole set answers it. */
@@ -293,7 +310,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     picture.bright.value = bright * (1 - fade.left / fade.seconds) ** 2 * lightAfter(cutAge);
     confetti.clock.value += delta;
     sparks.clock.value += delta;
-    backdrop.uniforms.clock.value += delta;
+    backdrop.uniforms.clock.value += sizeOf(delta);
     sparks.rest();
     floor.update(delta);
     lightning.update(delta, glow);
@@ -302,6 +319,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     burst.update(delta);
     blast *= Math.exp(-delta * 6);
     backdrop.uniforms.flash.value = lightning.level() + blast * 0.3;
+    backdrop.uniforms.lit.value = beams.wash();
     shake *= Math.exp(-delta * 5.5);
   }
 
@@ -337,10 +355,12 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   /** The theme's colours, and what it chose for the set (see defaultTheme.js). */
   function setTheme(next, effects = {}) {
     choices = effects;
+    energy = energyOf(effects) || 1;
+    picture.setGlow(glowOf(effects));
     if (!isOn('confetti')) confetti.clear();
+    confetti.setColors(paperColours(next, effects));
     backdrop.setKind(effects.background);
-    beams.setMood(isOn('spotlights') ? effects.lights : 'off');
-    floor.setKind(effects.floor);
+    beams.setColor(lampColour(next, effects.lights));
     palette.void.set(next.bgVoid);
     palette.panel.set(next.bgPanel);
     palette.raised.set(next.bgRaised);
@@ -355,7 +375,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     mats.stage.color.copy(palette.raised).lerp(palette.void, 0.45);
     mats.trim.color.copy(palette.primary);
     mats.strip.color.copy(palette.primary).multiplyScalar(1.7);
-    floor.material.color.copy(palette.raised).lerp(palette.void, 0.5);
+    floor.setKind(effects.floor);
     key.color.copy(palette.text).lerp(palette.primary, 0.1);
     fill.color.copy(palette.text).lerp(palette.raised, 0.45);
     fill.groundColor.copy(palette.raised);
@@ -389,6 +409,8 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     fireworks,
     burst,
     isOn,
+    /** How much goes off, by the theme's kind of movement: 1 is all of it. */
+    energy: () => energy,
     strike,
     bolt,
     flashWall,

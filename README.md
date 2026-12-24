@@ -80,7 +80,7 @@ confetti and fireworks, and every round opens with a show of its own.
   switch, under **Theme**.
 - **Is the question the star?** Any question can hide the tables and fill the whole screen.
   A team that buzzes still comes up out of the stage.
-- **Sound:** buzzes, answers, rounds, the last seconds and the winners each have their own.
+- **Sound:** buzzes, answers, rounds and the winners each have their own.
   They come from the big screen, so connect that computer to your speakers.
 
 ### The quiz master's desk
@@ -152,9 +152,10 @@ answers, rounds and points, and a theme to match.
 
 ## Make it yours
 
-- **Themes:** pick one of nine looks or build your own with a live preview: colours,
-  letters, the shape of the buzzer, how questions appear, and ten effects you can turn on
-  and off one by one. QNAHUT warns you when text is hard to read and can fix it.
+- **Themes:** pick one of nine looks or build your own on a small live stage: colours,
+  letters, the floor, the lights, the background, the frame of the board, the buzzer, the
+  sounds and more, with at least six choices for each. Ten effects have a switch of their
+  own. QNAHUT warns you when text is hard to read and can fix it.
 - **Teams:** groups or individuals, with photos, a choice of players at the table
   and an About team text for the intro.
 

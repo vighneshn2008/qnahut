@@ -457,7 +457,7 @@ export function createQuizShow(arena, { still = false } = {}) {
       });
       if (lit) seat.tint = lit;
       seat.on += ((lit ? 1 : 0) - seat.on) * ease(14);
-      seat.desk.light(seat.on, seat.tint || palette.secondary, isHere ? 1 : 0.5, seat.own);
+      seat.desk.light(seat.on, seat.tint || palette.secondary, isHere ? 1 : 0.5);
       players.drawFront(seat, { name: isBlank ? '' : seat.name, score, hideScore }, { tone, gain });
     });
   }
@@ -674,11 +674,9 @@ export function createQuizShow(arena, { still = false } = {}) {
       players.setFont(font);
       redraw();
     },
-    recolor({ shirts } = {}) {
-      figures.recolor(shirts === 'team');
-      seats.forEach((seat, i) => {
-        seat.own = shirts === 'team' ? players.colorOf(i) : null;
-      });
+    recolor({ frame } = {}) {
+      screen.setFrame(frame);
+      figures.recolor();
       phones.recolor();
       redraw();
     },

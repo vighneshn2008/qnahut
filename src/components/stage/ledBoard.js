@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 
 /** What a theme can choose to put around the board. */
-const FRAMES = ['neon', 'bulbs', 'slim'];
+const FRAMES = ['neon', 'slim', 'double', 'dashes', 'corners', 'metal'];
 
 /**
  * The big LED screen over the teams. The page writes on it: the board follows one
  * of the page's own elements and lights up exactly behind it, wherever the camera
- * is. Its edge is a line of light, or a row of bulbs, that burns down with the clock.
+ * is. Its edge is a line of light that burns down with the clock.
  */
 
 // How far its glow reaches, and how thick its edge is, on a screen 900 high.
@@ -25,7 +25,7 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
     // How far the light has run round the edge since the board came on, 0 to 1.
     drawn: { value: 1 },
     frame: { value: 0 },
-    clock: { value: 0 },
+    aura: { value: 1 },
     // A flash of colour over the whole board, for right and wrong.
     flash: { value: new THREE.Color() },
     high: { value: new THREE.Color() },
@@ -51,7 +51,7 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
         }`,
       fragmentShader: `
         uniform vec2 extent;
-        uniform float corner, unit, level, left, sweep, drawn, clock;
+        uniform float corner, unit, level, left, sweep, drawn, aura;
         uniform int frame;
         uniform vec3 high, middle, low, edge, halo, flash;
         varying vec2 vAt;
@@ -77,6 +77,11 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
           return vec2(s, 4.0 * quarter);
         }
 
+        // A line this wide, in pixels of the page, whose outer edge is deep inside the board.
+        float line(float d, float deep, float width) {
+          return smoothstep(0.75, -0.75, abs(d + deep + width * 0.5) - width * 0.5);
+        }
+
         void main() {
           float d = outside(vAt);
           float inside = smoothstep(0.75, -0.75, d);
@@ -90,10 +95,25 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
           fill += (high + edge * 0.12) * exp(-band * band * 90.0) * 0.9;
           fill += flash * (0.1 + 0.42 * smoothstep(-90.0 * unit, 0.0, d));
 
-          // The edge. What the clock has used up is only a dim line.
-          float width = ${EDGE.toFixed(1)} * unit;
-          float rim = smoothstep(0.75, -0.75, abs(d + width * 0.5) - width * 0.5);
+          // The edge: one line, unless the theme wants another. Every kind of it has the
+          // line that the clock uses up, and what is gone is only dim.
           vec2 way = along(vAt);
+          float width = ${EDGE.toFixed(1)} * unit;
+          float rim = line(d, 0.0, frame == 1 ? 2.0 * unit : width);
+          if (frame == 2) rim = max(line(d, 0.0, 3.4 * unit), 0.7 * line(d, 11.0 * unit, 2.0 * unit));
+          if (frame == 3) {
+            float count = floor(way.y / (44.0 * unit));
+            float at = abs(fract(way.x / way.y * count) - 0.5) * way.y / count;
+            rim *= smoothstep(14.5 * unit + 0.75, 14.5 * unit - 0.75, at);
+          }
+          if (frame == 4) {
+            // Heavy corners, with a thin line from one to the next.
+            vec2 q = extent - abs(vAt);
+            float reach = min(min(extent.x, extent.y) * 0.42, corner + 74.0 * unit);
+            float isCorner = smoothstep(0.75, -0.75, max(q.x, q.y) - reach);
+            rim = mix(0.5 * line(d, 0.0, 1.8 * unit), line(d, 0.0, 8.0 * unit), isCorner);
+          }
+          if (frame == 5) rim = line(d, 13.0 * unit, 2.6 * unit);
           float gone = (1.0 - left) * way.y;
           float lit = left > 0.999 ? 1.0 : smoothstep(-1.5, 1.5, way.x - gone) * step(0.001, left);
           // The glow beside the line fades out softly where the line ends.
@@ -109,30 +129,28 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
           lit *= there;
           shine *= there;
           vec3 color = fill;
-          if (frame == 1) {
-            // Bulbs, a third of them always resting, so that the light seems to run.
-            float count = max(3.0, floor(way.y / (33.0 * unit) / 3.0) * 3.0);
-            float gap = way.y / count;
-            float one = floor(way.x / gap);
-            vec2 at = vec2((fract(way.x / gap) - 0.5) * gap, d + 11.0 * unit) / unit;
-            float r = length(at);
-            float resting = step(0.5, mod(one - floor(clock * 5.0), 3.0));
-            float on = lit * (0.3 + 0.7 * resting);
-            float rail = smoothstep(11.5, 10.0, abs(at.y)) * step(-24.0 * unit, d);
-            color = mix(color, low * 0.6, rail * 0.8);
-            color += edge * rail * 0.05;
-            color = mix(color, edge * (0.16 + 1.5 * on) + vec3(0.5) * on, smoothstep(7.4, 6.2, r));
-            color += edge * on * exp(-max(0.0, r - 6.0) / 5.0) * 0.4;
-            color = mix(color, edge * (0.25 + 0.6 * there), rim * 0.8);
-          } else {
-            color = mix(color, edge * (0.2 + 1.15 * lit + 2.6 * head), rim);
+          if (frame == 5) {
+            // A rounded bar of steel: it catches the light from above, and the lamps of the
+            // hall shine in it here and there.
+            float over = clamp(-d / (13.0 * unit), 0.0, 1.0);
+            float tilt = cos(over * 3.1416);
+            vec2 out2 = normalize(vec2(dFdx(d), dFdy(d)) + 0.00001);
+            float up = dot(out2, vec2(-0.45, 0.89)) * tilt;
+            float lamps = pow(0.5 + 0.5 * sin(way.x / way.y * 38.0 + 0.6), 3.0);
+            float shade = 0.1 + 0.42 * smoothstep(-0.7, 1.0, up) + 1.1 * pow(max(0.0, up), 7.0);
+            shade += (0.12 + 0.75 * lamps) * pow(1.0 - abs(tilt), 1.6);
+            color = mix(color, mix(vec3(0.86, 0.9, 1.0), high * 3.0, 0.15) * shade, line(d, 0.0, 13.0 * unit));
+            color *= 1.0 - 0.6 * line(d, 13.0 * unit, 5.0 * unit);
           }
+          color = mix(color, edge * (0.2 + 1.15 * lit + 2.6 * head), rim);
           color += edge * spark * smoothstep(-26.0 * unit, 0.0, d) * 2.4;
 
           // Around it, the light it throws on the curtain.
           float off = max(d, 0.0) / unit;
           float end = smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.45).toFixed(1)}, off);
-          vec3 glow = edge * (0.05 + 0.3 * shine) * exp(-off / 16.0) * (frame == 2 ? 0.25 : 1.0);
+          // A thin line has a small glow, and metal lets none through.
+          float around = frame == 1 ? 0.3 : frame == 5 ? 0.12 : 1.0;
+          vec3 glow = edge * (0.05 + 0.3 * shine) * exp(-off / 16.0) * around * aura;
           glow += edge * spark * exp(-off / 14.0) * 1.6 + flash * exp(-off / 40.0) * 0.8;
           glow += halo * exp(-off / 62.0);
 
@@ -153,7 +171,6 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
   let isNew = false;
   let tone = 'question';
   let part = 1;
-  let critical = false;
   const wanted = new THREE.Color();
   const place = new THREE.Vector3();
 
@@ -215,20 +232,20 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
         into.set((across * x) / (x + rim) / 2, (up * y) / (y + rim) / 2, 0),
       );
     },
-    setFrame(name) {
+    /** One of the theme's frames, and how strongly its light shines: 1 is usual. */
+    setFrame(name, glow = 1) {
       uniforms.frame.value = Math.max(0, FRAMES.indexOf(name));
+      uniforms.aura.value = glow;
     },
     /** Lights the whole board up in this colour for a moment. */
     flash(color) {
       uniforms.flash.value.copy(color);
     },
-    setClock(next, isCritical = false) {
+    setClock(next) {
       part = next;
-      critical = isCritical;
     },
     /** Call it once the camera stands. `deep` is how far away the board hangs. */
     update(delta, { deep, still }) {
-      uniforms.clock.value += delta;
       const style = element && getComputedStyle(element);
       const shown = style && style.visibility !== 'hidden' ? Number(style.opacity) : 0;
       if (element) hold(deep);
@@ -252,8 +269,8 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
       const gap = part - left.value;
       left.value = Math.abs(gap) < 0.0005 ? part : left.value + gap * Math.min(1, step * 1.6);
 
-      wanted.copy(palette[tone === 'answer' ? 'success' : critical ? 'secondary' : 'primary']);
-      wanted.multiplyScalar(uniforms.frame.value === 2 ? 1.1 : 1.45);
+      wanted.copy(palette[tone === 'answer' ? 'success' : 'primary']);
+      wanted.multiplyScalar(1.45);
       const turn = still ? 1 : 1 - Math.exp(-delta * 9);
       uniforms.edge.value.lerp(wanted, turn);
       uniforms.high.value.copy(palette.raised).multiplyScalar(1.12);

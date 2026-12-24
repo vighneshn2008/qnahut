@@ -1,4 +1,5 @@
 import { inkOn, isHex } from './colour.js';
+import { orList } from './format.js';
 import {
   DEFAULT_EFFECTS,
   DEFAULT_THEME,
@@ -8,6 +9,47 @@ import {
 
 /** Saved themes may still carry what the default look used to be called. */
 const OLD_DEFAULT_NAMES = ['Studio Blue', 'Midnight Gold'];
+
+/** Lamps with a colour of their own. All of them always shine in the same one. */
+const LAMPS = { cool: '#bcd8ff', gold: '#ffb53a', orange: '#ff8b2b' };
+
+/** The colour of the lamps over the stage, or nothing for warm white, as real ones have. */
+export function lampColour({ accentPrimary, accentSecondary }, lights) {
+  return { ...LAMPS, theme: accentPrimary, second: accentSecondary }[lights];
+}
+
+/** Confetti in shades of one colour. Any other choice takes the theme's. */
+const PAPER = {
+  gold: ['#ffd45c', '#e2a11f', '#fff3c9', '#f5bd3a'],
+  silver: ['#ffffff', '#b9c3d6', '#8f9bb3', '#e6ebf4'],
+  snow: ['#ffffff', '#eef6ff', '#d6e8ff'],
+  red: ['#ff4b33', '#d92a1c', '#ff7a4d', '#ffd9cc'],
+  blue: ['#2f8dff', '#1b5fe0', '#7cc0ff', '#d9ecff'],
+};
+
+export function paperColours({ accentPrimary, accentSecondary, textPrimary }, { paper }) {
+  return PAPER[paper] || [accentPrimary, textPrimary, accentPrimary, accentSecondary];
+}
+
+/** How much goes off and how far it shakes, and how long the pages take for a movement. */
+const MOVEMENT = {
+  calm: [0, 1],
+  gentle: [0.25, 1.5],
+  medium: [0.5, 1.25],
+  full: [1, 1],
+  lively: [1.35, 0.85],
+  wild: [1.8, 0.7],
+};
+export const energyOf = ({ motion }) => (MOVEMENT[motion] || MOVEMENT.full)[0];
+
+/** How strongly things shine, where 1 is usual. */
+export const glowOf = ({ glow = DEFAULT_EFFECTS.glow } = {}) => glow / DEFAULT_EFFECTS.glow;
+
+/** All choices as an AI has to write them. */
+export const effectWords = () =>
+  Object.entries(EFFECT_OPTIONS)
+    .map(([key, options]) => `"${key}" is ${orList(options.map(([value]) => value))}.`)
+    .join(' ');
 
 /** Keeps only known effect choices; anything else falls back to the default. */
 function mergeEffects(effects) {
@@ -31,10 +73,14 @@ function mergeColors(colors) {
   );
 }
 
-/** A preset changes colours and movement; what is switched off stays off, and so do the rest. */
+/**
+ * A ready-made look brings its colours, its stage and its shapes. How much happens and what
+ * can be heard stays as it was: that is about the room, not about the look.
+ */
 export function applyPreset(theme, preset) {
   const effects = { ...preset.effects };
-  for (const [name] of SHOW_EFFECTS) effects[name] = theme.effects[name];
+  for (const name of ['motion', 'sounds', ...SHOW_EFFECTS.map(([effect]) => effect)])
+    effects[name] = theme.effects[name];
   return { ...theme, name: preset.name, colors: preset.colors, effects };
 }
 
@@ -59,6 +105,7 @@ export function themeToCssVars(theme) {
   const vars = {
     '--radius': theme.radius,
     '--glow': theme.effects.glow / 100,
+    '--pace': (MOVEMENT[theme.effects.motion] || MOVEMENT.full)[1],
     '--font-display': theme.fonts.display,
     '--font-body': theme.fonts.body,
     '--font-mono': theme.fonts.mono,

@@ -161,11 +161,11 @@ export function createDesks({ track, mats, palette, canvasTexture }) {
       },
       /**
        * `on` runs from 0, at rest, to 1, all lit up in `color`. `share` is how much of
-       * its light a desk keeps while another one has the floor. `own` is the team's colour.
+       * its light a desk keeps while another one has the floor.
        */
-      light(on, color = palette.secondary, share = 1, own = null) {
+      light(on, color = palette.secondary, share = 1) {
         line.color
-          .copy(own || palette.primary)
+          .copy(palette.primary)
           .lerp(color, on)
           .multiplyScalar((1.15 + on * 2.4) * share);
         glass.color.copy(on > 0.05 ? color : palette.secondary);
@@ -204,11 +204,15 @@ export function createScreen(
     left: { value: 1 },
     drawn: { value: 1 },
   };
-  add(
-    track(bentFrame(width + 0.06, height + 0.06, 0.035, { corner, bend, z: 0.01 })),
+  /** A line of light around the screen. Its `cut` is 1 for dashes and 2 for only the corners. */
+  const lineOf = (wide, thick, cut = { value: 0 }) => {
+    const shape = track(bentFrame(width + wide, height + wide, thick, { corner, bend, z: 0.01 }));
+    return add(shape, lightOf(cut));
+  };
+  const lightOf = (cut) =>
     track(
       new THREE.ShaderMaterial({
-        uniforms: line,
+        uniforms: { ...line, cut },
         vertexShader: `
           varying vec2 vAt;
           void main() {
@@ -219,15 +223,18 @@ export function createScreen(
           uniform vec3 color;
           uniform vec2 extent;
           uniform float left, drawn;
+          uniform int cut;
           varying vec2 vAt;
           void main() {
             // How far this is from the middle of the top edge, either way round.
             vec2 p = abs(vAt);
+            if (cut == 2 && max(extent.x - p.x, extent.y - p.y) > 0.72) discard;
             float whole = 2.0 * (extent.x + extent.y);
             bool isSide = extent.x - p.x < extent.y - p.y;
             float near = isSide ? extent.x + extent.y - vAt.y : p.x;
             if (!isSide && vAt.y < 0.0) near = whole - p.x;
             float round = vAt.x >= 0.0 ? near : 2.0 * whole - near;
+            if (cut == 1 && fract(round * floor(whole / 0.3) / whole) > 0.66) discard;
             float gone = (1.0 - left) * 2.0 * whole;
             float lit = left > 0.999 ? 1.0 : smoothstep(-0.02, 0.02, round - gone);
             float head = left > 0.999 || left < 0.001 ? 0.0 : exp(-abs(round - gone) * 7.0);
@@ -241,9 +248,17 @@ export function createScreen(
             #include <colorspace_fragment>
           }`,
       }),
-    ),
+    );
+  const cut = { value: 0 };
+  const lines = {
+    full: lineOf(0.06, 0.035, cut),
+    thin: lineOf(0.06, 0.014),
+    inner: lineOf(-0.2, 0.013),
+  };
+  const steel = track(
+    new THREE.MeshStandardMaterial({ color: 0xc3ccda, metalness: 1, roughness: 0.3 }),
   );
-  add(
+  const casing = add(
     track(bentFrame(width + 0.24, height + 0.24, 0.1, { corner: corner + 0.08, bend, z: -0.08 })),
     mats.dark,
   );
@@ -287,6 +302,14 @@ export function createScreen(
   return {
     group,
     picture,
+    /** Puts one of the theme's frames around it, see FRAMES in ledBoard.js. */
+    setFrame(name) {
+      lines.full.visible = name !== 'slim' && name !== 'metal';
+      lines.thin.visible = ['slim', 'corners', 'metal'].includes(name);
+      lines.inner.visible = name === 'double';
+      cut.value = { dashes: 1, corners: 2 }[name] || 0;
+      casing.material = name === 'metal' ? steel : mats.dark;
+    },
     /** The edge burns down with the clock: how much is left, 0 to 1. */
     setClock(left) {
       line.left.value = left;

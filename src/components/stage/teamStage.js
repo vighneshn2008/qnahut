@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { signed } from '../../utils/format.js';
 import { membersOf } from '../../utils/quizFactory.js';
 import { shakePage } from '../../utils/shake.js';
+import { glowOf } from '../../utils/theme.js';
 import { createArena } from './arena.js';
 import { createCrowd } from './crowd.js';
 import { createLedBoard } from './ledBoard.js';
@@ -68,8 +69,6 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   );
 
   crowd.hall.visible = false;
-  // What the theme chose for the set.
-  const chosen = {};
 
   /* ---- State ---- */
   let teams = [];
@@ -116,7 +115,8 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   const page = canvas.closest('.show');
   const jolt = (power) => {
     if (!page) arena.shake(power);
-    else if (arena.isOn('shake')) shakePage(page, power, { grow: 0.035, tilt: 0 });
+    else if (arena.isOn('shake'))
+      shakePage(page, Math.min(3, power * arena.energy()), { grow: 0.035, tilt: 0 });
   };
 
   /** Where a team sits, also while its desk is still on the way up out of the stage. */
@@ -346,7 +346,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       seat.on += ((tint ? (leads ? 0.6 : 1) : 0) - seat.on) * ease(14);
       const lit = here ? 1 : 0.45;
       const dimmed = focus.seat && focus.seat !== seat ? 1 - 0.94 * near : 1;
-      seat.desk.light(seat.on, seat.tint || palette.secondary, lit * dimmed, seat.own);
+      seat.desk.light(seat.on, seat.tint || palette.secondary, lit * dimmed);
       let tone = 'idle';
       if (won) tone = 'win';
       else if (buzzed || hurt) tone = 'buzz';
@@ -458,7 +458,6 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     arena.beams.hang(Math.max(0, top + 0.8 - 9.6));
     arena.beams.update(delta, camera, beam);
     arena.update(delta, glow);
-    moments.update(delta);
   }
 
   function update(delta) {
@@ -521,19 +520,15 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   }
 
   function repaint() {
-    figures.recolor(chosen.shirts === 'team');
+    figures.recolor();
     crowd.recolor();
     podium.paint();
-    for (const seat of seats.values()) {
-      seat.drawn = '';
-      seat.own = chosen.shirts === 'team' ? players.colorOf(seat.look) : null;
-    }
+    for (const seat of seats.values()) seat.drawn = '';
   }
 
   function setTheme(next, choices) {
-    Object.assign(chosen, choices);
     arena.setTheme(next, choices);
-    board.setFrame(chosen.frame);
+    board.setFrame(choices?.frame, glowOf(choices));
     repaint();
     requestStill();
   }
@@ -661,7 +656,6 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       layGround();
       cues.length = 0;
       arena.clear();
-      moments.clear();
       arena.confetti.keep(ceremony ? 60 : 5);
       if (isCut) {
         // A new scene: it comes up from black, with everything already in its place.
@@ -706,8 +700,8 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       requestStill();
     },
     /** How much time is left, 0 to 1. The edge of the big screen burns down with it. */
-    setClock(left, isCritical) {
-      board.setClock(left, isCritical);
+    setClock(left) {
+      board.setClock(left);
       requestStill();
     },
     /**
@@ -790,10 +784,6 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       requestStill();
       settleStill();
       if (isLive()) moments.wrong(players.buzzerOf(seat), isQuick);
-    },
-    /** The clock has run out, and nobody has answered. */
-    timeUp() {
-      if (isLive()) moments.timeUp();
     },
     /** Everybody has been introduced: let the quiz begin. */
     salute() {

@@ -6,7 +6,7 @@ import { APART } from './floor.js';
  * places of its own that are used in turn, and the graphics chip does all the work.
  */
 
-export const NOISE = `
+const NOISE = `
   float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float cloud(vec2 p) {
     vec2 cell = floor(p);
@@ -19,7 +19,7 @@ export const NOISE = `
     );
   }`;
 
-export const FINISH = `
+const FINISH = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 
@@ -29,7 +29,7 @@ export const FINISH = `
  * Jets that shoot up from the stage: fire in the theme's main colour, or cold ones, the
  * white fog of a concert.
  */
-export function createFlames({ scene, track, palette, compact, isOn }) {
+export function createFlames({ scene, track, palette, compact, isOn, sizeOf }) {
   const shape = track(new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0));
   const jets = Array.from({ length: compact ? 4 : 12 }, (_, i) => {
     const uniforms = {
@@ -139,7 +139,7 @@ export function createFlames({ scene, track, palette, compact, isOn }) {
       next = (next + 1) % jets.length;
       one.isOn = true;
       one.uniforms.place.value.set(x, y, z);
-      one.uniforms.tall.value = tall;
+      one.uniforms.tall.value = sizeOf(tall);
       one.uniforms.life.value = seconds;
       one.uniforms.cold.value = cold ? 1 : 0;
       one.uniforms.age.value = -wait;
@@ -184,7 +184,7 @@ const SHELLS = 12;
 const CLIMB = 0.55;
 
 /** Rockets that climb behind the stage and open into a ball of falling sparks. */
-export function createFireworks({ scene, track, palette, compact, isOn, onBang }) {
+export function createFireworks({ scene, track, palette, compact, isOn, sizeOf, onBang }) {
   const each = compact ? 46 : 190;
   const count = SHELLS * each;
   const shape = track(new THREE.InstancedBufferGeometry());
@@ -289,7 +289,7 @@ export function createFireworks({ scene, track, palette, compact, isOn, onBang }
     launch(x, y, z, { wide = 6.5, wait = 0, color = 'primary' } = {}) {
       if (!isOn('fireworks')) return;
       const at = uniforms.clock.value + wait;
-      uniforms.places.value[next].set(x, y, z, wide);
+      uniforms.places.value[next].set(x, y, z, sizeOf(wide));
       uniforms.lit.value[next] = at;
       uniforms.tints.value[next].copy(palette[color]);
       uniforms.tips.value[next].copy(palette.text);
@@ -327,6 +327,7 @@ function createStar({ scene, track, palette }, geometry) {
     color: { value: new THREE.Color() },
     age: { value: 9 },
     size: { value: 12 },
+    power: { value: 1 },
     white: { value: palette.text },
   };
   const material = track(
@@ -347,7 +348,7 @@ function createStar({ scene, track, palette }, geometry) {
         }`,
       fragmentShader: `
         uniform vec3 color, white;
-        uniform float age, size;
+        uniform float age, size, power;
         varying vec2 vAt;
         ${NOISE}
         void main() {
@@ -367,7 +368,7 @@ function createStar({ scene, track, palette }, geometry) {
           // White only for an instant: after that it is all one colour.
           vec3 heart = mix(white, color, smoothstep(0.0, 0.16, t));
           vec3 light = color * (rays * 2.3 * left + ring * 0.42) + heart * core * 2.0;
-          light *= smoothstep(1.0, 0.82, r);
+          light *= smoothstep(1.0, 0.82, r) * power;
           // A little solid, so that gold light stays gold on a blue curtain.
           float solid = min(0.7, max(light.r, max(light.g, light.b)) * 0.75);
           gl_FragColor = vec4(light, solid);
@@ -399,6 +400,7 @@ export function createBurst(arena) {
       uniforms.place.value.set(x, y, z);
       uniforms.color.value.copy(color);
       uniforms.size.value = size;
+      uniforms.power.value = arena.softly(1);
       uniforms.age.value = 0;
       star.visible = true;
     },

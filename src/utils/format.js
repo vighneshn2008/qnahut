@@ -26,6 +26,10 @@ export function timeAgo(time, now = Date.now()) {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
 }
 
+/** "a or b", "a, b or c". */
+export const orList = (words) =>
+  words.length < 2 ? words.join() : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`;
+
 export const signed = (value) => (value > 0 ? `+${value}` : `${value}`);
 
 /** What pressing Undo takes back, such as "Undo +10 Kabir". */

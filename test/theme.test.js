@@ -1,8 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THEME_PRESETS } from '../src/data/defaultTheme.js';
+import {
+  DEFAULT_EFFECTS,
+  EFFECT_OPTIONS,
+  FONT_SETS,
+  THEME_PRESETS,
+} from '../src/data/defaultTheme.js';
 import { contrast, fromHsl, inkOn, readingProblems, toHsl } from '../src/utils/colour.js';
-import { applyPreset, mergeTheme, themeToCssVars } from '../src/utils/theme.js';
+import {
+  applyPreset,
+  energyOf,
+  lampColour,
+  mergeTheme,
+  paperColours,
+  themeToCssVars,
+} from '../src/utils/theme.js';
 
 test('colours survive a trip through hue, saturation and lightness', () => {
   for (const hex of ['#080B33', '#FFD23F', '#FFFFFF', '#000000', '#3DDC97', '#F0447A']) {
@@ -48,6 +60,69 @@ test('an effect that is switched off stays off in every look', () => {
   for (const preset of THEME_PRESETS) {
     const { effects } = applyPreset(theme, preset);
     assert.deepEqual(effects, { ...preset.effects, fire: false }, preset.name);
+  }
+});
+
+test('there are at least six choices for everything, and each does something', () => {
+  assert.ok(FONT_SETS.length >= 6);
+  assert.ok(THEME_PRESETS.length >= 6);
+  for (const [name, options] of Object.entries(EFFECT_OPTIONS)) {
+    const values = options.map(([value]) => value);
+    assert.ok(values.length >= 6, name);
+    assert.equal(new Set(values).size, values.length, name);
+    assert.equal(new Set(options.map(([, label]) => label)).size, values.length, name);
+    assert.ok(values.includes(DEFAULT_EFFECTS[name]), name);
+    for (const value of values)
+      assert.equal(mergeTheme({ effects: { [name]: value } }).effects[name], value);
+    assert.equal(
+      mergeTheme({ effects: { [name]: 'mirror' } }).effects[name],
+      DEFAULT_EFFECTS[name],
+    );
+  }
+  const { colors } = THEME_PRESETS[0];
+  const lights = EFFECT_OPTIONS.lights.map(([value]) => lampColour(colors, value));
+  assert.equal(new Set(lights).size, lights.length);
+  const papers = EFFECT_OPTIONS.paper.map(([paper]) => paperColours(colors, { paper }).join());
+  assert.equal(new Set(papers).size, papers.length);
+  const amounts = EFFECT_OPTIONS.motion.map(([motion]) => energyOf({ motion }));
+  assert.deepEqual(
+    amounts,
+    [...amounts].sort((a, b) => a - b),
+  );
+  assert.equal(new Set(amounts).size, amounts.length);
+  const [calm, medium, full] = ['calm', 'medium', 'full'].map((motion) => energyOf({ motion }));
+  assert.equal(medium, (calm + full) / 2, 'Medium is right in the middle');
+});
+
+test('the lights and the confetti keep to one colour', () => {
+  for (const { name, colors } of THEME_PRESETS) {
+    for (const [lights] of EFFECT_OPTIONS.lights) {
+      const color = lampColour(colors, lights);
+      assert.ok(lights === 'warm' ? !color : /^#[\da-f]{6}$/i.test(color), `${name}: ${lights}`);
+    }
+  }
+  for (const [paper] of EFFECT_OPTIONS.paper.filter(([value]) => value !== 'theme')) {
+    const hues = paperColours(THEME_PRESETS[0].colors, { paper })
+      .map(toHsl)
+      .filter(([, saturation]) => saturation > 0.3)
+      .map(([hue]) => (hue + 180) % 360);
+    assert.ok(Math.max(0, ...hues) - Math.min(360, ...hues) < 20, `${paper}: ${hues}`);
+  }
+});
+
+test('a theme from before there were so many choices looks as it did', () => {
+  const old = { background: 'aurora', surface: 'solid', entrance: 'rise', buzzer: 'ring' };
+  // The spotlights had a switch then, and sliding in was a way for questions to appear.
+  const { effects } = mergeTheme({ effects: { ...old, spotlights: false, glow: 40 } });
+  assert.deepEqual(effects, { ...DEFAULT_EFFECTS, ...old, glow: 40 });
+  assert.equal(mergeTheme({ effects: { entrance: 'slide' } }).effects.entrance, 'flip');
+});
+
+test('another look leaves the movement and the sounds as they were', () => {
+  const theme = mergeTheme({ effects: { motion: 'gentle', sounds: 'quiet' } });
+  for (const preset of THEME_PRESETS) {
+    const { effects } = applyPreset(theme, preset);
+    assert.deepEqual([effects.motion, effects.sounds], ['gentle', 'quiet'], preset.name);
   }
 });
 

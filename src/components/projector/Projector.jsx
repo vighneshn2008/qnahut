@@ -10,6 +10,7 @@ import {
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
 import { answersOf, currentPoints, liveOf } from '../../state/live.js';
@@ -18,6 +19,7 @@ import { questionDuration, timerSecondsLeft } from '../../state/quizReducer.js';
 import { formatTime, ordinal, signed } from '../../utils/format.js';
 import { serverNow } from '../../utils/sync.js';
 import { playSound, wakeSound } from '../../utils/sound.js';
+import Backdrop from '../common/Backdrop.jsx';
 import BigWords from '../common/BigWords.jsx';
 import { BrandMark, PoweredBy } from '../common/Brand.jsx';
 import Confetti from '../common/Confetti.jsx';
@@ -28,7 +30,7 @@ import TeamStage from '../stage/TeamStage.jsx';
 import { PILLAR_GROWS, pillarStarts, ROUND_LANDS } from '../stage/timing.js';
 import { webVideo } from '../../utils/webVideo.js';
 import { WebVideoPlayer } from '../common/WebVideo.jsx';
-import { useBuzzMoment, useOfflineNotice, useTimeUp, useVerdict } from './useMoments.js';
+import { useBuzzMoment, useOfflineNotice, useVerdict } from './useMoments.js';
 
 /**
  * The big screen. The 3D set with every team is always there; each view writes on
@@ -85,6 +87,7 @@ export default function Projector() {
 }
 
 function Show({ quiz }) {
+  const { theme } = useTheme();
   const [stage, setStage] = useState(undefined);
   const [introId, setIntroId] = useState(null);
   const heldRef = useRef(null);
@@ -95,7 +98,6 @@ function Show({ quiz }) {
   const view = resolveView(quiz);
   const isPlaying = view === 'question' || view === 'timer';
   const question = quiz.questions[quiz.currentQuestionIndex];
-  const isTimeUp = useTimeUp(quiz, stage, isPlaying) && !question?.hideAfterTimer;
   const framed = view === 'question' || view === 'answer' ? usesFrame(question) : false;
   // Some HTML questions reveal the answer on their own board.
   const drawsAnswer = framed && view === 'answer' && liveOf(quiz).showsAnswer;
@@ -145,7 +147,6 @@ function Show({ quiz }) {
   }, [quiz.teams, order, isPassedOn, hideScore]);
 
   const no3d = stage === null;
-  const standsBack = isTimeUp && !closeUp ? 'show-dimmed' : undefined;
   let content;
   if (view === 'question' || drawsAnswer) {
     content = (
@@ -188,6 +189,7 @@ function Show({ quiz }) {
       className={`show ${fillsScreen ? 'show-filled' : ''} ${standsAlone ? 'show-alone' : ''} ${no3d ? 'show-no3d' : ''} ${stage ? 'show-3d' : ''}`}
       style={{ '--share': share }}
     >
+      {no3d && !theme.backgroundImage && <Backdrop />}
       <div className="show-shade" aria-hidden="true" />
       <TeamStage
         teams={teams}
@@ -208,7 +210,7 @@ function Show({ quiz }) {
       )}
       <StageContext.Provider value={stage || null}>
         {/* It stays in place behind a close-up, so its animations and sound don't start over. */}
-        <div ref={heldRef} className={closeUp ? 'show-behind' : standsBack}>
+        <div ref={heldRef} className={closeUp ? 'show-behind' : undefined}>
           {content}
         </div>
       </StageContext.Provider>
@@ -221,11 +223,6 @@ function Show({ quiz }) {
         />
       )}
       {verdict?.kind === 'wrong' && !verdict.isQuick && <WrongStamp key={verdict.id} />}
-      {isTimeUp && (
-        <div className="show-stamp is-time" role="status">
-          <BigWords text="Time’s up!" />
-        </div>
-      )}
       {no3d && !fillsScreen && !standsAlone && WITH_TEAMS.includes(view) && (
         <ul className="show-strip">
           {quiz.teams.map((team) => (
@@ -449,7 +446,7 @@ function SlideView({ quiz, question }) {
   useEffect(
     () =>
       isRound
-        ? playSound('round', (roundsSoFar(quiz) - 1) % 3, stage?.moves ? ROUND_LANDS : 0)
+        ? playSound('round', (roundsSoFar(quiz) - 1) % 2, stage?.moves ? ROUND_LANDS : 0)
         : playSound('question'),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -564,23 +561,14 @@ function PounceList({ quiz }) {
 function Clock({ quiz, big = false }) {
   const left = timerSeconds(quiz.timer);
   const part = Math.min(1, left / questionDuration(quiz));
-  const critical = left <= 5;
   const stage = useContext(StageContext);
   // The edge of the big screen burns down with the clock, and is whole without one.
-  useEffect(() => stage?.setClock(part, critical), [stage, part, critical]);
-  useEffect(() => () => stage?.setClock(1, false), [stage]);
-  // The last five seconds can be heard.
-  const isTicking = critical && left > 0 && quiz.timer?.running === true;
-  useEffect(() => {
-    if (isTicking) playSound('tick', left === 1);
-  }, [isTicking, left]);
+  useEffect(() => stage?.setClock(part), [stage, part]);
+  useEffect(() => () => stage?.setClock(1), [stage]);
   const radius = 44;
   const length = 2 * Math.PI * radius;
   return (
-    <div
-      className={`show-clock ${big ? 'is-big' : ''} ${critical ? 'is-critical' : ''}`}
-      role="timer"
-    >
+    <div className={`show-clock ${big ? 'is-big' : ''}`} role="timer">
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r={radius} />
         <circle

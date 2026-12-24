@@ -180,6 +180,34 @@
   background: color-mix(in srgb, var(--color-bg-void) 72%, transparent);
 }
 
+/* A thick card, lit from above. */
+[data-surface='raised'] .panel {
+  border-color: transparent;
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-bg-raised) 62%, var(--color-bg-panel)),
+    var(--color-bg-panel)
+  );
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--color-text-primary) 17%, transparent),
+    0 7px 0 color-mix(in srgb, var(--color-bg-raised) 50%, #000),
+    0 24px 44px color-mix(in srgb, #000 48%, transparent);
+}
+
+/* A line of light all round, like the board on the stage. */
+[data-surface='lit'] .panel {
+  border-color: color-mix(in srgb, var(--color-accent-primary) 72%, transparent);
+  background: color-mix(in srgb, var(--color-bg-panel) 90%, transparent);
+  box-shadow:
+    0 0 26px color-mix(in srgb, var(--color-accent-primary) calc(var(--glow) * 36%), transparent),
+    inset 0 0 30px
+      color-mix(in srgb, var(--color-accent-primary) calc(var(--glow) * 11%), transparent);
+}
+
+[data-surface='clear'] .panel {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-bg-void) 44%, transparent);
+}
+
 .card-title {
   color: var(--color-text-primary);
   font-size: 16px;
@@ -334,7 +362,8 @@ input[type='range'] {
   display: block;
 }
 
-/* Also in place of the 3D stage on a device that can't show it. */
+/* The same six as behind the 3D stage, each in shades of the background's own colour.
+   The curtain is also there in place of the stage on a device that can't show it. */
 .backdrop-curtain,
 .landing.no-3d,
 .home.no-3d .home-hero {
@@ -355,7 +384,7 @@ input[type='range'] {
   inset: -40%;
   background: radial-gradient(
     38% 34% at 30% 34%,
-    color-mix(in srgb, var(--color-accent-primary) 38%, transparent),
+    color-mix(in srgb, var(--color-bg-raised) 92%, var(--color-text-primary)),
     transparent
   );
   animation: auroraDrift 28s ease-in-out infinite alternate;
@@ -363,8 +392,8 @@ input[type='range'] {
 
 .backdrop-aurora i:nth-child(2) {
   background: radial-gradient(
-    34% 40% at 68% 42%,
-    color-mix(in srgb, var(--color-accent-secondary) 34%, transparent),
+    30% 34% at 68% 40%,
+    color-mix(in srgb, var(--color-bg-raised) 80%, var(--color-text-primary)),
     transparent
   );
   animation-duration: 36s;
@@ -372,12 +401,101 @@ input[type='range'] {
 }
 
 .backdrop-aurora i:nth-child(3) {
+  background: radial-gradient(42% 28% at 50% 74%, var(--color-bg-raised), transparent);
+  animation-duration: 44s;
+}
+
+.backdrop-rays i {
+  top: 50%;
+  left: 50%;
+  width: 260vmax;
+  height: 260vmax;
+  margin: -130vmax;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--color-bg-raised) 66%, transparent) 0 9deg,
+    transparent 10deg 19deg,
+    color-mix(in srgb, var(--color-bg-raised) 66%, transparent) 20deg
+  );
+  -webkit-mask: radial-gradient(#000, #0006 24%, #0002 50%);
+  mask: radial-gradient(#000, #0006 24%, #0002 50%);
+  animation: raysTurn 160s linear infinite;
+}
+
+@keyframes raysTurn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.backdrop-stars {
   background: radial-gradient(
-    42% 28% at 50% 74%,
-    color-mix(in srgb, var(--color-accent-success) 24%, transparent),
+    80% 70% at 50% 100%,
+    color-mix(in srgb, var(--color-bg-raised) 55%, transparent),
     transparent
   );
-  animation-duration: 44s;
+}
+
+/* Three sheets of stars that twinkle in turn. */
+.backdrop-stars i {
+  --star: var(--color-text-primary);
+  inset: 0;
+  background:
+    radial-gradient(2.2px 2.2px at 22px 34px, var(--star), transparent),
+    radial-gradient(1.4px 1.4px at 118px 92px, var(--star), transparent),
+    radial-gradient(1.8px 1.8px at 166px 21px, var(--star), transparent),
+    radial-gradient(1.3px 1.3px at 47px 133px, var(--star), transparent),
+    radial-gradient(1.6px 1.6px at 150px 158px, var(--star), transparent);
+  background-size: 193px 181px;
+  animation: twinkle 5s ease-in-out infinite alternate;
+}
+
+.backdrop-stars i:nth-child(2) {
+  background-position: 97px 61px;
+  background-size: 271px 239px;
+  animation-duration: 7s;
+  animation-delay: -3s;
+}
+
+.backdrop-stars i:nth-child(3) {
+  background-position: 181px 139px;
+  background-size: 347px 311px;
+  animation-duration: 9s;
+  animation-delay: -5s;
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* Dots, and a wave of light that runs across them. */
+.backdrop-wall {
+  -webkit-mask: radial-gradient(circle, #000 32%, transparent 36%) 0 0 / 30px 30px;
+  mask: radial-gradient(circle, #000 32%, transparent 36%) 0 0 / 30px 30px;
+}
+
+.backdrop-wall i {
+  inset: 0 -100%;
+  background:
+    linear-gradient(
+        100deg,
+        transparent 34%,
+        color-mix(in srgb, var(--color-bg-raised) 72%, var(--color-text-primary)) 50%,
+        transparent 66%
+      )
+      0 0 / 50% 100%,
+    color-mix(in srgb, var(--color-bg-raised) 72%, transparent);
+  animation: wallWave 22s linear infinite;
+}
+
+@keyframes wallWave {
+  from {
+    transform: translateX(-33.33%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 @keyframes auroraDrift {
@@ -391,19 +509,27 @@ input[type='range'] {
 
 /* ---- Question entrances ---- */
 .question-enter {
-  animation: enterRise 0.6s var(--ease) backwards;
+  animation: enterRise calc(var(--pace, 1) * 0.6s) var(--ease) backwards;
 }
 
 [data-entrance='flip'] .question-enter {
-  animation: enterFlip 0.85s var(--ease) backwards;
+  animation: enterFlip calc(var(--pace, 1) * 0.85s) var(--ease) backwards;
 }
 
 [data-entrance='zoom'] .question-enter {
-  animation: enterZoom 0.6s var(--spring) backwards;
+  animation: enterZoom calc(var(--pace, 1) * 0.6s) var(--spring) backwards;
 }
 
-[data-entrance='slide'] .question-enter {
-  animation: enterSlide 0.7s var(--ease) backwards;
+[data-entrance='fade'] .question-enter {
+  animation: enterFade calc(var(--pace, 1) * 0.9s) ease-out backwards;
+}
+
+[data-entrance='drop'] .question-enter {
+  animation: enterDrop calc(var(--pace, 1) * 0.9s) backwards;
+}
+
+[data-entrance='unfold'] .question-enter {
+  animation: enterUnfold calc(var(--pace, 1) * 0.75s) var(--ease) backwards;
 }
 
 @keyframes enterRise {
@@ -427,10 +553,47 @@ input[type='range'] {
   }
 }
 
-@keyframes enterSlide {
+@keyframes enterFade {
   from {
     opacity: 0;
-    transform: perspective(1400px) translateX(38vw) rotateY(-30deg);
+  }
+}
+
+/* It falls from above and bounces twice. */
+@keyframes enterDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-78vh);
+    animation-timing-function: ease-in;
+  }
+  46% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  64% {
+    transform: translateY(-5.5vh);
+    animation-timing-function: ease-in;
+  }
+  80% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  90% {
+    transform: translateY(-1.2vh);
+    animation-timing-function: ease-in;
+  }
+}
+
+/* A line of light first, which then opens up and down. */
+@keyframes enterUnfold {
+  from {
+    opacity: 0;
+    transform: scale(0.2, 0.012);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1, 0.012);
   }
 }
 
@@ -450,10 +613,6 @@ input[type='range'] {
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--color-accent-primary);
-}
-
-.host-timer.is-critical {
-  color: var(--color-accent-secondary);
 }
 
 .time-bar {
@@ -479,10 +638,6 @@ input[type='range'] {
 
 .time-bar.is-running span {
   box-shadow: 0 0 18px color-mix(in srgb, var(--lit) calc(var(--glow) * 70%), transparent);
-}
-
-.time-bar.is-critical {
-  --lit: var(--color-accent-secondary);
 }
 
 /* ---- The buzzer on team phones ---- */
@@ -701,6 +856,124 @@ input[type='range'] {
 
 [data-buzzer='ring'] .buzzer:active:not(:disabled) .buzzer-cap {
   transform: scale(0.93);
+}
+
+/* A cut stone. Its edges are cut off the cap, so its shadow has to follow them. */
+[data-buzzer='jewel'] .buzzer .buzzer-cap {
+  --cut: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  inset: 12%;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 calc(var(--size) * 0.06) 0 color-mix(in srgb, var(--cap) 40%, #000))
+    drop-shadow(0 calc(var(--size) * 0.02) calc(var(--size) * 0.03) #0008);
+}
+
+[data-buzzer='jewel'] .buzzer:is(:active, :disabled) .buzzer-cap {
+  filter: drop-shadow(0 calc(var(--size) * 0.012) 0 color-mix(in srgb, var(--cap) 40%, #000));
+}
+
+[data-buzzer='jewel'] .buzzer-cap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  -webkit-clip-path: var(--cut);
+  clip-path: var(--cut);
+  background: conic-gradient(
+    from -22.5deg,
+    color-mix(in srgb, var(--cap) 46%, #fff) 45deg,
+    color-mix(in srgb, var(--cap) 84%, #fff) 0 90deg,
+    color-mix(in srgb, var(--cap) 84%, #000) 0 135deg,
+    color-mix(in srgb, var(--cap) 58%, #000) 0 180deg,
+    color-mix(in srgb, var(--cap) 48%, #000) 0 225deg,
+    color-mix(in srgb, var(--cap) 62%, #000) 0 270deg,
+    color-mix(in srgb, var(--cap) 90%, #000) 0 315deg,
+    color-mix(in srgb, var(--cap) 68%, #fff) 0
+  );
+}
+
+/* Its flat top. */
+[data-buzzer='jewel'] .buzzer-cap::before {
+  inset: 17%;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  -webkit-clip-path: var(--cut);
+  clip-path: var(--cut);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--cap) 58%, #fff),
+    var(--cap) 42%,
+    color-mix(in srgb, var(--cap) 80%, #000)
+  );
+}
+
+/* Turned steel, with a ring of light set into it. */
+[data-buzzer='steel'] .buzzer .buzzer-cap {
+  --steel: color-mix(in srgb, #d5dbe6 90%, var(--cap));
+  background:
+    radial-gradient(circle, transparent 60%, var(--cap) 61% 66%, #0007 67% 69%, transparent 70%),
+    conic-gradient(
+      from 18deg,
+      var(--steel),
+      #7c8596 12%,
+      #f4f7fc 23%,
+      #8f99ab 36%,
+      var(--steel) 50%,
+      #7c8596 62%,
+      #f4f7fc 73%,
+      #8f99ab 86%,
+      var(--steel)
+    );
+  color: color-mix(in srgb, var(--cap) 42%, #0b0d14);
+}
+
+[data-buzzer='steel'] .buzzer-cap::before {
+  display: none;
+}
+
+[data-buzzer='steel'] .buzzer-cap strong {
+  text-shadow: 0 0.03em 0 #fffa;
+}
+
+/* The emergency button: black stripes round a big red mushroom. */
+[data-buzzer='alarm'] .buzzer {
+  background: repeating-linear-gradient(
+      -45deg,
+      var(--color-accent-primary) 0 calc(var(--size) * 0.07),
+      #14141a 0 calc(var(--size) * 0.14)
+    )
+    0 0 / calc(var(--size) * 0.19799) calc(var(--size) * 0.19799);
+  border-radius: 20%;
+}
+
+[data-buzzer='alarm'] .buzzer.is-ready {
+  animation: stripes 1.4s linear infinite;
+}
+
+@keyframes stripes {
+  to {
+    background-position: calc(var(--size) * 0.19799) 0;
+  }
+}
+
+[data-buzzer='alarm'] .buzzer:disabled:not(.is-mine) {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-accent-primary) 34%, #14141a) 0 calc(var(--size) * 0.07),
+    #14141a 0 calc(var(--size) * 0.14)
+  );
+}
+
+[data-buzzer='alarm'] .buzzer-lights {
+  display: none;
+}
+
+[data-buzzer='alarm'] .buzzer-cap {
+  inset: 11%;
+  outline: calc(var(--size) * 0.018) solid #14141a;
 }
 
 /* ---- Shared page pieces ---- */
@@ -3717,6 +3990,30 @@ textarea.slide-body:focus {
   font-size: 18px;
 }
 
+.choice-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.choice-dots {
+  display: inline-flex;
+}
+
+.choice-dots i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+
+.choice-dots i + i {
+  margin-left: -6px;
+}
+
 .theme-range input {
   width: min(320px, 100%);
   accent-color: var(--color-accent-primary);
@@ -3733,15 +4030,101 @@ textarea.slide-body:focus {
   gap: 16px;
 }
 
+/* The big screen in small. */
+.mini-show {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-bg-void);
+  container-type: inline-size;
+  text-align: center;
+}
+
+.mini-show .team-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.mini-board {
+  position: absolute;
+  inset: 5% 5% 45%;
+  display: grid;
+  place-content: center;
+  border-radius: calc(var(--radius) * 0.8);
+}
+
+.mini-show:not(.is-3d) .mini-board {
+  border: 2px solid var(--color-accent-primary);
+  background: var(--color-bg-panel);
+}
+
+.mini-board.is-away {
+  visibility: hidden;
+}
+
+.mini-board p {
+  margin: 0.45em 0 0;
+  padding: 0 4cqw;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 6.4cqw;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.mini-tag {
+  display: inline-block;
+  padding: 0.25em 0.9em;
+  border-radius: 99px;
+  background: var(--color-accent-primary);
+  color: var(--color-bg-void);
+  font-size: 3.4cqw;
+  font-weight: 700;
+}
+
+.mini-caption {
+  position: absolute;
+  top: 24%;
+  right: 4%;
+  left: 46%;
+  isolation: isolate;
+  display: grid;
+  gap: 1.5cqw;
+  justify-items: center;
+}
+
+/* Darker behind the words, so that they read well over any fire. */
+.mini-caption::before {
+  content: '';
+  position: absolute;
+  inset: -60% -20%;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--color-bg-void) 82%, transparent) 40%,
+    transparent
+  );
+}
+
+.mini-caption strong {
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 7.6cqw;
+  line-height: 1.1;
+  animation: captionIn 0.4s var(--ease) backwards;
+}
+
 .theme-preview-row {
   display: grid;
-  grid-template-columns: 160px 1fr;
+  grid-template-columns: 136px 1fr;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
+  padding: 12px 16px 12px 14px;
 }
 
 .theme-preview .buzzer {
-  margin: 14px auto 30px;
+  margin: 10px auto 18px;
 }
 
 .theme-preview-scores {
@@ -3770,11 +4153,13 @@ textarea.slide-body:focus {
   font-weight: 700;
 }
 
+/* On a small screen the stage stays in sight above the settings, and the buttons end them. */
 @media (max-width: 900px) {
   .theme-dialog {
     display: flex;
     flex: none;
-    flex-direction: column-reverse;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .theme-settings {
@@ -3782,8 +4167,29 @@ textarea.slide-body:focus {
     padding: 0;
   }
 
+  .theme-preview {
+    display: contents;
+  }
+
+  .theme-preview > :first-child {
+    position: sticky;
+    /* At the very top of the window, over its padding. */
+    top: -20px;
+    z-index: 2;
+    order: -1;
+    align-self: center;
+    width: min(100%, 60vh);
+    aspect-ratio: 16 / 9;
+  }
+
   .theme-preview-row {
     display: none;
+  }
+}
+
+@media (max-width: 900px) and (max-height: 500px) {
+  .theme-preview > :first-child {
+    position: static;
   }
 }
 
@@ -3935,7 +4341,8 @@ textarea.slide-body:focus {
   display: inline-block;
   max-width: 100%;
   font-style: normal;
-  animation: letterSlam 0.46s calc(var(--from, 0s) + var(--i) * var(--step)) var(--ease) backwards;
+  animation: letterSlam calc(var(--pace, 1) * 0.46s) calc(var(--from, 0s) + var(--i) * var(--step))
+    var(--ease) backwards;
 }
 
 @keyframes letterSlam {
@@ -4027,6 +4434,55 @@ textarea.slide-body:focus {
     var(--color-bg-void)
   );
   box-shadow: 0 30px 80px color-mix(in srgb, #000 55%, transparent);
+}
+
+/* The theme's frame, where there is no 3D stage to draw it. */
+.show-no3d {
+  --steel: linear-gradient(160deg, #f1f4fa, #8b95a8 24%, #e3e8f1 46%, #757f92 70%, #ccd3e0);
+}
+
+[data-frame='slim'] .show-no3d .show-board {
+  border-width: 1px;
+}
+
+[data-frame='double'] .show-no3d .show-board {
+  border: 10px double var(--color-accent-primary);
+}
+
+[data-frame='dashes'] .show-no3d .show-board {
+  border-style: dashed;
+}
+
+[data-frame='corners'] .show-no3d .show-board {
+  border-color: color-mix(in srgb, var(--color-accent-primary) 30%, transparent);
+}
+
+[data-frame='corners'] .show-no3d .show-board::after {
+  --arm: clamp(50px, 6vw, 100px);
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 7px solid var(--color-accent-primary);
+  border-radius: inherit;
+  /* One corner, and the same again at the far ends of the board. */
+  -webkit-mask: conic-gradient(at var(--arm) var(--arm), transparent 75%, #000 0) 0 0 /
+    calc(100% - var(--arm)) calc(100% - var(--arm));
+  mask: conic-gradient(at var(--arm) var(--arm), transparent 75%, #000 0) 0 0 /
+    calc(100% - var(--arm)) calc(100% - var(--arm));
+  pointer-events: none;
+}
+
+[data-frame='metal'] .show-no3d .show-board {
+  border: 11px solid transparent;
+  background:
+    radial-gradient(
+        90% 120% at 50% 30%,
+        var(--color-bg-raised),
+        var(--color-bg-panel) 58%,
+        var(--color-bg-void)
+      )
+      padding-box,
+    var(--steel) border-box;
 }
 
 /* The QNAHUT mark, always small */
@@ -4263,23 +4719,6 @@ textarea.slide-body:focus {
   position: relative;
 }
 
-.show-clock.is-critical circle + circle {
-  stroke: var(--color-accent-secondary);
-}
-
-.show-clock.is-critical span {
-  animation: clockBeat 1s ease-in-out infinite;
-}
-
-@keyframes clockBeat {
-  0% {
-    transform: scale(1.22);
-  }
-  45% {
-    transform: scale(1);
-  }
-}
-
 /* With 3D, the edge of the big screen burns down instead of a ring. */
 .show-3d .show-clock svg {
   display: none;
@@ -4290,10 +4729,6 @@ textarea.slide-body:focus {
   min-width: 1.5em;
   aspect-ratio: auto;
   font-size: clamp(30px, 7vh, 88px);
-}
-
-.show-3d .show-clock.is-critical {
-  color: var(--color-accent-secondary);
 }
 
 .show-board.show-timer {
@@ -4750,7 +5185,7 @@ textarea.slide-body:focus {
   animation: slam 0.5s 0.55s var(--ease) backwards;
 }
 
-/* What is stamped over everything for a second: a cross, or that the time is up. */
+/* The cross that is stamped over everything for a second. */
 .show-stamp {
   --side: color-mix(in srgb, #ff3648 52%, var(--color-bg-void));
   position: absolute;
@@ -4800,35 +5235,6 @@ textarea.slide-body:focus {
   to {
     opacity: 0;
     transform: translateY(46vh) rotate(13deg) scale(0.92);
-  }
-}
-
-/* What there is to read steps back for the words in front of it. The box stays as it is. */
-.show-board-body,
-.show-media-filled,
-.show-frame-filled {
-  transition: opacity 0.2s;
-}
-
-.show-dimmed :is(.show-board-body, .show-media-filled, .show-frame-filled) {
-  opacity: 0.13;
-}
-
-.show-stamp.is-time .big-words {
-  --side: inherit;
-  font-family: var(--font-display);
-  font-size: min(12vw, 24vh);
-  font-weight: 850;
-  letter-spacing: -0.045em;
-  line-height: 1;
-  transform: rotate(-3deg);
-  animation: wordsOut 0.3s 1.6s ease-in forwards;
-}
-
-@keyframes wordsOut {
-  to {
-    opacity: 0;
-    transform: rotate(-3deg) scale(1.12);
   }
 }
 
@@ -5039,7 +5445,7 @@ textarea.slide-body:focus {
   }
 }
 
-/* ---- Calm motion: chosen in Appearance or by the system ---- */
+/* ---- Calm motion: chosen in the theme or by the system ---- */
 [data-motion='calm'] *,
 [data-motion='calm'] *::before,
 [data-motion='calm'] *::after {
@@ -5070,9 +5476,10 @@ textarea.slide-body:focus {
   .show-count strong,
   .show-stamp *,
   .big-words i,
-  .show-clock span,
+  .buzzer,
   .buzzer-cap strong,
   .buzzer-lights circle,
+  .mini-caption strong,
   .team-status > span,
   .answering,
   .remote-buzz,

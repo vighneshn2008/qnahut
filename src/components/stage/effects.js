@@ -25,10 +25,7 @@ function landsAt(y, speed, ground) {
   return high;
 }
 
-const RAINBOW = ['#ff4d5e', '#ffb52e', '#ffe34d', '#3ddc84', '#35b6ff', '#a06bff', '#ff6fc8'];
-const GOLD = ['#ffd45c', '#e2a11f', '#fff3c9', '#f5bd3a'];
-
-export function createConfetti({ scene, track, palette, compact, groundAt, isOn }) {
+export function createConfetti({ scene, track, palette, compact, groundAt, isOn, energy }) {
   const count = compact ? 240 : 900;
   const shape = track(new THREE.InstancedBufferGeometry());
   const piece = new THREE.PlaneGeometry(0.115, 0.18).rotateX(-Math.PI / 2);
@@ -104,16 +101,13 @@ export function createConfetti({ scene, track, palette, compact, groundAt, isOn 
   scene.add(cloud);
 
   let next = 0;
-  let mix = 'theme';
-  const color = new THREE.Color();
-  const rainbow = RAINBOW.map((value) => new THREE.Color(value));
-  const gold = GOLD.map((value) => new THREE.Color(value));
+  let colors = [palette.primary];
 
   return {
     clock: uniforms.clock,
-    /** 'theme' for its colours, 'rainbow' or 'gold'. */
-    setMix(name) {
-      mix = name;
+    /** The colours of the pieces, as `paperColours` gives them. */
+    setColors(list) {
+      colors = list.map((value) => new THREE.Color(value));
     },
     /** Pieces stay on the floor for good, unless `keep` says for how long. */
     keep(seconds) {
@@ -122,10 +116,7 @@ export function createConfetti({ scene, track, palette, compact, groundAt, isOn 
     /** Fires a part of the confetti up from `x`, `y`, `z`, leaning towards `lean`. */
     burst(x, y, z, { power = 1, part = 0.5, lean = 0, wide = 1 } = {}) {
       if (!isOn('confetti')) return;
-      let choices = [palette.primary, palette.text, palette.primary, palette.secondary];
-      if (mix === 'rainbow') choices = rainbow;
-      if (mix === 'gold') choices = gold;
-      const pieces = Math.round(count * part);
+      const pieces = Math.round(count * Math.min(0.5, part * energy()));
       const now = uniforms.clock.value;
       for (let k = 0; k < pieces; k += 1) {
         const i = next;
@@ -146,8 +137,8 @@ export function createConfetti({ scene, track, palette, compact, groundAt, isOn 
           Math.random(),
           0.65 + Math.random() * 0.75,
         );
-        color.copy(choices[i % choices.length]);
-        tint.setXYZW(i, color.r, color.g, color.b, i % 3 ? 0.35 : 1);
+        const { r, g, b } = colors[i % colors.length];
+        tint.setXYZW(i, r, g, b, i % 3 ? 0.35 : 1);
       }
       for (const values of [from, speed, spin, tint]) values.needsUpdate = true;
       cloud.visible = true;
@@ -164,7 +155,7 @@ export function createConfetti({ scene, track, palette, compact, groundAt, isOn 
 
 const FOUNTAINS = 8;
 
-export function createSparks({ scene, track, palette, compact, isOn }) {
+export function createSparks({ scene, track, palette, compact, isOn, sizeOf }) {
   const count = compact ? 400 : 1920;
   const shape = track(new THREE.InstancedBufferGeometry());
   const streak = new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0);
@@ -249,7 +240,7 @@ export function createSparks({ scene, track, palette, compact, isOn }) {
       if (!isOn('sparks')) return;
       const now = uniforms.clock.value;
       uniforms.places.value[next].set(x, y, z, wide);
-      uniforms.times.value[next].set(speed, now, now + seconds, life);
+      uniforms.times.value[next].set(sizeOf(speed), now, now + seconds, life);
       next = (next + 1) % FOUNTAINS;
       until = Math.max(until, now + seconds + life);
       cloud.visible = true;
@@ -428,7 +419,7 @@ function createBolt({ scene, track }) {
   };
 }
 
-export function createLightning({ scene, track, palette, compact, isOn }) {
+export function createLightning({ scene, track, palette, compact, isOn, softly }) {
   const bolts = Array.from({ length: compact ? 2 : 4 }, () => createBolt({ scene, track }));
   const light = new THREE.PointLight(0xffffff, 0, 16, 1.6);
   light.layers.enable(NOT_MIRRORED);
@@ -447,7 +438,7 @@ export function createLightning({ scene, track, palette, compact, isOn }) {
       if (!isOn('lightning')) return;
       const bolt = bolts[next];
       next = (next + 1) % bolts.length;
-      bolt.start(from, to, color, wait, power);
+      bolt.start(from, to, color, wait, softly(power));
       if (!wait) main = bolt;
     },
     /** Glows on by itself at `x`, `y`, `z`, for a buzzer or a winner. */
@@ -456,7 +447,7 @@ export function createLightning({ scene, track, palette, compact, isOn }) {
       if (main.left() > 0) {
         light.position.set(main.end.x, main.end.y + 2.4, main.end.z + 1.2);
         light.color.copy(main.color);
-        light.intensity = main.left() ** 3 * 70;
+        light.intensity = softly(main.left() ** 3 * 70);
         return;
       }
       const ease = 1 - Math.exp(-delta * 7);

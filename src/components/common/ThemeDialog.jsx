@@ -4,7 +4,6 @@ import {
   Copy,
   Download,
   Flame,
-  LampCeiling,
   PartyPopper,
   Play,
   Rocket,
@@ -23,7 +22,10 @@ import { contrast, mix, readableOn, readingProblems, shadesOf } from '../../util
 import {
   applyPreset,
   downloadThemeJson,
+  effectWords,
+  lampColour,
   mergeTheme,
+  paperColours,
   readThemeFile,
   themeToCssVars,
 } from '../../utils/theme.js';
@@ -35,6 +37,7 @@ import Button from './Button.jsx';
 import Buzzer from './Buzzer.jsx';
 import { readFileAsDataUrl } from './MediaUpload.jsx';
 import Modal from './Modal.jsx';
+import StagePreview from './StagePreview.jsx';
 
 const SAMPLE = createQuestion({ text: 'Which city has the Colosseum?', roundName: 'Capitals' });
 const OWN_NAME = 'My theme';
@@ -53,10 +56,19 @@ const OTHER_COLOURS = [
   ['accentSuccess', 'Right answer'],
   ['accentWarn', 'Warning'],
 ];
-const EFFECTS = [
-  ['background', 'Background behind the pages'],
+const STAGE_CHOICES = [
+  ['background', 'Background'],
+  ['floor', 'Floor'],
+  ['lights', 'Lights'],
+  ['frame', 'Frame of the board'],
+];
+const PAGE_CHOICES = [
+  ['surface', 'Panels'],
   ['entrance', 'How questions appear'],
   ['buzzer', 'Buzzer on the phones'],
+];
+const EFFECT_CHOICES = [
+  ['paper', 'Colour of the confetti'],
   ['motion', 'Movement'],
 ];
 
@@ -69,7 +81,6 @@ const EFFECT_ICONS = {
   confetti: PartyPopper,
   flashes: Sun,
   ripples: Target,
-  spotlights: LampCeiling,
   shake: Vibrate,
 };
 
@@ -79,6 +90,7 @@ export default function ThemeDialog({ onClose }) {
   const [before] = useState(theme);
   const buzzerRef = useRef(null);
   const pressRef = useRef(null);
+  const showRef = useRef(null);
   const { colors, effects } = theme;
   const problems = readingProblems(colors);
   const changed = JSON.stringify(before) !== JSON.stringify(theme);
@@ -98,7 +110,44 @@ export default function ThemeDialog({ onClose }) {
   function pressPreview() {
     playSound('press');
     pressRef.current?.strike(buzzerRef.current);
+    showRef.current?.play();
   }
+
+  /** Most choices are to be seen at once. These have to happen first. */
+  function choose(key, value) {
+    setEffects({ [key]: value });
+    const show = {
+      paper: () => showRef.current?.celebrate(),
+      motion: () => showRef.current?.play(),
+      sounds: () => playSound(value === 'buzzes' ? 'buzzer' : 'correct'),
+    }[key];
+    // The page has to wear the new look before it can show it.
+    if (show) window.setTimeout(show, 60);
+  }
+
+  const choices = (list) =>
+    list.map(([key, label]) => (
+      <Choices
+        key={key}
+        label={label}
+        options={EFFECT_OPTIONS[key]}
+        value={effects[key]}
+        onChange={(value) => choose(key, value)}
+        dots={DOTS[key] && ((value) => DOTS[key](colors, value))}
+      >
+        {key === 'background' && theme.backgroundImage && (
+          <p className="choice-note">
+            The background picture hangs in front of it.
+            <Button variant="ghost" onClick={() => patch({ backgroundImage: '' })}>
+              Take the picture down
+            </Button>
+          </p>
+        )}
+        {key === 'paper' && !effects.confetti && (
+          <p className="choice-note">Confetti is switched off now.</p>
+        )}
+      </Choices>
+    ));
 
   /** A changed look is no longer the ready-made one it started from. */
   function setColors(fields) {
@@ -199,6 +248,16 @@ export default function ThemeDialog({ onClose }) {
             </div>
           </Section>
 
+          <Section title="Stage">
+            {choices(STAGE_CHOICES)}
+            <Range
+              label="Glow"
+              max={100}
+              value={effects.glow}
+              onChange={(glow) => setEffects({ glow })}
+            />
+          </Section>
+
           <Section
             title="Effects"
             action={
@@ -232,40 +291,21 @@ export default function ThemeDialog({ onClose }) {
             {effects.motion === 'calm' && (
               <p className="label">Movement is set to Calm, so none of these show now.</p>
             )}
+            {choices(EFFECT_CHOICES)}
           </Section>
 
-          <Section title="Shape and movement">
-            <label className="theme-range">
-              <span className="label">Corners</span>
-              <input
-                type="range"
-                min={0}
-                max={28}
-                value={parseInt(theme.radius, 10) || 0}
-                onChange={(event) => patch({ radius: `${event.target.value}px` })}
-              />
-            </label>
-            {EFFECTS.map(([key, label]) => (
-              <div key={key} role="group" aria-label={label}>
-                <span className="label">{label}</span>
-                <div className="choice-row">
-                  {EFFECT_OPTIONS[key].map(([value, name]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className="choice"
-                      aria-pressed={effects[key] === value}
-                      onClick={() => setEffects({ [key]: value })}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <Section title="Pages and phones">
+            {choices(PAGE_CHOICES)}
+            <Range
+              label="Corners"
+              max={28}
+              value={parseInt(theme.radius, 10) || 0}
+              onChange={(radius) => patch({ radius: `${radius}px` })}
+            />
           </Section>
 
-          <Section title="Picture and sound">
+          <Section title="Sound and picture">
+            {choices([['sounds', 'Sounds']])}
             <FileOrLink
               label="Background picture"
               hint="Behind the teams on the big screen, and behind the working pages."
@@ -294,17 +334,15 @@ export default function ThemeDialog({ onClose }) {
         </div>
 
         <aside className="theme-preview" aria-label="Preview">
-          <div key={effects.entrance} className="question-enter">
-            <Slide item={SAMPLE} number={1} />
-          </div>
-          <div className="theme-preview-row">
+          <StagePreview ref={showRef} item={SAMPLE} entrance={effects.entrance} />
+          <div className="theme-preview-row panel">
             <Buzzer
               ref={buzzerRef}
               type="button"
               state="ready"
               text="Try it"
               aria-label="Try the effects"
-              style={{ '--size': '118px' }}
+              style={{ '--size': '112px' }}
               onClick={pressPreview}
             />
             <ul className="theme-preview-scores">
@@ -312,7 +350,7 @@ export default function ThemeDialog({ onClose }) {
                 <strong>Team 1</strong> <span>40</span>
               </li>
               <li className="is-right">
-                <strong>Team 2</strong> <span>30</span>
+                <strong>Team 2</strong> <span>+10</span>
               </li>
             </ul>
           </div>
@@ -338,6 +376,56 @@ function Section({ title, action, children }) {
       </header>
       {children}
     </section>
+  );
+}
+
+/** The colours of a choice, as dots in front of its name. Warm white is what they all have. */
+const DOTS = {
+  lights: (colors, value) => [lampColour(colors, value) || '#fff3dc'],
+  paper: (colors, value) => [...new Set(paperColours(colors, { paper: value }))].slice(0, 3),
+};
+
+function Choices({ label, options, value: chosen, onChange, dots, children }) {
+  return (
+    <div role="group" aria-label={label}>
+      <span className="label">{label}</span>
+      <div className="choice-row">
+        {options.map(([value, name]) => (
+          <button
+            key={value}
+            type="button"
+            className="choice"
+            aria-pressed={chosen === value}
+            onClick={() => onChange(value)}
+          >
+            {dots && (
+              <span className="choice-dots" aria-hidden="true">
+                {dots(value).map((color) => (
+                  <i key={color} style={{ background: color }} />
+                ))}
+              </span>
+            )}
+            {name}
+          </button>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Range({ label, max, value, onChange }) {
+  return (
+    <label className="theme-range">
+      <span className="label">{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
   );
 }
 
@@ -405,7 +493,9 @@ Answer with only a JSON object in exactly this shape:
 
 ${JSON.stringify({ name: 'Theme name', ...shape }, null, 2)}
 
-Colours must be #RRGGBB. Use a dark background, text that is easy to read on it, and one strong main colour (accentPrimary). bgPanel, bgRaised and border are lighter steps of bgVoid. accentSuccess means a right answer. Leave backgroundImage empty. The effects from fire to shake are true or false: switch off what does not suit the topic.`;
+Colours must be #RRGGBB. Use a dark background, text that is easy to read on it, and one strong main colour (accentPrimary). bgPanel, bgRaised and border are lighter steps of bgVoid. accentSuccess means a right answer. Leave backgroundImage empty. In "effects", choose what suits the topic:
+${effectWords()}
+"glow" is 0 to 100. The effects from fire to shake are true or false: switch off what does not suit the topic.`;
 }
 
 /** Saving, opening and describing a theme. Kept closed: most people never need it. */

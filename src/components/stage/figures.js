@@ -831,17 +831,12 @@ export function createFigures({ track, palette }) {
     return { material, tones };
   }
 
-  // Whether players wear their team's own colour, or the theme's.
-  const shirts = { own: false, color: new THREE.Color() };
-
-  function dress({ tones, skin, hair, host, light, shirt }) {
+  function dress({ tones, skin, hair, host, light }) {
     tones[PART.face].set(skin);
     tones[PART.skin].set(skin).multiplyScalar(0.94);
     tones[PART.hair].set(hair);
     // Two shirts from the same three colours: a pair belongs together, but isn't twins.
-    const cloth = shirts.own
-      ? shirts.color.set(shirt).multiplyScalar(0.85).clone()
-      : palette.raised.clone().lerp(palette.text, 0.06).multiplyScalar(1.55);
+    const cloth = palette.raised.clone().lerp(palette.text, 0.06).multiplyScalar(1.55);
     const cream = palette.text.clone().multiplyScalar(0.62);
     const [top, print] = light ? [cream, cloth] : [cloth, cream];
     tones[PART.top].copy(host ? palette.primary : top);
@@ -1036,8 +1031,7 @@ export function createFigures({ track, palette }) {
     makePerson,
     movePerson,
     /** Dresses everybody in the theme's colours again. */
-    recolor(ownColors = shirts.own) {
-      shirts.own = ownColors;
+    recolor() {
       rim.value.copy(palette.raised).lerp(palette.text, 0.55).multiplyScalar(1.15);
       people.forEach(({ wears }) => dress(wears));
     },

@@ -4,7 +4,6 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { usesFrame } from '../../live/frameDocument.js';
 import { liveOf, soundOf } from '../../state/live.js';
 import { wasPassedOn } from '../../state/passing.js';
-import { timerSecondsLeft } from '../../state/quizReducer.js';
 import { playBuzz, playSound } from '../../utils/sound.js';
 import { serverNow } from '../../utils/sync.js';
 
@@ -13,7 +12,6 @@ import { serverNow } from '../../utils/sync.js';
 const BUZZ_MS = 2600;
 const RIGHT_MS = 3000;
 const WRONG_MS = 1200;
-const TIME_UP_MS = 1900;
 // A buzz that comes back after an undo was announced long ago.
 const OLD_MS = 5000;
 
@@ -122,33 +120,6 @@ export function useVerdict(quiz, stage) {
 
   useForget(verdict, setVerdict, verdict?.kind === 'right' ? RIGHT_MS : WRONG_MS);
   return verdict;
-}
-
-/** True for a moment after the clock has run out on a question that nobody buzzed for. */
-export function useTimeUp(quiz, stage, isOn) {
-  const { timer, currentQuestionIndex: index } = quiz;
-  const [at, setAt] = useState(null);
-  const beforeRef = useRef(null);
-  const isOver = timerSecondsLeft(timer, serverNow()) === 0;
-  const isRunning = timer?.running === true && !isOver;
-  const isFree = isOn && !isPouncing(quiz) && !quiz.buzzer?.order.length;
-
-  useEffect(() => {
-    const ran = beforeRef.current === index;
-    beforeRef.current = isRunning ? index : null;
-    if (!ran || !isOver) {
-      setAt(null);
-      return;
-    }
-    if (!isFree) return;
-    setAt(index);
-    playSound('timeUp');
-    stage?.timeUp();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, isRunning, isOver]);
-
-  useForget(at !== null, setAt, TIME_UP_MS);
-  return at === index;
 }
 
 /** Names a team for a few seconds after its phone drops off. */

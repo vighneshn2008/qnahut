@@ -276,6 +276,10 @@ export function createSynth(context) {
     context,
     /** An audience takes a moment to come, so call it before it has to clap. */
     callAudience,
+    /** How loud all of it is, from 0 to 1. */
+    setVolume(level) {
+      volume.gain.value = VOLUME * level;
+    },
     /** Fades out all that can be heard now. */
     hush() {
       shared.forEach(fade);

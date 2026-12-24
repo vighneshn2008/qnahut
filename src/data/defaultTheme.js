@@ -2,32 +2,93 @@
  * Default theme tokens. A theme JSON file (imported from the UI) is
  * shallow-merged on top of this shape — see utils/theme.js#mergeTheme.
  */
-/** The visual effects a theme can choose, with the labels shown in the editor. */
+/**
+ * What a theme can choose, with the labels shown in the editor: at least six for each. They
+ * are about the stage and the pages. The players look the way their team wants them to.
+ */
 export const EFFECT_OPTIONS = {
+  /* The stage */
   background: [
     ['curtain', 'Studio curtain'],
-    ['aurora', 'Soft colours'],
+    ['aurora', 'Soft glow'],
+    ['rays', 'Rays of light'],
+    ['stars', 'Starry night'],
+    ['wall', 'Wall of lights'],
     ['none', 'Plain'],
   ],
+  floor: [
+    ['polished', 'Polished tiles'],
+    ['wood', 'Wooden boards'],
+    ['checker', 'Checkerboard'],
+    ['grid', 'Lines of light'],
+    ['dance', 'Dance floor'],
+    ['matte', 'Matte'],
+  ],
+  lights: [
+    ['warm', 'Warm white'],
+    ['cool', 'Cool white'],
+    ['gold', 'Gold'],
+    ['orange', 'Orange'],
+    ['theme', 'Main colour'],
+    ['second', 'Second colour'],
+  ],
+  frame: [
+    ['neon', 'Neon line'],
+    ['slim', 'Slim line'],
+    ['double', 'Double line'],
+    ['dashes', 'Dashes'],
+    ['corners', 'Corners'],
+    ['metal', 'Metal'],
+  ],
+  paper: [
+    ['theme', 'Theme colours'],
+    ['gold', 'Gold'],
+    ['silver', 'Silver'],
+    ['snow', 'Snow'],
+    ['red', 'Red'],
+    ['blue', 'Blue'],
+  ],
+  /* The pages */
   surface: [
     ['glass', 'Glass'],
     ['solid', 'Solid'],
     ['outline', 'Outline'],
+    ['raised', 'Raised'],
+    ['lit', 'Lit edge'],
+    ['clear', 'Clear'],
   ],
   entrance: [
-    ['rise', 'Rise'],
     ['flip', '3D flip'],
+    ['rise', 'Rise'],
     ['zoom', 'Zoom'],
-    ['slide', 'Slide'],
+    ['fade', 'Fade'],
+    ['drop', 'Drop'],
+    ['unfold', 'Unfold'],
   ],
   buzzer: [
     ['dome', 'Dome'],
     ['arcade', 'Arcade key'],
     ['ring', 'Light ring'],
+    ['jewel', 'Jewel'],
+    ['steel', 'Steel'],
+    ['alarm', 'Alarm'],
   ],
+  /* How much happens, and what can be heard */
   motion: [
-    ['full', 'Full'],
     ['calm', 'Calm'],
+    ['gentle', 'Gentle'],
+    ['medium', 'Medium'],
+    ['full', 'Full'],
+    ['lively', 'Lively'],
+    ['wild', 'Wild'],
+  ],
+  sounds: [
+    ['full', 'Full'],
+    ['soft', 'Soft'],
+    ['quiet', 'Quiet'],
+    ['answers', 'Only buzzes and answers'],
+    ['buzzes', 'Only buzzes'],
+    ['off', 'None'],
   ],
 };
 
@@ -41,16 +102,20 @@ export const SHOW_EFFECTS = [
   ['confetti', 'Confetti'],
   ['flashes', 'Flashes of light'],
   ['ripples', 'Rings of light'],
-  ['spotlights', 'Moving spotlights'],
   ['shake', 'Shaking'],
 ];
 
 export const DEFAULT_EFFECTS = {
   background: 'curtain',
+  floor: 'polished',
+  lights: 'warm',
+  frame: 'neon',
+  paper: 'theme',
   surface: 'glass',
   entrance: 'flip',
   buzzer: 'dome',
   motion: 'full',
+  sounds: 'full',
   glow: 60,
   ...Object.fromEntries(SHOW_EFFECTS.map(([name]) => [name, true])),
 };
@@ -80,7 +145,7 @@ export const DEFAULT_THEME = {
   effects: DEFAULT_EFFECTS,
 };
 
-/** Ready-made looks shown in the theme editor. */
+/** Ready-made looks shown in the theme editor, each with a stage of its own. */
 export const THEME_PRESETS = [
   DEFAULT_THEME,
   {
@@ -99,7 +164,16 @@ export const THEME_PRESETS = [
       accentWarn: '#FFB454',
       accentSuccess: '#4ADE80',
     },
-    effects: DEFAULT_EFFECTS,
+    effects: {
+      ...DEFAULT_EFFECTS,
+      background: 'wall',
+      floor: 'grid',
+      lights: 'theme',
+      frame: 'corners',
+      surface: 'lit',
+      entrance: 'unfold',
+      buzzer: 'ring',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -114,7 +188,15 @@ export const THEME_PRESETS = [
       accentSecondary: '#FF5CE1',
       accentSuccess: '#7CF29C',
     },
-    effects: DEFAULT_EFFECTS,
+    effects: {
+      ...DEFAULT_EFFECTS,
+      floor: 'dance',
+      lights: 'theme',
+      frame: 'double',
+      surface: 'outline',
+      entrance: 'zoom',
+      buzzer: 'ring',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -129,7 +211,13 @@ export const THEME_PRESETS = [
       accentSecondary: '#6366F1',
       accentSuccess: '#2DD4BF',
     },
-    effects: { ...DEFAULT_EFFECTS, background: 'aurora' },
+    effects: {
+      ...DEFAULT_EFFECTS,
+      background: 'aurora',
+      lights: 'theme',
+      paper: 'blue',
+      entrance: 'fade',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -144,7 +232,16 @@ export const THEME_PRESETS = [
       accentSecondary: '#FF3D3D',
       accentSuccess: '#4ADE80',
     },
-    effects: DEFAULT_EFFECTS,
+    effects: {
+      ...DEFAULT_EFFECTS,
+      floor: 'matte',
+      lights: 'orange',
+      frame: 'metal',
+      paper: 'red',
+      surface: 'raised',
+      entrance: 'drop',
+      buzzer: 'alarm',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -160,7 +257,15 @@ export const THEME_PRESETS = [
       accentSuccess: '#A3E635',
       accentWarn: '#FBBF24',
     },
-    effects: { ...DEFAULT_EFFECTS, background: 'aurora' },
+    effects: {
+      ...DEFAULT_EFFECTS,
+      background: 'aurora',
+      floor: 'wood',
+      lights: 'theme',
+      surface: 'raised',
+      entrance: 'rise',
+      buzzer: 'jewel',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -176,7 +281,16 @@ export const THEME_PRESETS = [
       accentSuccess: '#7CF29C',
       accentWarn: '#FFE3A3',
     },
-    effects: DEFAULT_EFFECTS,
+    effects: {
+      ...DEFAULT_EFFECTS,
+      floor: 'checker',
+      lights: 'gold',
+      frame: 'double',
+      paper: 'gold',
+      surface: 'solid',
+      entrance: 'unfold',
+      buzzer: 'jewel',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -194,7 +308,17 @@ export const THEME_PRESETS = [
       accentWarn: '#D4D4D8',
       accentSuccess: '#E4E4E7',
     },
-    effects: { ...DEFAULT_EFFECTS, background: 'none' },
+    effects: {
+      ...DEFAULT_EFFECTS,
+      background: 'none',
+      floor: 'matte',
+      lights: 'theme',
+      frame: 'slim',
+      paper: 'silver',
+      surface: 'outline',
+      entrance: 'rise',
+      buzzer: 'steel',
+    },
   },
   {
     ...DEFAULT_THEME,
@@ -212,7 +336,17 @@ export const THEME_PRESETS = [
       accentWarn: '#FCD34D',
       accentSuccess: '#6EE7B7',
     },
-    effects: DEFAULT_EFFECTS,
+    effects: {
+      ...DEFAULT_EFFECTS,
+      background: 'stars',
+      floor: 'grid',
+      lights: 'theme',
+      frame: 'dashes',
+      paper: 'snow',
+      surface: 'clear',
+      entrance: 'zoom',
+      buzzer: 'ring',
+    },
   },
 ];
 

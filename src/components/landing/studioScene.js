@@ -166,7 +166,6 @@ export function createStudio(
   const crowd = createCrowd(arena, rowsOf(2, 21));
   const hall = createHall(arena);
   const desk = createPlayDesk(arena);
-  const chosen = {};
   let disposed = false;
 
   /* ---- State ---- */
@@ -229,15 +228,14 @@ export function createStudio(
 
   /* ---- The big moments ---- */
 
-  /** Rockets behind the big screen, one after another. */
+  /** Rockets behind the big screen, one after another, all in the main colour and white. */
   function rockets(count, every = 0.3) {
-    const tints = ['primary', 'text', 'secondary', 'primary', 'success', 'text', 'primary'];
     for (let i = 0; i < count; i += 1) {
       const side = i % 2 ? 1 : -1;
       arena.fireworks.launch(side * (4.4 + ((i * 1.7) % 4.4)), 6.4 + ((i * 2.3) % 2.6), -6.6, {
         wait: i * every,
         wide: 6 + ((i * 1.3) % 2),
-        color: tints[i % tints.length],
+        color: i % 3 === 1 ? 'text' : 'primary',
       });
     }
   }
@@ -347,8 +345,7 @@ export function createStudio(
   let own = { colors, effects };
 
   function paint(next, choices = {}) {
-    Object.assign(chosen, choices);
-    arena.setTheme(next, { ...choices, background: choices.background });
+    arena.setTheme(next, choices);
     show.recolor(choices);
     crowd.recolor();
     hall.recolor();

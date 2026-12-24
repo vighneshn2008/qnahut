@@ -3,7 +3,8 @@
  * button, a ring of fire, shockwaves and a rain of sparks. It works on every phone, with
  * or without the 3D set, and only runs while there is something to draw.
  *
- * `isOn('fire')` and so on say what the theme lets go off (SHOW_EFFECTS).
+ * `isOn('fire')` and so on say what the theme lets go off (SHOW_EFFECTS), `energy()` how
+ * much of it, where 1 is all, and `paper()` gives the colours of its confetti.
  */
 
 import { emberOf, mix } from '../../utils/colour.js';
@@ -55,7 +56,7 @@ function jagged(from, to, sway) {
 }
 
 /** Returns null on a phone that has no room left to draw on. */
-export function createPressEffects(canvas, isOn = () => true) {
+export function createPressEffects(canvas, { isOn = () => true, energy = () => 1, paper }) {
   const context = canvas.getContext('2d');
   if (!context) return null;
   // Fire in the theme's main colour: hot, burning, and dying down.
@@ -110,12 +111,18 @@ export function createPressEffects(canvas, isOn = () => true) {
 
   /* ---- What there is ---- */
 
+  /** So many of them as there should be with this much `energy`. */
+  const many = (count) => Math.round(count * energy());
+  const sizeOf = (size) => size * energy() ** 0.45;
+  /** Light gets softer when there is less of it, and never brighter than usual. */
+  const softly = (light) => light * Math.min(1, energy());
+
   function addSpark(x, y, angle, speed, colors, { life = random(0.55, 1.35), fall = 1 } = {}) {
     sparks.push({
       x,
       y,
-      vx: Math.sin(angle) * speed,
-      vy: -Math.cos(angle) * speed,
+      vx: Math.sin(angle) * sizeOf(speed),
+      vy: -Math.cos(angle) * sizeOf(speed),
       age: 0,
       life,
       wide: random(1.6, 4.4),
@@ -133,7 +140,7 @@ export function createPressEffects(canvas, isOn = () => true) {
       vy: random(-430, -150),
       age: 0,
       life: random(0.35, 0.75),
-      size,
+      size: sizeOf(size),
     });
   }
 
@@ -171,7 +178,7 @@ export function createPressEffects(canvas, isOn = () => true) {
     going.push({
       until: clock + seconds,
       act(delta) {
-        for (due = Math.min(26, due + rate * delta); due >= 1; due -= 1) add();
+        for (due = Math.min(26, due + many(rate) * delta); due >= 1; due -= 1) add();
       },
     });
   }
@@ -282,7 +289,7 @@ export function createPressEffects(canvas, isOn = () => true) {
       fill.addColorStop(0, '#fff');
       fill.addColorStop(0.28, flash.color);
       fill.addColorStop(1, 'transparent');
-      context.globalAlpha = flash.power * left * left;
+      context.globalAlpha = softly(flash.power * left * left);
       context.fillStyle = fill;
       context.fillRect(0, 0, width, height);
     }
@@ -301,7 +308,7 @@ export function createPressEffects(canvas, isOn = () => true) {
     for (const { x, y, from, to, color, age, life, wide } of rings) {
       if (age < 0) continue;
       const t = age / life;
-      context.globalAlpha = (1 - t) ** 1.3;
+      context.globalAlpha = softly((1 - t) ** 1.3);
       context.strokeStyle = color;
       context.lineWidth = Math.max(0.5, wide * (1 - t));
       context.beginPath();
@@ -319,7 +326,7 @@ export function createPressEffects(canvas, isOn = () => true) {
           [15, 0.42, color],
           [5.2, 1, '#fff'],
         ]) {
-          context.globalAlpha = alpha * left;
+          context.globalAlpha = softly(alpha * left);
           context.strokeStyle = stroke;
           context.lineWidth = thick * wide;
           context.stroke();
@@ -392,11 +399,11 @@ export function createPressEffects(canvas, isOn = () => true) {
       addRing(x, y, radius, secondary, { wait: 0.07, wide: 44 });
       addRing(x, y, radius, primary, { wait: 0.2, wide: 22, life: 1 });
     },
-    sparks({ x, y, radius }, { primary, secondary, text }) {
-      for (let i = 0; i < 110; i += 1) {
+    sparks({ x, y, radius }, { primary, text }) {
+      for (let i = 0; i < many(110); i += 1) {
         const angle = random(0, TURN);
         const [side, up] = [Math.sin(angle) * radius * 0.9, Math.cos(angle) * radius * 0.9];
-        const colors = [primary, primary, text, secondary];
+        const colors = [primary, primary, text];
         addSpark(x + side, y - up, angle, random(260, 1500), colors);
       }
     },
@@ -424,29 +431,30 @@ export function createPressEffects(canvas, isOn = () => true) {
         });
       });
     },
-    fireworks({ x, y, radius }, { primary, success, text }) {
+    fireworks({ x, y, radius }, { primary, text }) {
       [
-        [-1.1, 2.4, primary],
-        [1.2, 3, success],
-        [0, 3.9, primary],
-      ].forEach(([side, up, color], i) => {
+        [-1.1, 2.4],
+        [1.2, 3],
+        [0, 3.9],
+      ].forEach(([side, up], i) => {
         const until = clock + i * 0.3;
         const open = () => {
-          for (let k = 0; k < 64; k += 1)
+          for (let k = 0; k < many(64); k += 1)
             addSpark(
               x + side * radius,
               Math.max(70, y - up * radius),
               random(0, TURN),
               random(150, 470),
-              [color, color, text],
+              [primary, primary, text],
               { life: random(0.8, 1.4), fall: 0.16 },
             );
         };
         going.push({ until, act: () => clock >= until && open() });
       });
     },
-    confetti(_, { primary, secondary, success, text }) {
-      for (let i = 0; i < 130; i += 1) {
+    confetti() {
+      const colors = paper();
+      for (let i = 0; i < many(130); i += 1) {
         const side = i % 2 ? 1 : -1;
         const angle = -side * random(0.05, 0.75);
         const speed = random(700, 1900);
@@ -462,11 +470,11 @@ export function createPressEffects(canvas, isOn = () => true) {
           phase: random(0, TURN),
           wide: random(7, 13),
           tall: random(10, 19),
-          color: pick([primary, primary, secondary, success, text]),
+          color: pick(colors),
         });
       }
     },
-    shake: (_, colors, button) => shakePage(pageOf(button), 2.5),
+    shake: (_, colors, button) => shakePage(pageOf(button), Math.min(4, 2.5 * energy())),
   };
 
   /** Sets off those of these parts that the theme has on. */
@@ -485,14 +493,14 @@ export function createPressEffects(canvas, isOn = () => true) {
     triumph(button) {
       start();
       const { x, y, radius } = placeOf(button);
-      const { primary, success, text } = readColors();
+      const { success, text } = readColors();
       if (isOn('flashes')) flash = { x, y, color: success, age: 0, life: 0.8, power: 0.7 };
       if (isOn('ripples')) {
         addRing(x, y, radius, success, { wide: 54, life: 1 });
         addRing(x, y, radius, text, { wait: 0.16, wide: 20, life: 1 });
       }
       if (!isOn('sparks')) return;
-      const colors = [primary, primary, text, success];
+      const colors = [success, success, text];
       pour(1.5, 260, () => {
         const side = random(-0.5, 0.5);
         const from = x + side * radius * 1.5;
@@ -507,7 +515,7 @@ export function createPressEffects(canvas, isOn = () => true) {
       const { x, y, radius } = placeOf(button);
       const { primary, secondary, text } = readColors();
       if (isOn('lightning')) crackle(x, y, radius * 0.9, secondary, 0.4);
-      for (let i = 0; isOn('sparks') && i < 46; i += 1) {
+      for (let i = 0; isOn('sparks') && i < many(46); i += 1) {
         const angle = random(-1.3, 1.3);
         const from = x + Math.sin(angle) * radius * 0.7;
         addSpark(from, y - radius * 0.5, angle, random(120, 620), [primary, text]);

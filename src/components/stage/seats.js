@@ -10,21 +10,6 @@ import { fitText, FONT, nameLines } from './type.js';
 
 /** The teams: a desk each, its players behind it and what its front shows. */
 
-// For themes that give every team a colour of its own.
-const TEAM_COLORS = [
-  '#e8434d',
-  '#2f7bf6',
-  '#f0a30a',
-  '#2ba86b',
-  '#8c5bf0',
-  '#ea5a9c',
-  '#10a7bb',
-  '#f26d2c',
-  '#7ba820',
-  '#5663ea',
-  '#b46a3a',
-  '#66788f',
-];
 const PLAYER_SIZE = 0.88;
 const BUZZER_X = -0.58;
 // The hand stays on the buzzer for this long, and then goes up.
@@ -39,8 +24,6 @@ export function createSeats(arena) {
   // The lettering on the desks, which a theme can change.
   let font = FONT;
 
-  const colorOf = (look) => new THREE.Color(TEAM_COLORS[look % TEAM_COLORS.length]);
-
   /**
    * The people of a team. `look` picks their faces, so that no two teams look the same,
    * unless the team brings `faces` of its own.
@@ -52,7 +35,6 @@ export function createSeats(arena) {
       return figures.makePerson({
         ...(team.faces?.[m] || faces[(look + m * 3) % faces.length]),
         light: (look + m) % 2 === 1,
-        shirt: TEAM_COLORS[look % TEAM_COLORS.length],
       });
     });
   }
@@ -90,8 +72,6 @@ export function createSeats(arena) {
       gainAt: -99,
       // How far it has sunk into the stage, from 0 to 1.
       sunk: 0,
-      // The team's own colour, if the theme gives every team one.
-      own: null,
       photo: null,
       photoSrc: '',
       drawn: '',
@@ -269,7 +249,6 @@ export function createSeats(arena) {
 
   return {
     figures,
-    colorOf,
     makePlayers,
     makeSeat,
     drawFront,

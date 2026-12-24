@@ -406,20 +406,6 @@ const SOUNDS = {
     glitter(kit, { at: 0.35, length: 1.1, count: 12 });
   },
 
-  /** One of the last seconds. */
-  tick(kit, isLast = false) {
-    const pitch = isLast ? 1760 : 1175;
-    kit.tone({ pitch: [pitch * 1.5, pitch], glide: 0.012, length: 0.12, level: 0.45, wet: 0.35 });
-    kit.noise({ length: 0.03, level: 0.5, attack: 0.001, filters: [['bandpass', 3000, 2]] });
-  },
-
-  /** Nobody knew it in time. */
-  timeUp(kit) {
-    kit.bell({ pitch: 98, ratio: 1.41, bright: 5, length: 2.6, level: 0.5, wet: 0.6 });
-    boom(kit, { level: 0.7 });
-    brass(kit, { pitches: [139, 147, 208], length: 0.95, level: 1.3 });
-  },
-
   /** A phone has joined, the `count`th one. */
   join(kit, count = 1) {
     const step = [1, 1.122, 1.26, 1.498, 1.682][(count - 1) % 5];
@@ -430,7 +416,7 @@ const SOUNDS = {
 
   /**
    * A new round. Something comes closer for `lands` seconds, and then its name hits the
-   * board: in a storm (0), as a comet (1) or in a wall of fire (2).
+   * board: in a storm (0) or in a wall of fire (1).
    */
   round(kit, kind = 0, lands = 0) {
     if (lands) {
@@ -456,14 +442,6 @@ const SOUNDS = {
     if (kind === 0) {
       thunder(kit, { at: lands, level: 0.9 });
       thunder(kit, { at: lands + 0.34, level: 0.5, roll: 0 });
-    } else if (kind === 1) {
-      if (lands) {
-        const flight = { at: lands - 0.62, length: 0.62 };
-        kit.tone({ ...flight, pitch: [2700, 480], level: 0.12, attack: 0.5, pan: [0.9, 0] });
-        whoosh(kit, { ...flight, level: 1.3, pitch: [3400, 700], pan: [0.9, 0] });
-      }
-      crackle(kit, { at: lands, length: 1.6, level: 1.2 });
-      flame(kit, { at: lands, length: 1.6 });
     } else {
       flame(kit, { at: 0.1, length: lands + 1.5, attack: Math.max(0.1, lands), level: 1.5 });
       crackle(kit, { at: lands * 0.4, length: lands + 0.8 });
@@ -765,8 +743,21 @@ const SOUNDS = {
 const TOO_LATE = 350;
 const nothing = () => {};
 
+/* What a theme lets be heard, and how loud. */
+const BUZZES = ['buzzer', 'buzz', 'press', 'first', 'passed', 'pounce', 'turn'];
+const ANSWERS = ['answer', 'correct', 'wrong', 'points', 'fizzle'];
+const KINDS = {
+  full: { volume: 1 },
+  soft: { volume: 0.45 },
+  quiet: { volume: 0.16 },
+  answers: { volume: 1, only: [...BUZZES, ...ANSWERS] },
+  buzzes: { volume: 1, only: BUZZES },
+  off: { volume: 0, only: [] },
+};
+
 let synth = null;
 let isOn = true;
+let kind = KINDS.full;
 
 function wakeUp() {
   if (synth.context.state !== 'running') synth.context.resume().catch(nothing);
@@ -781,6 +772,7 @@ export function wakeSound(hasAudience = false) {
   if (!AudioCtor) return;
   if (!synth) {
     synth = createSynth(new AudioCtor());
+    synth.setVolume(kind.volume);
     for (const type of ['pointerup', 'click', 'keydown'])
       window.addEventListener(type, wakeUp, { capture: true, passive: true });
   }
@@ -790,7 +782,7 @@ export function wakeSound(hasAudience = false) {
 
 /** Plays one of `SOUNDS` by its name. Returns what makes it stop early. */
 export function playSound(name, ...details) {
-  if (!isOn) return nothing;
+  if (!isOn || kind.only?.includes(name) === false) return nothing;
   wakeSound();
   if (!synth) return nothing;
   if (synth.context.state === 'running') return synth.play(SOUNDS[name], ...details);
@@ -820,6 +812,13 @@ export function switchSound(next) {
   if (!isOn) hush();
 }
 
+/** Plays only what the theme wants to hear, as loud as it wants it: see EFFECT_OPTIONS. */
+export function setSounds(name) {
+  kind = KINDS[name] || KINDS.full;
+  synth?.setVolume(kind.volume);
+  if (!kind.volume) hush();
+}
+
 let customBuzz = null;
 
 /** The buzz heard in the room: the host's own sound if there is one. */
@@ -828,7 +827,9 @@ export function playBuzz(soundUrl) {
     playSound('buzz');
     return;
   }
+  if (!kind.volume) return;
   if (customBuzz?.src !== soundUrl) customBuzz = new Audio(soundUrl);
+  customBuzz.volume = kind.volume;
   customBuzz.currentTime = 0;
   customBuzz.play().catch(() => playSound('buzz'));
 }

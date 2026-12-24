@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createComet } from './comet.js';
 
 /**
  * What goes off at the big moments of a quiz: a buzz, a right or a wrong answer, a new
@@ -9,8 +8,6 @@ import { createComet } from './comet.js';
 const SIDES = [-1, 1];
 // Wrong is red, whatever the theme.
 const WRONG = new THREE.Color('#ff3648');
-// How long the comet flies before it hits the board.
-const FLIGHT = 0.62;
 // For a close-up the other teams sink into the stage. Nothing burns before they are gone.
 const GONE = 0.3;
 
@@ -27,9 +24,7 @@ const GONE = 0.3;
  */
 export function createMoments({ arena, board, cue, jolt, ground, hall }) {
   const { palette, floor, flames, sparks, burst, confetti, fireworks } = arena;
-  const comet = createComet(arena);
   const spot = new THREE.Vector3();
-  const from = new THREE.Vector3();
 
   const fog = (x, y, z, options) =>
     flames.fire(x, y, z, { tall: 4.4, seconds: 1.3, cold: true, ...options });
@@ -201,14 +196,6 @@ export function createMoments({ arena, board, cue, jolt, ground, hall }) {
     for (const side of SIDES) fog(side * out, ground, hall.back() - 1, { tall: 3.8 });
   }
 
-  /** Nobody knew it in time. */
-  function timeUp() {
-    board.flash(WRONG);
-    floor.wave(0, 0, WRONG, { power: 0.8, speed: 10, life: 1.6 });
-    arena.flashWall(0.8);
-    jolt(1.2);
-  }
-
   /* ---- A new round ---- */
 
   /** What every opening has as the name of the round lands. */
@@ -238,23 +225,6 @@ export function createMoments({ arena, board, cue, jolt, ground, hall }) {
           fog(x * 0.6, hall.top(), hall.back() - 1.8, { tall: 3.6, wait: 0.2 });
         }
       }),
-    // A comet crosses the hall and hits the board.
-    (lands) => {
-      cue(lands - FLIGHT, () => comet.fly(from.set(13, 12, 2), board.at(0, 0, spot), FLIGHT));
-      cue(lands, () => {
-        landing(1.4);
-        sparks.light(spot.x, spot.y, spot.z + 0.2, { seconds: 0.1, speed: 9, wide: 1.4, life: 1 });
-        const half = out();
-        for (const side of SIDES)
-          [1, 0.6, 0.25].forEach((part, i) =>
-            flames.fire(side * half * part, hall.top(), hall.back() - 1.8, {
-              tall: 4.6 - i * 0.6,
-              seconds: 1.4,
-              wait: (2 - i) * 0.1,
-            }),
-          );
-      });
-    },
     // A wall of fire closes in from both sides.
     (lands) => {
       const half = out();
@@ -500,7 +470,6 @@ export function createMoments({ arena, board, cue, jolt, ground, hall }) {
     rightInRow,
     wrong,
     answer,
-    timeUp,
     openRound,
     welcome,
     salute,
@@ -512,7 +481,5 @@ export function createMoments({ arena, board, cue, jolt, ground, hall }) {
     greet,
     slam,
     triumph,
-    update: comet.update,
-    clear: comet.clear,
   };
 }

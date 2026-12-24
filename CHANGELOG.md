@@ -2,6 +2,36 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-12-24
+
+### Added
+
+- Many more choices for a theme, at least six for everything: the floor, the lights, the
+  frame of the board, the colour of the confetti, the background, panels, the way questions
+  appear, the buzzer, the movement and the sounds.
+- Movement has steps between Calm and Full now. Medium is right in the middle, with half of
+  the show.
+- The theme window has a small live stage that shows every choice at once. Its buzzer plays a
+  whole buzz with a right answer.
+- Every ready-made look has a stage of its own, such as a starry night for Out of Galaxy.
+- Glow, which only the theme file had, is in the window too and reaches the stage.
+- A big screen without 3D shows the theme's background and frame as well.
+
+### Changed
+
+- Every light, background, rocket and set of confetti keeps to one colour, and the wheel to
+  two tones of it. "Soft colours" is called "Soft glow" now.
+- Another look leaves the movement and the sounds as you had them.
+- Questions can fade in. That takes the place of sliding in.
+- The requests for an AI chat list every choice there is.
+
+### Removed
+
+- The comet. Rounds open with a storm or a wall of fire, in turn.
+- Everything special at the end of the timer: the ticking, the gong, the red clock and
+  "Time's up!". It counts down to 0, and that is all.
+- The switch for the spotlights. They are always there.
+
 ## [2.2.0] - 2026-12-24
 
 ### Added

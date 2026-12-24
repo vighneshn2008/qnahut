@@ -37,7 +37,11 @@ export function createBeams({ scene, track, palette, mats, still }) {
   const barShape = track(new RoundedBoxGeometry(0.94, 0.1, 0.24, 2, 0.04));
   const rodShape = track(new THREE.CylinderGeometry(0.035, 0.035, 5, 8).translate(0, 2.5, 0));
   const clock = { value: 0 };
-  let mood = 'warm';
+  // The colour that the theme gives them, or nothing: then they are warm white, like real ones.
+  let chosen = '';
+  // Almost white light colours nothing, so it doesn't have to be seen as much.
+  let isPale = true;
+  const lamp = new THREE.Color();
 
   const beams = [-4.7, 0, 4.7].map((x) => {
     const tint = new THREE.Color();
@@ -180,10 +184,14 @@ export function createBeams({ scene, track, palette, mats, still }) {
 
   return {
     clock,
-    /** 'warm' white like real lamps, 'theme' for its colours, or 'off'. */
-    setMood(next) {
-      mood = next;
+    /** `color` for all three, or nothing for warm white. */
+    setColor(color) {
+      chosen = color;
+      isPale = !color || lamp.set(color).getHSL({}, THREE.SRGBColorSpace).l > 0.8;
     },
+    /** Their colour, for the light on the wall behind the stage, and how strong it is there. */
+    lamp,
+    wash: () => (chosen ? (isPale ? 0.7 : 1) : 0),
     /** Hangs the lamps this much higher than usual. */
     hang(higher) {
       for (const { home, low, head, bracket } of beams) {
@@ -214,22 +222,20 @@ export function createBeams({ scene, track, palette, mats, still }) {
       clock.value += delta;
       let brightest = 0;
       middle.set(0, 0, 0);
+      if (!chosen) lamp.copy(palette.text).lerp(palette.primary, 0.22);
       beams.forEach((item, i) => {
         // They arrive a moment apart, like operators following the action.
         const swing = target ? 4.2 - i * 0.7 : 2.4;
         const ease = still || each ? 1 : 1 - Math.exp(-delta * swing);
         const own = each?.[i];
         item.level += ((own?.level ?? (target ? power : rest)) - item.level) * ease;
-        // Lamps that are off still light whoever has the floor, only without a beam.
-        const seenLevel = mood === 'off' ? 0 : item.level;
-        item.tint.copy(palette.text).lerp(palette.primary, 0.22);
-        if (mood === 'theme') item.tint.copy(palette[i === 1 ? 'primary' : 'secondary']);
-        if (tint) item.tint.copy(tint);
+        item.tint.copy(tint || lamp);
         if (own) goal.set(own.at.x, own.at.y, own.at.z);
         else if (target) goal.set(target.x, target.y ?? 1.7, target.z);
         else {
           const drift = still ? 0 : Math.sin(clock.value * 0.24 + i * 2.1) * 0.9;
-          goal.set(item.home.x * 0.42 + drift, 0.4, 1.2);
+          // Coloured light rests behind the teams, so that nobody turns green.
+          goal.set(item.home.x * 0.42 + drift, 0.4, chosen ? -3 : 1.2);
         }
         item.aim.lerp(goal, ease);
         middle.addScaledVector(item.aim, 1 / 3);
@@ -240,18 +246,20 @@ export function createBeams({ scene, track, palette, mats, still }) {
         item.uniforms.from.value.copy(item.home).addScaledVector(heading, 0.44);
         item.uniforms.to.value.copy(item.aim).addScaledVector(heading, 1.8);
         item.uniforms.wide.value.y = spread * (length / 10);
-        item.uniforms.level.value = seenLevel * (mood === 'theme' ? 0.42 : 0.3);
-        item.beam.visible = seenLevel > 0.01;
+        item.uniforms.level.value = item.level * (isPale ? 0.3 : 0.42);
+        item.beam.visible = item.level > 0.01;
         seen.copy(camera.position).sub(item.home).normalize();
-        item.dazzle.uniforms.level.value = seenLevel * (0.25 + 0.75 * heading.dot(seen) ** 2);
-        item.lens.color.copy(mood === 'theme' ? item.tint : palette.text);
-        item.lens.color.multiplyScalar(0.05 + seenLevel * 2.2);
+        item.dazzle.uniforms.level.value = item.level * (0.25 + 0.75 * heading.dot(seen) ** 2);
+        item.dazzle.uniforms.color.value = chosen ? item.tint : palette.text;
+        item.lens.color.copy(item.dazzle.uniforms.color.value);
+        item.lens.color.multiplyScalar(0.05 + item.level * 2.2);
         brightest = Math.max(brightest, item.level);
       });
       pool.position.set(middle.x * 0.4, 11, middle.z + 3.5);
       pool.target.position.copy(middle);
       pool.angle = 0.2 * (spread / 1.7);
-      pool.color.copy(palette.text).lerp(palette.primary, mood === 'theme' ? 0.45 : 0.22);
+      pool.color.copy(lamp);
+      if (!isPale) pool.color.lerp(palette.text, 0.8);
       pool.intensity = brightest * brightest * strength;
     },
   };

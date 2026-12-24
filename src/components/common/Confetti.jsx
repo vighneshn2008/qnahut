@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
-
-const COLOR_VARS = [
-  'var(--color-accent-primary)',
-  'var(--color-accent-secondary)',
-  'var(--color-accent-warn)',
-  'var(--color-accent-success)',
-];
+import { energyOf, paperColours } from '../../utils/theme.js';
 
 /**
  * A short-lived burst of falling confetti. Regenerates and replays whenever
@@ -17,13 +11,14 @@ const COLOR_VARS = [
 export default function Confetti({ triggerKey, count = 90, duration = 3000 }) {
   const { theme } = useTheme();
   const [visible, setVisible] = useState(false);
+  const colors = paperColours(theme.colors, theme.effects);
 
   const particles = useMemo(
     () =>
-      Array.from({ length: count }, (_, i) => ({
+      Array.from({ length: Math.round(count * energyOf(theme.effects)) }, (_, i) => ({
         id: i,
         left: Math.random() * 100,
-        color: COLOR_VARS[Math.floor(Math.random() * COLOR_VARS.length)],
+        color: Math.floor(Math.random() * colors.length),
         size: 5 + Math.random() * 7,
         delay: Math.random() * 0.5,
         fallDuration: 2 + Math.random() * 1.5,
@@ -55,7 +50,7 @@ export default function Confetti({ triggerKey, count = 90, duration = 3000 }) {
             left: `${p.left}%`,
             width: p.size,
             height: p.size,
-            background: p.color,
+            background: colors[p.color % colors.length],
             borderRadius: p.round ? '50%' : '2px',
             animationDelay: `${p.delay}s`,
             animationDuration: `${p.fallDuration}s`,

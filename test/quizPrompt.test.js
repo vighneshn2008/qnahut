@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { itemProblem } from '../src/components/builder/itemKinds.js';
-import { FONT_SETS } from '../src/data/defaultTheme.js';
+import { EFFECT_OPTIONS, FONT_SETS } from '../src/data/defaultTheme.js';
 import { PROMPT_EXAMPLE, QUIZ_PROMPT } from '../src/data/quizPrompt.js';
 import { PRESETS } from '../src/live/presets.js';
 import { readingProblems } from '../src/utils/colour.js';
@@ -48,6 +48,14 @@ test('the prompt names every kind of question, game and font there is', () => {
   }
   for (const game of Object.keys(PRESETS)) assert.ok(QUIZ_PROMPT.includes(`"${game}"`), game);
   for (const { label } of FONT_SETS) assert.ok(QUIZ_PROMPT.includes(label), label);
+  for (const [name, options] of Object.entries(EFFECT_OPTIONS)) {
+    const line = QUIZ_PROMPT.split(`"${name}" is `)[1].split('.')[0];
+    assert.deepEqual(
+      line.split(/, | or /),
+      options.map(([value]) => value),
+      name,
+    );
+  }
 });
 
 test('an answer is found inside the words and code block around it', () => {

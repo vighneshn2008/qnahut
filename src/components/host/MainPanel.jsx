@@ -90,9 +90,7 @@ export default function MainPanel({ onManageQuestions }) {
 
       {!isSlide && (
         <div className="now-timer">
-          <span className={`host-timer ${timer.remaining <= 5 ? 'is-critical' : ''}`}>
-            {formatTime(timer.remaining)}
-          </span>
+          <span className="host-timer">{formatTime(timer.remaining)}</span>
           <TimeBar quiz={quiz} />
           <Button
             icon={timer.running ? Pause : Play}

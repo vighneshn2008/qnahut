@@ -148,8 +148,18 @@ export function createPicture(renderer, scene, camera) {
   }
 
   let hasGlow = true;
+  let strength = 1;
+  function setAmount() {
+    finish.uniforms.glowAmount.value = hasGlow ? 0.5 * strength : 0;
+  }
+
   return {
     bright: finish.uniforms.bright,
+    /** How far light spreads around whatever shines: 1 is usual, and 0 not at all. */
+    setGlow(next) {
+      strength = next;
+      setAmount();
+    },
     /** `glow` and `samples` are what a slow device goes without. */
     setSize(width, height, { glow, samples }) {
       hasGlow = glow;
@@ -163,7 +173,7 @@ export function createPicture(renderer, scene, camera) {
         level.setSize(Math.max(2, Math.ceil(width / part)), Math.max(2, Math.ceil(height / part)));
       });
       pick.uniforms.texel.value.set(1 / width, 1 / height);
-      finish.uniforms.glowAmount.value = glow ? 0.5 : 0;
+      setAmount();
     },
     /** Builds what the graphics chip needs to draw `part` of the scene, in the background. */
     build(part) {
@@ -175,7 +185,7 @@ export function createPicture(renderer, scene, camera) {
     draw() {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
-      if (hasGlow) addGlow();
+      if (hasGlow && strength > 0) addGlow();
       run(finish, null);
     },
     dispose() {

@@ -437,7 +437,7 @@ Bananas = 5`),
   },
   {
     name: 'Rapid fire',
-    body: 'One team at a time, 60 seconds each. Say pass if you are stuck.',
+    body: 'One team at a time, 30 seconds each. Say pass if you are stuck.',
     items: [
       `Capital of India? = New Delhi
 National fruit? = Mango
@@ -471,7 +471,9 @@ Which state is Bihu from? = Assam
 Which festival lasts nine nights? = Navratri
 Which state has the Ajanta Caves? = Maharashtra
 National flower? = Lotus`,
-    ].map((text, i) => game('rapid', { items: pairs(text) }, { text: `Rapid fire ${i + 1}` })),
+    ].map((text, i) =>
+      game('rapid', { items: pairs(text) }, { text: `Rapid fire ${i + 1}`, timer: 30 }),
+    ),
   },
 ];
 

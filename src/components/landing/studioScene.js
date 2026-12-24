@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { THEME_PRESETS } from '../../data/defaultTheme.js';
+import { applyPreset } from '../../utils/theme.js';
 import { createArena } from '../stage/arena.js';
 import { createCrowd } from '../stage/crowd.js';
 import { clamp01, rise, smooth } from '../stage/shapes.js';
@@ -13,12 +14,13 @@ import {
   captionAt,
   CAPTIONS,
   INTRO_SECONDS,
-  LETTERS_AT,
+  LIGHTS_ON,
   MESS,
   OPENING,
   PAYOFF_AT,
   PRELUDE,
   ROUND_START,
+  TITLE_FOR,
   trialAt,
 } from './story.js';
 
@@ -94,8 +96,8 @@ const PAN = [
   { at: 2.2, eye: [1.2, 4.6, 9.6], look: [0, 4.75, -2.5] },
   { at: 6.6, eye: [-1.0, 4.7, 8.8], look: [0, 4.75, -2.5] },
   { at: 8.7, eye: [-1.6, 4.4, 15.0], look: [0, 3.9, -0.8] },
-  { at: 11.4, eye: [2.6, 4.2, 16.0], look: [0, 3.2, 0] },
-  { at: 14.8, eye: [-2.2, 3.9, 14.6], look: [0, 3.1, 0] },
+  { at: 11.4, eye: [2.6, 4.4, 17.3], look: [0, 3.6, 0] },
+  { at: 14.8, eye: [-2.2, 4.2, 16.0], look: [0, 3.55, 0] },
   { at: 17.1, eye: [-0.6, 4.4, 10.6], look: [0, 4.3, -2] },
   { at: 18.9, eye: [0.4, 3.4, 8.8], look: [0.8, 3.2, -0.8] },
   { at: 20.9, eye: [3.4, 2.5, 7.8], look: [5.0, 2.2, 2.2] },
@@ -143,9 +145,10 @@ const rowsOf = (count, across) =>
 
 /**
  * `onMoment(name, detail)` tells the page what has just happened on stage: 'flicker',
- * 'land', 'tape', 'strain' and 'snap' in the mess before the show, then 'lamp',
- * 'letter', 'bang', 'open', 'zap', 'design', 'theme', 'rise', 'join', 'buzz', 'correct',
- * 'win'.
+ * 'land', 'tape', 'strain' and 'snap' in the mess before the show, 'lamp', 'letter' and
+ * 'bang' as it opens ('hello' on the home page, or just 'open' without a show), then 'type',
+ * 'design', 'slide', 'theme', 'rise', 'join', 'buzz', 'correct' and 'win', and 'zap' where
+ * somebody touches the stage. The round that a visitor plays is told by its page.
  */
 export function createStudio(
   canvas,
@@ -178,8 +181,11 @@ export function createStudio(
   let intro = null;
   // The story told by scrolling: { time, target, slide }, or null.
   let story = null;
-  // The website's opening, in seconds since the lights went out. Infinity once it is over.
+  // The opening, in seconds since the lights went out, and its timetable. Infinity once it
+  // is over.
   let opening = Infinity;
+  let plan = OPENING;
+  let isHome = false;
   // Which part of the website is on: its 'story', the round to 'play' or the 'finale'.
   let act = 'story';
   // The round that the visitor plays along with, as the page tells it, and where on the
@@ -214,8 +220,12 @@ export function createStudio(
     const step = Math.floor(scroll.now / 2);
     return step + Math.max(0, scroll.now - step * 2 - 1);
   };
-  const isTitle = () =>
-    act === 'finale' || (Boolean(story) && act === 'story' && placeNow() < 0.45);
+  /** True while the name stands on the stage: it is the title then. */
+  const isTitle = () => {
+    if (act === 'finale') return true;
+    if (intro) return intro.time < -0.7;
+    return Boolean(story) && act === 'story' && placeNow() < 0.45;
+  };
 
   /* ---- The big moments ---- */
 
@@ -232,30 +242,48 @@ export function createStudio(
     }
   }
 
-  function fires({ out = 6.3, z = 1.2, tall = 4.8, seconds = 1.6 } = {}) {
+  // Fire and sparks stay behind the teams, far from the audience at the front of the stage.
+  function fires({ out = 4.9, z = -2.4, tall = 4.8, seconds = 1.6 } = {}) {
     for (const side of [-1, 1]) arena.flames.fire(side * out, STAGE.height, z, { tall, seconds });
   }
 
-  function fountains({ out = 6.5, z = 3.4, seconds = 2.6, speed = 9.5 } = {}) {
+  function fountains({ out = 6.6, z = -1.5, seconds = 2.6, speed = 9.5 } = {}) {
     for (const side of [-1, 1])
       arena.sparks.light(side * out, STAGE.height, z, { seconds, speed, wide: 0.12, life: 1.25 });
   }
 
-  /** Everything at once: the end of the website's opening. */
-  function bang() {
-    if (still) return;
+  /** Everything at once. */
+  function explode() {
     arena.burst.flash(0, 2.9, -1.4, palette.primary, 34);
     floor.wave(0, 4.6, palette.primary, { power: 1, speed: 12, life: 2 });
     arena.shake(1);
     fires();
     fountains();
-    cue(0.12, () => fires({ out: 8.6, z: -1.4, tall: 6, seconds: 1.5 }));
+    cue(0.12, () => fires({ out: 6.6, z: -2.2, tall: 5.8, seconds: 1.5 }));
     rockets(6, 0.34);
     show.cheer();
     joyUntil = clock + 4.6;
     nameFlash = clock;
     glintAt = clock + 2.4;
+  }
+
+  /** The end of the opening, and of the page. */
+  function bang() {
+    explode();
     onMoment('bang');
+  }
+
+  /** The everyday version of it. */
+  function hello() {
+    arena.burst.flash(0, 5.05, -3.6, palette.primary, 19);
+    floor.wave(0, 2, palette.primary, { power: 0.9, speed: 12, life: 1.7 });
+    fountains();
+    show.cheer();
+    joyUntil = clock + 1.6;
+    nameFlash = clock;
+    glintAt = clock + 1.2;
+    mood.pulse = 1;
+    onMoment('hello');
   }
 
   show.events.onBuzz = (seat, asked) => {
@@ -276,14 +304,14 @@ export function createStudio(
       for (const side of [-1, 1])
         arena.confetti.burst(side * 6.1, 1.1, 2.2, { power: 0.9, part: 0.17, lean: side * -0.03 });
     });
-    fountains({ z: -2.4, out: 6.1 });
+    fountains();
     if (!story) return;
     // The tables rise by their scores, and the sky opens over the winner.
     cue(2.1, () => {
       arena.shake(0.35);
       onMoment('win');
       floor.wave(0, 0, palette.primary, { power: 0.8, speed: 9, life: 1.9 });
-      fires({ out: 6.6, z: -0.6, tall: 5.4, seconds: 2 });
+      fires({ out: 6.5, z: -1.9, tall: 5.6, seconds: 2 });
       rockets(7, 0.36);
     });
   };
@@ -301,6 +329,7 @@ export function createStudio(
     if (i === show.seats.length - 1) joyUntil = clock + 2.2;
     onMoment('join', i);
   };
+  show.events.onType = () => onMoment('type');
   show.events.onDesign = () => {
     cue(0.5, () => {
       arena.burst.flash(0, 5.05, -3.6, palette.primary, 21);
@@ -354,6 +383,9 @@ export function createStudio(
 
   /* ---- Telling the story ---- */
 
+  /** How much of the title has given way to the story: 0 to 1. */
+  const leaveAt = (time) => rise(time, -1.3, 0.5);
+
   /** Tries a few themes on the studio during the intro and ends on the real one. */
   function playPrelude(time) {
     const mine = ownPreset();
@@ -361,10 +393,17 @@ export function createStudio(
     if (wanted !== intro.theme) {
       intro.theme = wanted;
       const preset = THEME_PRESETS[wanted];
-      paint(preset?.colors || own.colors, preset?.effects || own.effects);
+      const look = preset ? applyPreset(own, preset) : own;
+      paint(look.colors, look.effects);
       flourish();
     }
-    show.setPrelude({ time, chosen: wanted, themes: THEME_PRESETS, slide: null });
+    show.setPrelude({
+      time,
+      chosen: wanted,
+      themes: THEME_PRESETS,
+      slide: null,
+      leave: leaveAt(time),
+    });
   }
 
   function playStory(delta) {
@@ -405,17 +444,13 @@ export function createStudio(
   /** What the stage does when the round moves on. */
   function answerRound({ step, press, scores }) {
     const seat = show.seats[press?.team];
-    if (step === 'ready') {
-      floor.wave(0, 0, palette.primary, { power: 0.6, speed: 9, life: 1.6 });
-      onMoment('ready');
-    }
+    if (step === 'ready') floor.wave(0, 0, palette.primary, { power: 0.6, speed: 9, life: 1.6 });
     if (step === 'first') {
       arena.strike(seat ? seat.buzzer : buzzer.topOf(point));
       if (!seat) {
         buzzer.hit();
         floor.wave(0, 5, palette.secondary, { power: 0.9, speed: 11, life: 1.7 });
       }
-      onMoment('buzz', seat ? undefined : press.team);
     }
     if (step === 'cheer' || (step === 'answer' && seat && press.isRight)) {
       const { x, z } = seat ? seat.spot : { x: 0, z: 1.6 };
@@ -429,19 +464,17 @@ export function createStudio(
           lean: side * -0.04,
         });
       if (!seat) {
-        fires({ out: 6.6, z: -0.6, tall: 5.4, seconds: 1.4 });
-        fountains({ z: 1.4 });
+        fires({ out: 6.5, z: -1.9, tall: 5.6, seconds: 1.4 });
+        fountains();
       }
-      onMoment('correct', seat ? undefined : -1);
     }
     if (step === 'done') {
       const isWon = scores.you > 0 && scores.you >= Math.max(...scores.teams);
-      if (isWon) bang();
+      if (isWon) explode();
       else if (Math.max(...scores.teams) > 0) {
         joyUntil = clock + 3;
         rockets(3, 0.4);
         fountains();
-        onMoment('win');
       }
     }
   }
@@ -479,11 +512,11 @@ export function createStudio(
     };
   }
 
-  /** The website's opening: three lamps, the name letter by letter, and then everything. */
+  /** The opening: three lamps, the name letter by letter, and then everything. */
   function playOpening(delta) {
     if (opening === Infinity) return;
     // Whoever scrolls on meanwhile finds the lights on.
-    if (opening < OPENING.bang && placeNow() > 0.25) {
+    if (opening < plan.bang && placeNow() > 0.25) {
       opening = Infinity;
       onMoment('open');
       return;
@@ -491,20 +524,26 @@ export function createStudio(
     const before = opening;
     opening += delta;
     const isNow = (at) => before < at && opening >= at;
-    OPENING.lamps.forEach((at, i) => {
+    plan.lamps.forEach((at, i) => {
       if (!isNow(at)) return;
       arena.shake(0.22);
       floor.wave(lampAims[i].x, 2, palette.text, { power: 0.35, speed: 7, life: 1 });
       onMoment('lamp', i);
     });
     for (let i = 0; i < name.count; i += 1) {
-      if (!isNow(OPENING.letters + i * OPENING.every)) continue;
+      if (!isNow(plan.letters + i * plan.every)) continue;
       const { x, y, z } = name.spotOf(i);
       arena.sparks.light(x, y + 0.5, z, { seconds: 0.14, speed: 5.4, wide: 0.6, life: 0.85 });
       onMoment('letter', i);
     }
-    if (isNow(OPENING.bang)) bang();
-    if (opening > OPENING.bang + 5) opening = Infinity;
+    if (isNow(plan.bang) && plan === OPENING) bang();
+    else if (isNow(plan.bang)) {
+      // On the home page a round begins right after.
+      show.setPrelude(null);
+      show.restart(-0.5);
+      hello();
+    }
+    if (opening > plan.bang + 5) opening = Infinity;
   }
 
   /* ---- The camera ---- */
@@ -557,14 +596,34 @@ export function createStudio(
     };
   }
 
+  /** The app's intro: from the name on the stage along the PAN points to the page. */
+  function introPose(time, end) {
+    const over = rise(time, 21.8, INTRO_SECONDS);
+    // Lifted off the caption.
+    const pan = { ...panPose(Math.max(0, time), end), lift: 0.07 * (1 - over), close: 1 - over };
+    const t = rise(time, -1.5, 1.3);
+    if (t >= 1) return pan;
+    const [title] = STORY_STOPS;
+    return {
+      ...pan,
+      eye: mixArray(title.eye, pan.eye, t),
+      look: mixArray(title.look, pan.look, t),
+      lift: 0.03 + (pan.lift - 0.03) * t,
+      close: t,
+    };
+  }
+
   function placeCamera(pose) {
     const { shift = 0, lift = 0, roll = 0, wide = 0, close = 0, near = 0 } = pose;
     const isNarrow = camera.aspect < 1.15;
-    const fit = isNarrow ? Math.min(2.35, 1.12 / camera.aspect) : Math.max(1, 1.62 / camera.aspect);
+    let fit = Math.max(1, 1.62 / camera.aspect);
+    if (isNarrow) fit = Math.min(2.35, 1.12 / camera.aspect);
+    // The home page shows the stage in a strip beside its title: closer in a long one.
+    else if (isHome) fit = Math.max(0.87, Math.min(1.3, 2.32 / camera.aspect));
     const reach = 1 + (fit - 1) * (1 - near);
     const [lx, ly, lz] = pose.look;
     // The opening starts low behind the audience and rises to where the page rests.
-    const climb = opening === Infinity ? 0 : 1 - rise(opening, 0, OPENING.bang + 0.5);
+    const climb = opening === Infinity ? 0 : 1 - rise(opening, 0, plan.bang + 0.5);
     camera.position.set(
       lx + (pose.eye[0] - lx) * reach + pointer.sx * (0.7 - close * 0.45) - climb * 2.6,
       ly + (pose.eye[1] - ly) * reach - pointer.sy * 0.35 - climb * 1.1,
@@ -591,7 +650,7 @@ export function createStudio(
   /** A lamp goes on with a flash of its filament, and then stays. */
   const lampLevel = (at) => (opening < at ? 0 : 1.5 + Math.exp(-(opening - at) * 8) * 3);
 
-  function light(delta, pose, lightsUp) {
+  function light(delta, pose) {
     const ease = (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
     const winner = show.winner();
     const celebrating = show.celebrating();
@@ -604,15 +663,15 @@ export function createStudio(
     let glow = null;
     let speed = 5;
 
-    if (!isOver && opening < OPENING.bang) {
+    if (!isOver && opening < plan.bang) {
       // Dark, but for what each lamp lets out.
-      const [a, b, c] = OPENING.lamps.map((at) => (opening > at ? 1 : 0));
+      const [a, b, c] = plan.lamps.map((at) => (opening > at ? 1 : 0));
       want = { dim: 1, key: 0.012 + (a + b + c) * 0.055, rimA: a * 1.3, rimB: c * 1.3 };
       beam = {
-        each: lampAims.map((at, i) => ({ at, level: lampLevel(OPENING.lamps[i]) })),
+        each: lampAims.map((at, i) => ({ at, level: lampLevel(plan.lamps[i]) })),
         strength: 60 * b,
       };
-      const letter = Math.floor((opening - OPENING.letters) / OPENING.every);
+      const letter = Math.floor((opening - plan.letters) / plan.every);
       if (letter >= 0) {
         const { x, y, z } = name.spotOf(Math.min(name.count - 1, letter));
         glow = { x, y: y + 0.4, z: z + 1.4, power: 14, color: palette.primary };
@@ -639,7 +698,10 @@ export function createStudio(
       want.dim = 0.05;
       beam = { rest: 0.5, spread: 1.9 };
       if (!isOver) speed = 15;
-    } else if (story && place > 0.45 && place < 0.98) {
+    } else if (
+      (story && place > 0.45 && place < 0.98) ||
+      (intro && intro.time < 1 && intro.time > -0.7)
+    ) {
       // On the way to the first question the room goes dark, and only the board is lit.
       want = { dim: 0.86, key: 0.3, rimA: 0.7, rimB: 0.7 };
       beam = { target: { x: 0, y: 1.4, z: 0 }, power: 0.5, strength: 90 };
@@ -672,14 +734,14 @@ export function createStudio(
 
     const joyful = clock < joyUntil ? 1 : 0;
     mood.joy += (joyful - mood.joy) * ease(joyful ? 6 : 2.2);
-    arena.dim(Math.max(mood.dim, 1 - lightsUp));
+    arena.dim(mood.dim);
     const focusX = pose.look[0] * 0.8;
     key.position.set(focusX + 2.5, 14, 15.5);
     key.target.position.set(focusX * 0.6, 1.2, 0);
     key.angle = 0.52;
-    key.intensity = 430 * mood.key * (0.03 + 0.97 * lightsUp);
-    rimA.intensity = 1.1 * mood.rimA * (0.25 + 0.75 * lightsUp);
-    rimB.intensity = 1.1 * mood.rimB * (0.25 + 0.75 * lightsUp);
+    key.intensity = 430 * mood.key;
+    rimA.intensity = 1.1 * mood.rimA;
+    rimB.intensity = 1.1 * mood.rimB;
     show.screen.glow(0.4 + mood.pulse + (celebrating ? 0.7 : 0));
 
     beams.update(delta, camera, beam);
@@ -687,20 +749,16 @@ export function createStudio(
   }
 
   /** How brightly each letter of the name shines now. */
-  function lightName(time, pose) {
+  function lightName(pose) {
     const passed = clock - nameFlash;
     const flash = passed >= 0 && passed < 2.5 ? Math.exp(-passed * 2.6) : 0;
-    const teller = intro ? time : null;
     // Up close, bright letters over the board would only take away from it.
     const calm = 1 - 0.45 * clamp01(pose.close || 0) * (story && !show.celebrating() ? 1 : 0);
     name.light((i) => {
       let on = 1;
-      if (opening < OPENING.bang) {
-        const since = opening - OPENING.letters - i * OPENING.every;
+      if (opening < plan.bang) {
+        const since = opening - plan.letters - i * plan.every;
         on = since < 0 ? 0 : 0.85 + Math.exp(-since * 7) * 2.6;
-      } else if (teller !== null) {
-        const since = teller - LETTERS_AT - i * 0.16;
-        on = since < 0 ? 0.04 : 1 + Math.exp(-since * 5) * 2;
       }
       return on * calm + flash * (0.9 + 0.5 * Math.sin(passed * 13 - i * 0.9));
     });
@@ -816,7 +874,7 @@ export function createStudio(
     runCues();
     if (intro) {
       intro.time += delta;
-      if (intro.time < PRELUDE.end) playPrelude(Math.max(0, intro.time));
+      if (intro.time < PRELUDE.end) playPrelude(intro.time);
       else show.setPrelude(null);
       const caption = captionAt(CAPTIONS, intro.time);
       if (caption !== intro.caption) {
@@ -832,16 +890,12 @@ export function createStudio(
     if (story && act !== 'play') playStory(delta);
     playOpening(delta);
     const time = intro ? intro.time : INTRO_SECONDS;
-    // The studio lights fade up as the camera starts to move.
-    const lightsUp = intro ? rise(time, 0, 1.6) : 1;
 
     let pose = null;
     if (act === 'finale') pose = { ...FINALE, close: 0, lift: camera.aspect < 1.15 ? 0.13 : 0.2 };
     if (act === 'play') pose = playPose(delta);
     pose = pose || cameraFor();
-    placeCamera(
-      intro ? { ...panPose(time, pose), close: 1 - rise(time, 21.8, INTRO_SECONDS) } : pose,
-    );
+    placeCamera(intro ? introPose(time, pose) : pose);
 
     if (act === 'play') {
       desk.place(camera, size, spot);
@@ -852,16 +906,24 @@ export function createStudio(
     const title = isTitle() && opening === Infinity;
     if (still) show.settle(camera.position);
     else show.update(delta, clock, camera.position);
-    let onStage = story ? rise(placeNow(), 0.05, 0.85) : 0;
-    if (act !== 'story') onStage = act === 'play' ? 1 : 0;
+    // From the stage the letters fly up over the board.
+    let flight = 1;
+    if (intro) flight = rise(time, -1.6, 0.3);
+    else if (act !== 'story') flight = act === 'play' ? 1 : 0;
+    else if (story) flight = rise(placeNow(), 0.05, 0.85);
     // In a close-up of the board the name waits out of sight above it.
-    let near = story ? clamp01(1.8 - Math.abs(placeNow() - 1.5) * 1.6) : 0;
-    if (act !== 'story') near = act === 'play' ? 1 : 0;
-    name.move(story ? onStage : 1, clock, smooth(near) * 2.4);
+    let near = 0;
+    if (intro)
+      near =
+        rise(time, 0.8, 2) * (1 - rise(time, 7.3, 8.8)) +
+        rise(time, 15.4, 17) * (1 - rise(time, 21.4, 22.8));
+    else if (act !== 'story') near = act === 'play' ? 1 : 0;
+    else if (story) near = clamp01(1.8 - Math.abs(placeNow() - 1.5) * 1.6);
+    name.move(flight, clock, smooth(near) * 2.4);
     if (title && clock - glintAt > 7) glintAt = clock;
     name.shine(clock - glintAt);
-    lightName(time, pose);
-    light(delta, pose, lightsUp);
+    lightName(pose);
+    light(delta, pose);
 
     const isWide = camera.aspect > 1.15;
     const inHall = camera.position.z < 5.5;
@@ -926,6 +988,12 @@ export function createStudio(
       show.setPrelude(null);
       paint(own.colors, own.effects);
       intro.onCaption?.('');
+      if (intro.time < 0) {
+        // Skipped while the name was still on the stage.
+        opening = Infinity;
+        arena.clear();
+        cues.length = 0;
+      }
     }
     intro = null;
     done?.();
@@ -981,6 +1049,21 @@ export function createStudio(
     playerAt,
     buzz: show.buzz,
     playRound: () => show.restart(1.4),
+    /** For the app's home page: the lights go on, and then a round is played. */
+    playWelcome() {
+      isHome = true;
+      if (still) return;
+      show.restart();
+      plan = LIGHTS_ON;
+      opening = 0;
+      show.setPrelude({
+        time: -1,
+        chosen: ownPreset(),
+        themes: THEME_PRESETS,
+        slide: null,
+        leave: 0,
+      });
+    },
     /** Which section the page is at, and how far through it, 0 to 1. */
     setScroll(position, through = 1) {
       const index = Math.min(stops().length - 1, Math.max(0, Math.floor(position)));
@@ -1004,25 +1087,28 @@ export function createStudio(
       }
       startMess(() => {
         show.restart(ROUND_START);
+        plan = OPENING;
+        opening = 0;
         intro = {
-          time: 0,
+          time: -TITLE_FOR,
           pressed: false,
           caption: '',
           theme: trialAt(0, ownPreset()) ?? ownPreset(),
           ...handlers,
         };
-        playPrelude(0);
+        playPrelude(intro.time);
       });
     },
     skipIntro: finishIntro,
     /** Tells the intro's story up to `time`; scrolling calls this instead of playIntro. */
     setStory(time, slide) {
       if (!story) {
-        story = { time, target: time };
+        story = { time, target: time, slide: null };
         show.restart();
         show.setPillars(true);
       }
       story.target = time;
+      if (slide !== null && story.slide !== null && slide !== story.slide) onMoment('slide');
       story.slide = slide;
       requestStill();
     },
@@ -1032,6 +1118,7 @@ export function createStudio(
      */
     playOpening() {
       if (still) return;
+      plan = OPENING;
       opening = 0;
       startMess(() => {
         // Whoever has scrolled on finds the lights on.
@@ -1040,6 +1127,20 @@ export function createStudio(
         arena.fadeIn(0.5);
         onMoment('open');
       });
+    },
+    /**
+     * Opens the show once more, from the dark stage on. Returns false if it is still
+     * opening, or can't.
+     */
+    openAgain() {
+      if (still || messy || opening < plan.bang || !isTitle()) return false;
+      arena.clear();
+      cues.length = 0;
+      joyUntil = -9;
+      plan = OPENING;
+      opening = 0;
+      arena.fadeIn(0.35);
+      return true;
     },
     /**
      * Which part of the website is on the stage: its 'story', the round to 'play', or the

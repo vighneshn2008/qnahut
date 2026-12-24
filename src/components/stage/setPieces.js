@@ -525,10 +525,16 @@ export function createRiser({ mesh, mats, scene }) {
   scene.add(group);
   const block = mesh(new THREE.BoxGeometry(1, 1, 1), mats.stage, group);
   const edge = mesh(new THREE.BoxGeometry(1, 0.03, 0.03), mats.strip, group, [0, 0, 0], false);
+  let tall = 1;
   return {
     group,
+    /** Lowers it into the stage: 0 as it should be, 1 all gone. */
+    sink(part) {
+      group.position.y = -part * tall;
+    },
     /** `z` is where the desks on it stand. */
     set({ width, height, z }) {
+      tall = height;
       const [front, back] = [z + 0.72, z - 1.5];
       block.scale.set(width, height, front - back);
       block.position.set(0, height / 2, (front + back) / 2);

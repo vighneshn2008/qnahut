@@ -46,6 +46,13 @@ export function fromHsl(h, s, l) {
   return toHex([part(0), part(8), part(4)]);
 }
 
+/** What fire of this colour looks like at its edges: deeper, gold turning red and blue bluer. */
+export function emberOf(hex) {
+  const [h, s, l] = toHsl(hex);
+  const isWarm = h < 75 || h > 300;
+  return fromHsl(h + (isWarm ? -32 : 28), s, Math.min(l, 0.46));
+}
+
 function luminance(hex) {
   const [r, g, b] = toRgb(hex).map((value) =>
     value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
@@ -57,6 +64,12 @@ function luminance(hex) {
 export function contrast(a, b) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
+}
+
+/** White for words on this colour, or `dark` where it is too pale for white. */
+export function inkOn(background, dark) {
+  if (luminance(background) <= 0.3) return '#FFFFFF';
+  return contrast(dark, background) >= 4.5 ? dark : '#000000';
 }
 
 /** The nearest colour of the same hue that can be read on `background`. */

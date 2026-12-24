@@ -118,7 +118,7 @@
 
   qnahut.onChange(draw);
   qnahut.onTick(({ isHost, running, state }) => {
-    // The desk's own Start button, or Space, starts the round as well.
+    // The desk's own Start button, or its T key, starts the round as well.
     if (isHost && running && state.teamId && !state.playing) start();
     else draw();
   });

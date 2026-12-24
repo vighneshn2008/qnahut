@@ -4,12 +4,30 @@ import { createBeams } from './beams.js';
 import { createConfetti, createLightning, createSparks } from './effects.js';
 import { APART, createFloor, NOT_MIRRORED } from './floor.js';
 import { createPicture } from './picture.js';
+import { emberOf } from '../../utils/colour.js';
 import { createBurst, createFireworks, createFlames } from './pyro.js';
 
 /**
  * The empty arena every 3D screen is built in: camera, light, curtain, polished
  * floor and the big moments, all recoloured with the theme.
  */
+
+// When the power fails: dark at once, one flicker, and slowly back. [second, how light]
+const POWER_CUT = [
+  [0, 0.1],
+  [0.13, 0.1],
+  [0.18, 0.85],
+  [0.26, 0.18],
+  [0.38, 0.18],
+  [1.15, 1],
+];
+
+function lightAfter(seconds) {
+  const next = POWER_CUT.findIndex(([at]) => at > seconds);
+  if (next < 0) return 1;
+  const [from, to] = [POWER_CUT[Math.max(0, next - 1)], POWER_CUT[next]];
+  return from[1] + ((to[1] - from[1]) * (seconds - from[0])) / Math.max(0.001, to[0] - from[0]);
+}
 
 /** Soft boxes in a dark room: what the polished things on the set mirror. */
 function studioLight(renderer, track) {
@@ -47,6 +65,9 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     canvas,
     antialias: false,
     powerPreference: 'high-performance',
+    // Without a graphics chip this would take seconds a frame. The pages have a plain
+    // version for that.
+    failIfMajorPerformanceCaveat: true,
   });
   // Asking for errors would make the page wait for the graphics chip.
   renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
@@ -66,9 +87,13 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   scene.environmentIntensity = 0.5;
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 140);
 
+  // What the theme lets go off, such as isOn('fire'): everything, unless it says no.
+  let choices = {};
+  const isOn = (effect) => choices[effect] !== false;
+
   const palette = {};
-  for (const key of ['void', 'panel', 'raised', 'text', 'primary', 'secondary', 'warn', 'success'])
-    palette[key] = new THREE.Color();
+  const names = 'void panel raised text primary secondary warn success ember';
+  for (const name of names.split(' ')) palette[name] = new THREE.Color();
 
   /* ---- Materials the sets share ---- */
   const standard = (options) => track(new THREE.MeshStandardMaterial(options));
@@ -116,21 +141,22 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   scene.add(fill, key, key.target, rimA, rimB);
 
   /* ---- The parts ---- */
-  const floor = createFloor({ renderer, scene, camera, track });
+  const floor = createFloor({ renderer, scene, camera, track, isOn });
   const backdrop = createBackdrop({ track, palette, mesh, scene });
   const beams = createBeams({ scene, track, palette, mats, still });
-  const confetti = createConfetti({ scene, track, palette, compact, groundAt });
-  const sparks = createSparks({ scene, track, palette, compact });
-  const lightning = createLightning({ scene, track, palette });
-  const flames = createFlames({ scene, track, palette });
-  const burst = createBurst({ scene, track, palette });
+  const confetti = createConfetti({ scene, track, palette, compact, groundAt, isOn });
+  const sparks = createSparks({ scene, track, palette, compact, isOn });
+  const lightning = createLightning({ scene, track, palette, compact, isOn });
+  const flames = createFlames({ scene, track, palette, compact, isOn });
+  const burst = createBurst({ scene, track, palette, isOn });
   // Every rocket that opens lights up the wall behind it.
   const fireworks = createFireworks({
     scene,
     track,
     palette,
     compact,
-    onBang: () => (blast = 1),
+    isOn,
+    onBang: () => flashWall(),
   });
   const picture = createPicture(renderer, scene, camera);
   // The lights shine in both scenes.
@@ -207,12 +233,15 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   /* Drops quality when frames are consistently slow. */
   let slowTime = 0;
   let sampled = 0;
+  let hiccups = 0;
   function watchSpeed(raw) {
-    if (raw > 0.25) return;
+    // One very long frame is a hiccup, such as a new video. Several in a row are not.
+    hiccups = raw > 0.25 ? hiccups + 1 : 0;
+    if (hiccups === 1 || hiccups === 2) return;
     slowTime += raw;
     sampled += 1;
     // A clearly struggling device doesn't wait for the full sample.
-    const isStruggling = sampled >= 14 && slowTime / sampled > 0.045;
+    const isStruggling = slowTime / sampled > 0.045 && (sampled >= 14 || slowTime > 1.5);
     if (sampled < 70 && !isStruggling) return;
     if (slowTime / sampled > 0.026 && quality > 0) {
       quality -= 1;
@@ -225,10 +254,22 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   /* ---- The big moments ---- */
   const from = new THREE.Vector3();
   const seen = new THREE.Vector3();
-  const ripple = { age: 9, x: 0.5, y: 0.5 };
   let shake = 0;
   let clock = 0;
   let blast = 0;
+  let cutAge = 9;
+
+  /** The wall behind the stage lights up for a moment. */
+  function flashWall(power = 1) {
+    if (!isOn('flashes')) return;
+    backdrop.uniforms.flashColor.value.copy(palette.text);
+    blast = Math.max(blast, power);
+  }
+
+  /** Jolts the camera, as something heavy lands. 1 is as hard as the lightning. */
+  function jolt(power) {
+    if (isOn('shake')) shake = Math.max(shake, power);
+  }
 
   /** Lightning into `point`: the whole set answers it. */
   function strike(point, color = palette.primary) {
@@ -236,16 +277,20 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     lightning.strike(from, point, color);
     floor.wave(point.x, point.z, color, { power: 0.8, speed: 10, life: 1.7 });
     sparks.light(point.x, point.y, point.z, { seconds: 0.14, speed: 6.4, wide: 0.75, life: 0.9 });
-    seen.copy(point).project(camera);
-    Object.assign(ripple, { age: 0, x: seen.x * 0.5 + 0.5, y: seen.y * 0.5 + 0.5 });
-    backdrop.uniforms.flashColor.value.copy(palette.text);
-    shake = 1;
+    if (isOn('lightning')) flashWall();
+    jolt(1);
+  }
+
+  /** One more bolt at this place on the set, beside a strike. */
+  function bolt(x, y, z, { wait = 0, power = 0.8, color = palette.primary } = {}) {
+    lightning.strike(from.set(x * 1.3, 12.5, z - 1), seen.set(x, y, z), color, { wait, power });
   }
 
   function update(delta, glow) {
     clock += delta;
     fade.left = Math.max(0, fade.left - delta);
-    picture.bright.value = bright * (1 - fade.left / fade.seconds) ** 2;
+    cutAge += delta;
+    picture.bright.value = bright * (1 - fade.left / fade.seconds) ** 2 * lightAfter(cutAge);
     confetti.clock.value += delta;
     sparks.clock.value += delta;
     backdrop.uniforms.clock.value += delta;
@@ -257,15 +302,12 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     burst.update(delta);
     blast *= Math.exp(-delta * 6);
     backdrop.uniforms.flash.value = lightning.level() + blast * 0.3;
-    ripple.age += delta;
-    const left = Math.max(0, 1 - ripple.age / 0.6);
-    picture.ripple.set(ripple.x, ripple.y, ripple.age * 1.5, 0.022 * left * left);
     shake *= Math.exp(-delta * 5.5);
   }
 
   /** Puts out everything that is still burning or flying, for a new scene. */
   function clear() {
-    for (const effect of [confetti, sparks, flames, fireworks, burst]) effect.clear();
+    for (const effect of [confetti, sparks, lightning, flames, fireworks, burst]) effect.clear();
     floor.calm();
   }
 
@@ -292,11 +334,12 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   /* ---- Theme ---- */
   const css = (name) => `#${palette[name].getHexString()}`;
 
-  /** The theme's colours, and what it chose for the set (see EFFECT_OPTIONS). */
+  /** The theme's colours, and what it chose for the set (see defaultTheme.js). */
   function setTheme(next, effects = {}) {
+    choices = effects;
+    if (!isOn('confetti')) confetti.clear();
     backdrop.setKind(effects.background);
-    beams.setMood(effects.lights);
-    confetti.setMix(effects.confetti);
+    beams.setMood(isOn('spotlights') ? effects.lights : 'off');
     floor.setKind(effects.floor);
     palette.void.set(next.bgVoid);
     palette.panel.set(next.bgPanel);
@@ -306,6 +349,7 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     palette.secondary.set(next.accentSecondary);
     palette.warn.set(next.accentWarn);
     palette.success.set(next.accentSuccess);
+    palette.ember.set(emberOf(next.accentPrimary));
     scene.fog.color.copy(palette.void);
     mats.body.color.copy(palette.raised).lerp(palette.void, 0.35);
     mats.stage.color.copy(palette.raised).lerp(palette.void, 0.45);
@@ -344,12 +388,16 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     flames,
     fireworks,
     burst,
+    isOn,
     strike,
-    clear,
-    /** Jolts the camera, as something heavy lands. 1 is as hard as the lightning. */
-    shake(power) {
-      shake = Math.max(shake, power);
+    bolt,
+    flashWall,
+    /** The power fails for a moment, but never twice in a row: that would flicker. */
+    cutPower() {
+      if (isOn('flashes') && cutAge > 1.6) cutAge = 0;
     },
+    clear,
+    shake: jolt,
     dim,
     fadeIn,
     /** How bright the whole picture is: 1 as it should be, 0 black. */

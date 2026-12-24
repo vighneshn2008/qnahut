@@ -1,12 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { playBuzzerHit, playCorrect } from '../../utils/sound.js';
-
-/** Only rounds the visitor starts make a sound. */
-function soundOf(moment, asked) {
-  if (asked === null || asked === undefined) return;
-  if (moment === 'buzz') playBuzzerHit();
-  if (moment === 'correct') playCorrect();
-}
+import { playAskedSound } from './stageSounds.js';
 
 /**
  * Mounts the 3D studio behind the landing page. Three.js is loaded on demand,
@@ -15,7 +8,7 @@ function soundOf(moment, asked) {
  * `onReady` receives the studio, or null when this device cannot run WebGL.
  * `onMoment` hears what happens on stage (see studioScene.js).
  */
-export default function StudioStage({ theme, onReady, onMoment = soundOf }) {
+export default function StudioStage({ theme, onReady, onMoment = playAskedSound }) {
   const canvasRef = useRef(null);
   const studioRef = useRef(null);
   const themeRef = useRef(theme);

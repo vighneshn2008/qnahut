@@ -49,6 +49,15 @@ shows how questions like these are made.
 | Spin the wheel   | Who goes next? Which topic? The wheel decides.                              |
 | Pick a box       | Points or a nasty surprise? Teams pick a number to find out.                |
 
+Every question can leave things out of the big screen, a ready-made one or your own. Look
+for **Show on the big screen** below its other settings:
+
+| Switch      | What goes when you turn it off                                                         |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Team tables | The teams. The question fills the whole screen, and a team that buzzes still comes up. |
+| Scores      | The points on the tables                                                               |
+| Timer       | The clock. It still runs, and you see it on your desk.                                 |
+
 ## Your first question
 
 A question of your own is a small web page. This one gives three hints, and each hint is

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { playBuzzerHit } from '../src/utils/sound.js';
+import { playSound } from '../src/utils/sound.js';
 import AsciiView from './code/AsciiView.jsx';
 import CodePart from './code/CodePart.jsx';
 import { WHITE, buzzerScene } from './code/ascii.js';
@@ -36,7 +36,7 @@ function strikeTo(column, row) {
 }
 
 /** A buzzer built at home, drawn in text, and the messages it sends when you hit it. */
-export default function HardwareBuzzer() {
+export default function HardwareBuzzer({ onPress }) {
   const [log, setLog] = useState(HELLO);
   const [isFirst, setFirst] = useState(false);
   const epoch = useRef(7);
@@ -78,7 +78,8 @@ export default function HardwareBuzzer() {
         ];
       }),
     });
-    playBuzzerHit();
+    onPress();
+    playSound('press');
     setFirst(true);
     write(
       say('out', `{"type":"BUZZ","epoch":${epoch.current}}`),

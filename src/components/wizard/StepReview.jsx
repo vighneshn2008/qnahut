@@ -1,6 +1,8 @@
 import { itemProblem } from '../builder/itemKinds.js';
+import TeamsOnStage from './TeamsOnStage.jsx';
 
-export default function StepReview({ draft }) {
+/** What has been made so far. `isReady`: nothing is missing any more. */
+export default function StepReview({ draft, isReady }) {
   const questions = draft.questions.filter((question) => !question.isSlide).length;
   const slides = draft.questions.length - questions;
   const unfinished = draft.questions.filter(itemProblem).length;
@@ -9,13 +11,16 @@ export default function StepReview({ draft }) {
 
   return (
     <div className="stack gap-md">
-      <p className="review-name">{draft.name || 'Your quiz has no name yet'}</p>
-      <dl className="review-numbers">
-        {teams > 0 && <Count value={teams} one="team" many="teams" />}
-        {solos > 0 && <Count value={solos} one="individual" many="individuals" />}
-        <Count value={questions} one="question" many="questions" />
-        {slides > 0 && <Count value={slides} one="slide" many="slides" />}
-      </dl>
+      <TeamsOnStage teams={draft.teams} isReady={isReady} />
+      <div className="review">
+        <p className="review-name">{draft.name || 'Your quiz has no name yet'}</p>
+        <dl className="review-numbers">
+          {teams > 0 && <Count value={teams} one="team" many="teams" />}
+          {solos > 0 && <Count value={solos} one="individual" many="individuals" />}
+          <Count value={questions} one="question" many="questions" />
+          {slides > 0 && <Count value={slides} one="slide" many="slides" />}
+        </dl>
+      </div>
       {unfinished > 0 && (
         <p className="form-hint review-hint">
           {unfinished === 1 ? 'One slide isn’t' : `${unfinished} slides aren’t`} finished yet. Look

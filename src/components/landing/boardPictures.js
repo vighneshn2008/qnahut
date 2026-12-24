@@ -1,6 +1,6 @@
 import { boltShape, clamp01, smooth } from '../stage/shapes.js';
 import { fitText, FONT } from '../stage/type.js';
-import { PRELUDE } from './story.js';
+import { PRELUDE, typedAt } from './story.js';
 
 /**
  * What the screens of the show say: the big one behind the quiz master and the
@@ -113,10 +113,7 @@ export function createPictures({ palette, css }) {
 
   /** The quiz as its host types it: a plain white page, with nothing to design. */
   function draft(ctx, time, round) {
-    const typed = (text, from, perSecond) =>
-      text.slice(0, Math.max(0, Math.floor((time - from) * perSecond)));
-    const question = typed(round.lines.join(' '), PRELUDE.type, 17);
-    const answer = typed(round.answer, PRELUDE.answer, 7);
+    const { question, answer } = typedAt(time, round);
     const isAnswering = time >= PRELUDE.answer;
     ctx.fillStyle = '#eceef4';
     ctx.fillRect(0, 0, WIDE, TALL);

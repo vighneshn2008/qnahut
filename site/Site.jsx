@@ -3,8 +3,11 @@ import { Smartphone, Star } from 'lucide-react';
 import logo from '../public/logo.png';
 import Button from '../src/components/common/Button.jsx';
 import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
+import SoundButton from '../src/components/common/SoundButton.jsx';
 import Story from '../src/components/landing/Story.jsx';
 import { DEFAULT_THEME, FONT_SETS } from '../src/data/defaultTheme.js';
+import { usePageColour } from '../src/hooks/usePageColour.js';
+import { switchSound, wakeSound } from '../src/utils/sound.js';
 import { themeToCssVars } from '../src/utils/theme.js';
 import CodeZone from './code/CodeZone.jsx';
 import Downloads from './Downloads.jsx';
@@ -29,12 +32,12 @@ const PICTURES = [
   [
     'buzzed',
     'The moment somebody buzzes',
-    'Two players of Monsoon Crew with a hand up, next to the words Buzzed first',
+    'Lightning and flames around two players of Monsoon Crew, next to the words Buzzed first',
   ],
   [
     'scores',
     'The podiums between questions',
-    'Three teams standing on podiums of different heights, with the winners cheering at the top',
+    'Three teams on pillars of different heights, with the leaders cheering at the top in a rain of confetti',
   ],
   [
     'desk',
@@ -44,7 +47,7 @@ const PICTURES = [
   [
     'phone-first',
     'A team’s phone',
-    'A team’s phone after pressing first: two players above a large round button that says Buzz',
+    'A team’s phone after pressing first: two players cheer above a large round button that says 1st',
   ],
 ];
 
@@ -73,6 +76,13 @@ const QUESTIONS = [
     <>
       There is always one first team: the one whose buzz reaches the quiz computer first. The other
       buzzers lock straight away.
+    </>,
+  ],
+  [
+    'Can I turn the effects off?',
+    <>
+      Yes. Fire, smoke, confetti and seven more each have their own switch, under{' '}
+      <strong>Theme</strong>. With <strong>Movement</strong> set to Calm, nothing goes off at all.
     </>,
   ],
   [
@@ -106,8 +116,11 @@ export default function Site() {
   const [isPastTour, setPastTour] = useState(false);
   // The 3D stage behind the page, once it is up. Null on a device that can't show it.
   const [studio, setStudio] = useState(null);
+  // Null until the visitor turns the sound on or off, or presses a buzzer.
+  const [sound, setSound] = useState(null);
   const bodyRef = useRef(null);
   const cssVars = useMemo(() => themeToCssVars(theme), [theme]);
+  usePageColour(theme);
 
   // The bar floats over the 3D stage, but needs a ground over plain text.
   useEffect(() => {
@@ -137,6 +150,13 @@ export default function Site() {
     // The fonts can move everything a little.
     document.fonts.ready.then(go);
   }, []);
+
+  function changeSound(next) {
+    switchSound(next);
+    if (next) wakeSound(true);
+    setSound(next);
+  }
+  const handlePress = () => sound === null && changeSound(true);
 
   function changeTheme(next) {
     setTheme(next);
@@ -179,6 +199,7 @@ export default function Site() {
           <a href="#start">Get started</a>
           <a href="#customize">Customize</a>
         </nav>
+        <SoundButton isOn={sound === true} onChange={changeSound} isWordy />
         <button type="button" onClick={() => setJoining(true)}>
           Join with a code
         </button>
@@ -192,17 +213,20 @@ export default function Site() {
         actions={actions}
         logo={logo}
         onStudio={setStudio}
+        isLoud={sound === true}
+        Picture={Shot}
+        pictures={pictures}
       >
         <div className="site-body" ref={bodyRef}>
           <Film />
-          <PlayRound studio={studio} />
+          <PlayRound studio={studio} onPress={handlePress} />
           <Show pictures={pictures} />
           <Steps />
           <FromSlides />
           <CodeZone>
             <OwnQuestion theme={theme} />
             <OwnTheme theme={theme} setTheme={changeTheme} font={font} setFont={setFont} />
-            <HardwareBuzzer />
+            <HardwareBuzzer onPress={handlePress} />
           </CodeZone>
           <Faq />
           <Finale>{actions}</Finale>
@@ -290,7 +314,7 @@ function Faq() {
 function Finale({ children }) {
   return (
     <footer className="site-finale" data-act="finale">
-      <PopTitle>The stage is yours</PopTitle>
+      <PopTitle>The stage is yours!</PopTitle>
       <div className="landing-actions">{children}</div>
       <p>
         QNAHUT is free and open source. <a href={REPO}>Code</a>

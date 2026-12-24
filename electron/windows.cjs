@@ -6,8 +6,8 @@ const path = require('node:path');
 const appIcon = path.join(__dirname, '..', 'build', 'icon.ico');
 
 /** Keys of the desk that also work while the big screen has the focus. */
-const DESK_KEYS = { ' ': ' ', PageDown: 'PageDown', PageUp: 'PageUp' };
-for (const key of ['n', 'p', 'b', 'l']) DESK_KEYS[key] = key;
+const DESK_KEYS = { PageDown: 'PageDown', PageUp: 'PageUp' };
+for (const key of ['t', 'n', 'p', 'b', 'l']) DESK_KEYS[key] = key;
 
 /** Runs `show` once. With background throttling off, 'ready-to-show' may never come. */
 function whenReady(window, show) {
@@ -36,7 +36,7 @@ function createWindows({ origin }) {
     const window = new BrowserWindow({
       minWidth: 960,
       minHeight: 640,
-      backgroundColor: '#0a0c10',
+      backgroundColor: '#080b33',
       icon: fs.existsSync(appIcon) ? appIcon : undefined,
       show: false,
       autoHideMenuBar: true,

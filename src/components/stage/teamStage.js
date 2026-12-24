@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { signed } from '../../utils/format.js';
 import { membersOf } from '../../utils/quizFactory.js';
+import { shakePage } from '../../utils/shake.js';
 import { createArena } from './arena.js';
 import { createCrowd } from './crowd.js';
 import { createLedBoard } from './ledBoard.js';
+import { createMoments } from './moments.js';
 import { createPodium } from './podium.js';
 import { createSeats } from './seats.js';
 import { createRiser, createStage } from './setPieces.js';
 import { clamp01, smooth } from './shapes.js';
+import { PILLAR_GROWS, pillarStarts, ROUND_LANDS } from './timing.js';
 import { FONT } from './type.js';
 
 /**
@@ -31,9 +34,9 @@ const UP = 2.15;
 const BACK = 2.3;
 // Deep enough for a desk and its players to be gone.
 const SUNK = 2.9;
-// When the name of a new round lands, in seconds. The page keeps the same time.
-const ROUND_LANDS = 1.1;
 const rowsFor = (count) => (count < 10 ? 1 : count < 25 ? 2 : 3);
+// On a phone the top bar and the team's name are written over so many pixels of the set.
+const NAME_ROOM = 118;
 
 export function createTeamStage(canvas, { colors, effects, compact = false, still = false }) {
   const ground = { width: 6.4, depth: 3.4 };
@@ -45,7 +48,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   const { scene, camera, size, palette, floor, key, backdrop } = arena;
   const base = createStage(arena, { width: ground.width, depth: ground.depth, height: FLOOR });
   base.group.position.z = -0.2;
-  const risers = [1, 2].map(() => createRiser(arena));
+  const risers = [1, 2].map(() => ({ ...createRiser(arena), sunk: 0, placed: false }));
   const { figures, ...players } = createSeats(arena);
   const board = createLedBoard(arena);
   const podium = createPodium(arena, { ...players, figures }, FLOOR);
@@ -72,8 +75,13 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   let teams = [];
   const seats = new Map();
   let view = 'play';
+  let act = '';
   let share = 0.4;
+  // Whether the desks are on the stage, or a question has the screen to itself.
+  let hasTables = true;
   let focusId = null;
+  // The team that a question goes on to, until the screen turns to it.
+  let heirId = null;
   let clock = 0;
   let viewTime = 0;
   const focus = { seat: null, time: 0 };
@@ -88,6 +96,11 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
   let running = false;
   let disposed = false;
   let stillFrame = 0;
+  let settling = 0;
+  // When the light bursts out behind an answer, or null.
+  let answerAt = null;
+  // Nothing goes off on a set that stands still, or that is not to be seen.
+  const isLive = () => !still && running;
 
   /* Things that happen a little later, unless something else begins first. */
   const cues = [];
@@ -98,6 +111,16 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     cues.splice(0, cues.length, ...waiting);
   }
 
+  // The big screen shakes with the words on it, and never tilts them. A phone only shakes
+  // its set.
+  const page = canvas.closest('.show');
+  const jolt = (power) => {
+    if (!page) arena.shake(power);
+    else if (arena.isOn('shake')) shakePage(page, power, { grow: 0.035, tilt: 0 });
+  };
+
+  /** Where a team sits, also while its desk is still on the way up out of the stage. */
+  const homeOf = ({ group: { position }, sunk }) => position.clone().setY(position.y + sunk * SUNK);
   const rankOf = (team) => 1 + teams.filter((other) => other.score > team.score).length;
   const ranked = () => [...teams].sort((a, b) => b.score - a.score);
   const easeOf = (delta) => (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
@@ -117,7 +140,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     // The ends of a row turn in towards the camera.
     const bend = view === 'scores' ? 0 : Math.min(0.05, 0.8 / (wide * spacing()));
     const forward = rows() === 1 ? x * x * bend * 0.3 : 0;
-    return { x, y: FLOOR + row * UP, z: forward - row * BACK, turn: -x * bend };
+    return { x, y: FLOOR + row * UP, z: forward - row * BACK, turn: -x * bend, row };
   }
 
   function layGround() {
@@ -133,6 +156,19 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       riser.set({ width: rowWidth() + 0.9, height: FLOOR + (i + 1) * UP, z: -(i + 1) * BACK });
     });
   }
+
+  const moments = createMoments({
+    arena,
+    board,
+    cue,
+    jolt,
+    ground: FLOOR,
+    hall: {
+      width: rowWidth,
+      back: () => (1 - rows()) * BACK,
+      top: () => FLOOR + (hasTables ? rows() - 1 : 0) * UP,
+    },
+  });
 
   /* ---- The camera ---- */
 
@@ -185,27 +221,29 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         look.set(0, 1.25, 0);
       }
       focus.seat.group.updateWorldMatrix(true, false);
-      focus.seat.group.localToWorld(eye);
-      focus.seat.group.localToWorld(look);
+      for (const at of [eye, look]) focus.seat.group.localToWorld(at).y += focus.seat.sunk * SUNK;
       const rate = view === 'intro' ? 4.4 : 7;
       return isWide
         ? { drop: 0.01, side: -0.2, roll: 0.035, rate }
         : { drop: -0.08, side: 0, roll: 0.02, rate };
     }
     if (view === 'solo') {
-      // A single team, on its own phone.
-      eye.set(0.5, 1.95, distanceFor(2.7, 3.5));
-      look.set(0, 1.28, 0);
-      return { drop: 0, side: 0, roll: 0, rate: 3 };
+      // A single team, on its own phone, in the room that its name leaves.
+      const from = Math.min(0.5, NAME_ROOM / size.height);
+      eye.set(0.5, 1.95, distanceFor(2.7, 3, 0.94 - from));
+      look.set(0, 1.3, 0);
+      return { drop: (from + 0.94) / 2 - 0.5, side: 0, roll: 0, rate: 3 };
     }
     const deep = rows() - 1;
     const tall = 3.15 + deep * UP;
     const middle = 1.42 + (deep * UP) / 2;
     // The ends of a long row come towards the camera, so step back by as much.
     const reach = placeFor(across() - 1).z;
-    eye.set(0, 3 + deep * 1.7, distanceFor(rowWidth() + 0.4, tall, share) + Math.max(0, reach));
+    // Without the desks only the floor stays in sight, below the question.
+    const part = hasTables ? share : 0.42;
+    eye.set(0, 3 + deep * 1.7, distanceFor(rowWidth() + 0.4, tall, part) + Math.max(0, reach));
     look.set(0, middle, 0);
-    return { drop: 0.5 - share / 2, side: 0, roll: 0, rate: 3 };
+    return { drop: hasTables ? 0.5 - share / 2 : 0.4, side: 0, roll: 0, rate: 3 };
   }
 
   let shot = null;
@@ -233,6 +271,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     if (view === 'intro' && focus.seat === seat) return { mood: 'cheer', since: focus.time };
     if (view === 'round' && !still && viewTime > ROUND_LANDS && viewTime < ROUND_LANDS + 2.6)
       return { mood: 'cheer', since: viewTime - ROUND_LANDS };
+    if (leads && still) return { mood: 'cheer', since: 1 };
     if (leads && viewTime > 1.7) return { mood: 'cheer', since: viewTime - 1.7 };
     if (passed(seat.sadAt) < 2.4) return { mood: 'sad', since: passed(seat.sadAt) };
     if (team.buzzed || passed(seat.buzzAt) < 0.5)
@@ -244,8 +283,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     return {};
   }
 
-  /** When the pillar of the team in this place starts to grow. The best one is last. */
-  const waitFor = (place) => 0.45 + (teams.length - 1 - place) * Math.min(0.2, 1.4 / teams.length);
+  const waitFor = (place) => pillarStarts(place, teams.length);
 
   function moveTeams(delta) {
     const ease = easeOf(delta);
@@ -254,30 +292,33 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     const points = teams.map((team) => Number(team.score) || 0);
     const least = Math.min(...points);
     const span = Math.max(...points) - least;
+    const inUse = new Set();
 
     teams.forEach((team, i) => {
       const seat = seats.get(team.id);
       const place = order.indexOf(team);
-      const { x, y, z, turn } = placeFor(place);
+      const { x, y, z, turn, row } = placeFor(place);
       const { position, rotation } = seat.group;
       const step = seat.placed ? ease(3.2) : 1;
-      seat.placed = true;
       position.x += (x - position.x) * step;
       position.z += (z - position.z) * step;
       rotation.y += (turn - rotation.y) * step;
 
       // The pillars wait a moment, then grow from last place to first.
       const part = span ? (points[i] - least) / span : 0;
-      const wait = waitFor(place);
-      const goal = scores ? (0.25 + part * 2.15) * smooth(clamp01((viewTime - wait) / 0.55)) : 0;
+      const grown = still ? 1 : smooth(clamp01((viewTime - waitFor(place)) / 0.55));
+      const goal = scores ? (0.25 + part * 2.15) * grown : 0;
       seat.lift += (goal - seat.lift) * ease(5);
       const leads = scores && span > 0 && part === 1;
       const { mood, since, toward } = moodOf(team, seat, leads);
       const thud = mood === 'buzz' && !still ? Math.exp(-since * 5) * 0.08 : 0;
-      // In a close-up the other desks sink into the stage, and leave it to the team.
-      const away = focus.seat && focus.seat !== seat ? 1 : 0;
-      seat.sunk += (away - seat.sunk) * ease(away ? 6 : 4.5);
+      // In a close-up the other desks sink into the stage, and leave it to the team. They
+      // all do while a question has the screen to itself.
+      const isAway = focus.seat ? focus.seat !== seat : !hasTables;
+      seat.sunk += ((isAway ? 1 : 0) - seat.sunk) * (seat.placed ? ease(isAway ? 9 : 4.5) : 1);
+      seat.placed = true;
       seat.group.visible = seat.sunk < 0.95;
+      if (!isAway || seat.group.visible) inUse.add(row);
       position.y = y + seat.lift + thud - seat.sunk * SUNK;
       seat.desk.raise(
         seat.lift,
@@ -294,7 +335,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       if (seat.people.visible) players.act(seat, delta, clock, { mood, since, toward });
 
       const won = mood === 'cheer' && clock - seat.joyAt < 3;
-      const buzzed = mood === 'buzz';
+      const buzzed = mood === 'buzz' || team.buzzed;
       const hurt = mood === 'sad' && since < 1.6;
       let tint = null;
       if (won) tint = palette.success;
@@ -309,7 +350,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       let tone = 'idle';
       if (won) tone = 'win';
       else if (buzzed || hurt) tone = 'buzz';
-      else if (leads && viewTime > wait) tone = 'lead';
+      else if (leads && (still || viewTime > waitFor(place))) tone = 'lead';
       else if (!here) tone = 'away';
       players.drawFront(seat, team, {
         tone,
@@ -317,12 +358,22 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         gain: clock - seat.gainAt < 1.6 ? seat.gain : '',
       });
     });
+
+    // The step under a row follows its last desk down, and is up again before the first one.
+    risers.forEach((riser, i) => {
+      const isBare = !inUse.has(i + 1);
+      const rate = riser.placed ? ease(isBare ? 7 : 16) : 1;
+      riser.sunk += ((isBare ? 1 : 0) - riser.sunk) * rate;
+      riser.placed = true;
+      riser.sink(riser.sunk);
+    });
   }
 
   /* ---- Light ---- */
 
-  // How far the room is turned down, and how loudly the audience cheers.
-  const mood = { dim: 0, joy: 0 };
+  // How far the room is turned down, how black it is before a round, and how loudly the
+  // audience cheers.
+  const mood = { dim: 0, night: 0, joy: 0 };
   const ray = new THREE.Vector3();
 
   const headOf = (seat) => ({
@@ -336,6 +387,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     const { seat } = focus;
     const buzzing = seat && view !== 'intro';
     const winner = [...seats.values()].find((other) => clock - other.joyAt < 2.8);
+    const isNight = view === 'round' && !still && viewTime < ROUND_LANDS;
     let beam = { rest: 0.3 };
     let dim = near * 0.92;
     let glow = null;
@@ -352,7 +404,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         glow = { x: x + 0.4, y: height + 2.4, z: 2.8, power: 3, color: palette.primary };
         dim = 0.42;
       }
-    } else if (view === 'round' && !still && viewTime < ROUND_LANDS) {
+    } else if (isNight) {
       // The lights go down, and the searchlights cross over the teams.
       const x = Math.cos((viewTime / ROUND_LANDS) * 3.6) * rowWidth() * 0.42;
       beam = { target: { x, y: 1, z: 0.6 }, power: 1 };
@@ -360,22 +412,27 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     } else if (arrival.seat && clock - arrival.at < 1.7) {
       beam = { target: headOf(arrival.seat), power: 0.9 };
     } else if (seat) {
+      // All in one colour: green for a right answer, or else the theme's main one.
+      const isRight = clock - seat.joyAt < 3;
+      const color = isRight ? palette.success : palette.primary;
       beam = { target: headOf(seat), power: buzzing ? 0.45 : 0.85, spread: 1.5 };
+      if (isRight) beam.tint = color;
       const { x, z } = seat.group.position;
-      const color = buzzing ? palette.primary : palette.text;
-      glow = { x: x - 0.2, y: 2.4, z: z + 2.2, power: buzzing ? 9 : 4, color };
+      glow = { x: x - 0.2, y: 2.4, z: z + 2.2, power: buzzing && !isRight ? 9 : 4, color };
     } else if (winner) {
       const at = headOf(winner);
       beam = { target: at, power: 0.7, strength: 180 };
       glow = { x: at.x, y: at.y + 0.9, z: at.z + 2.4, power: 4, color: palette.success };
       dim = 0.3;
-    } else if (view === 'scores' && viewTime > 1.7) {
+    } else if (view === 'scores' && (still || viewTime > 1.7)) {
       const first = seats.get(ranked()[0]?.id);
       if (first && first.on > 0.1) beam = { target: headOf(first), power: 0.6, strength: 170 };
       dim = 0.2;
     }
     mood.dim += (dim - mood.dim) * ease(view === 'round' ? 9 : 4);
+    mood.night += ((isNight ? 1 : 0) - mood.night) * ease(isNight ? 8 : 16);
     arena.dim(mood.dim);
+    backdrop.uniforms.level.value *= 1 - 0.7 * mood.night;
 
     // The spotlight covers the whole row, or closes in on whoever has the floor.
     if (seat) Object.assign(spot, headOf(seat));
@@ -390,8 +447,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     key.target.position.set(spot.x * close, 1.2 + deep / 2, spot.z * close);
     key.angle = THREE.MathUtils.lerp(Math.min(0.95, Math.atan(wide / 15) + 0.14), 0.13, close);
     // Before a round lands, there is hardly more than the searchlights.
-    const dark = view === 'round' && !still && viewTime < ROUND_LANDS ? 0.16 : 1;
-    key.intensity += (430 * dark - key.intensity) * ease(dark < 1 ? 14 : 20);
+    key.intensity += ((isNight ? 50 : 430) - key.intensity) * ease(isNight ? 14 : 20);
 
     // A hung picture is kept darker where the page writes straight over it.
     const free = view === 'scores' || view === 'ceremony' ? 0.6 : 0.3;
@@ -402,12 +458,17 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     arena.beams.hang(Math.max(0, top + 0.8 - 9.6));
     arena.beams.update(delta, camera, beam);
     arena.update(delta, glow);
+    moments.update(delta);
   }
 
   function update(delta) {
     clock += delta;
     viewTime += delta;
     runCues();
+    if (answerAt !== null && clock >= answerAt) {
+      answerAt = null;
+      if (isLive()) moments.answer();
+    }
     figures.clock.value = clock;
     const ceremony = view === 'ceremony';
     const seat = ceremony || view === 'scores' ? null : seats.get(focusId) || null;
@@ -449,6 +510,16 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     });
   }
 
+  /** On a still set nobody cheers for longer than on a moving one either. */
+  function settleStill() {
+    if (!still) return;
+    window.clearTimeout(settling);
+    settling = window.setTimeout(() => {
+      clock += 3;
+      requestStill();
+    }, 3000);
+  }
+
   function repaint() {
     figures.recolor(chosen.shirts === 'team');
     crowd.recolor();
@@ -467,64 +538,45 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     requestStill();
   }
 
-  /** Rockets behind the podium, one after another. */
-  function celebrate(count = 7) {
-    const colors = ['primary', 'text', 'secondary', 'primary', 'success', 'text', 'primary'];
-    for (let i = 0; i < count; i += 1) {
-      const side = i % 2 ? 1 : -1;
-      arena.fireworks.launch(side * (3.2 + ((i * 1.7) % 4.6)), 5.6 + ((i * 2.3) % 2.6), -6.4, {
-        wait: i * 0.38,
-        wide: 6 + ((i * 1.3) % 2),
-        color: colors[i % colors.length],
-      });
-    }
-  }
-
   const showGain = (seat, points) =>
     Object.assign(seat, { gain: points ? signed(points) : '', gainAt: clock });
-  /** A team in the spotlight for the first time: fire, sparks and a burst of light. */
-  function present(seat) {
-    const { x, z } = seat.group.position;
-    arena.burst.flash(x, FLOOR + 1.9, z - 1.6, palette.primary, 11);
-    floor.wave(x, z, palette.primary, { power: 0.8, speed: 7, life: 1.8 });
-    for (const side of [-1, 1]) {
-      // The one on the right stays clear of the team's name.
-      const out = side < 0 ? 1.45 : 1.1;
-      arena.flames.fire(x + side * out, FLOOR, z - 1.4, { tall: 3.4, seconds: 1.25 });
-      arena.sparks.light(x + side * 1.05, FLOOR, z - 0.9, { seconds: 1.5, speed: 7.6, wide: 0.13 });
-    }
-  }
 
-  /** The name of a new round has landed on the board. */
-  function openRound() {
-    const side = rowWidth() / 2 + 0.7;
-    arena.burst.flash(0, 5, -4, palette.primary, 30);
-    floor.wave(0, 1, palette.primary, { power: 0.9, speed: 9, life: 2 });
-    arena.shake(0.7);
-    for (const x of [-side, side]) arena.flames.fire(x, FLOOR, -1, { tall: 4.4, seconds: 1.4 });
-  }
-
-  /** Lights up the pillars of the best teams as they arrive, the leader's most of all. */
+  /** The pillars of the best teams go off as they start and as they arrive. */
   function cheerScores() {
     ranked()
-      .slice(0, 3)
+      .slice(0, 5)
       .forEach((team, place) => {
-        cue(waitFor(place) + 0.75, () => {
-          const { x, z } = seats.get(team.id).group.position;
-          const first = place === 0;
-          floor.wave(x, z, palette.primary, { power: first ? 0.9 : 0.4, speed: 8, life: 1.7 });
-          if (!first) return;
-          const top = seats.get(team.id).group.position.y + 1.4;
-          arena.burst.flash(x, top, z - 1.4, palette.primary, 13);
-          for (const side of [-1, 1])
-            arena.sparks.light(x + side * 1.15, FLOOR, z, { seconds: 1.7, speed: 9, wide: 0.1 });
-        });
+        const { position } = seats.get(team.id).group;
+        cue(waitFor(place), () => moments.launch(position));
+        cue(
+          waitFor(place) + PILLAR_GROWS,
+          () => place < 3 && moments.arrive(position, place === 0),
+        );
       });
   }
 
-  const strike = (seat) => {
-    if (!still) arena.strike(players.buzzerOf(seat));
-  };
+  /** The question goes on to the next team. */
+  function handOver() {
+    const seat = seats.get(heirId);
+    heirId = null;
+    if (seat && isLive()) moments.handed(homeOf(seat));
+  }
+
+  /** A team that has just joined, on its own phone. */
+  function greet() {
+    const [team] = teams;
+    const seat = seats.get(team?.id);
+    if (!seat || team.hideScore) return;
+    seat.cameAt = clock;
+    moments.greet(seat.group.position);
+  }
+
+  function struck(seat) {
+    if (still) return;
+    const buzzer = players.buzzerOf(seat);
+    buzzer.y += seat.sunk * SUNK;
+    moments.struck(homeOf(seat), buzzer);
+  }
 
   setTheme(colors, effects);
   layGround();
@@ -537,6 +589,8 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
     .catch(() => {});
 
   return {
+    /** Whether anything moves here, or only what has come of it is drawn. */
+    moves: !still,
     resize(width, height) {
       arena.resize(width, height);
       shot = null;
@@ -564,17 +618,14 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
           seat = players.makeSeat(team, look);
           scene.add(seat.group);
           seats.set(team.id, seat);
-          seat.here = view === 'lobby' && !team.connected ? 0 : 1;
+          // On a phone they spring up as soon as it has joined.
+          seat.here = (view === 'lobby' && !team.connected) || (view === 'solo' && !still) ? 0 : 1;
           figures.recolor();
         } else if (view === 'lobby' && team.connected && seat.here < 0.5) {
           // A phone has joined: light, a ripple through the floor, and there they are.
           seat.cameAt = clock;
           Object.assign(arrival, { seat, at: clock });
-          if (!still) {
-            const { x, y, z } = seat.group.position;
-            floor.wave(x, z, palette.primary, { power: 0.6, speed: 7, life: 1.7 });
-            arena.sparks.light(x, y + 1.2, z, { seconds: 0.2, speed: 6, wide: 0.5, life: 0.9 });
-          }
+          if (!still) moments.seated(seat.group.position);
         }
         if (seat.photoSrc !== (team.photo || '')) players.loadPhoto(seat, team.photo, requestStill);
       });
@@ -582,10 +633,15 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       layGround();
       requestStill();
     },
-    setView(next) {
-      if (next === view) return;
+    /**
+     * `act` tells two of the same view apart, such as one round right after another, and
+     * `opening` says how a round opens.
+     */
+    setView(next, nextAct = '', opening = 0) {
+      if (next === view && nextAct === act) return;
       const isCut = [next, view].some((name) => name === 'scores' || name === 'ceremony');
       view = next;
+      act = nextAct;
       viewTime = 0;
       const ceremony = next === 'ceremony';
       podium.group.visible = ceremony;
@@ -605,6 +661,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       layGround();
       cues.length = 0;
       arena.clear();
+      moments.clear();
       arena.confetti.keep(ceremony ? 60 : 5);
       if (isCut) {
         // A new scene: it comes up from black, with everything already in its place.
@@ -613,7 +670,12 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         near = 0;
         for (const seat of seats.values()) Object.assign(seat, { placed: false, lift: 0, sunk: 0 });
       }
-      if (next === 'round') cue(ROUND_LANDS, openRound);
+      if (next === 'round' && !still) moments.openRound(opening, ROUND_LANDS);
+      if (next === 'intro') cue(0.45, moments.welcome);
+      if (next === 'solo') {
+        if (!still) for (const seat of seats.values()) seat.here = 0;
+        cue(0.35, greet);
+      }
       if (next === 'scores' && teams.some((team) => team.score !== teams[0].score)) cheerScores();
       requestStill();
     },
@@ -622,19 +684,25 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       share = next;
       requestStill();
     },
+    /** Lets the desks sink into the stage, or brings them back. A close-up still works. */
+    setTables(isThere) {
+      hasTables = isThere;
+      requestStill();
+    },
     setFocus(id) {
       const seat = id && id !== focusId ? seats.get(id) : null;
       focusId = id;
-      cues.length = 0;
-      if (seat && view === 'play' && clock - seat.buzzAt < 0.7) strike(seat);
-      if (seat && view === 'intro') cue(0.5, () => present(seat));
+      if (id && id === heirId) handOver();
+      if (seat && view === 'play' && clock - seat.buzzAt < 0.7) struck(seat);
+      if (seat && view === 'intro')
+        cue(0.5, () => focusId === id && moments.present(seat.group.position));
       requestStill();
     },
     /** Lights the big screen behind this element of the page, or switches it off. */
     setBoard(element, tone) {
       board.follow(element, tone);
-      if (element && tone === 'answer' && !still)
-        floor.wave(0, 1.2, palette.success, { power: 0.5, speed: 9, life: 1.8 });
+      // A moment later, when the board hangs where it belongs.
+      answerAt = element && tone === 'answer' ? clock + 0.1 : null;
       requestStill();
     },
     /** How much time is left, 0 to 1. The edge of the big screen burns down with it. */
@@ -642,86 +710,101 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       board.setClock(left, isCritical);
       requestStill();
     },
-    buzz(id) {
+    /**
+     * `isHanded`: another team was wrong, and now it is this team's turn. It lights up
+     * when the screen turns to it, after the cross for the team before.
+     */
+    buzz(id, isHanded = false) {
       const seat = seats.get(id);
       if (!seat) return;
-      seat.buzzAt = clock;
-      if (focusId === id) strike(seat);
+      heirId = isHanded && view !== 'solo' ? id : null;
+      if (heirId) {
+        if (focusId === id) handOver();
+        return;
+      }
+      // On the team's own phone it has happened already: see `slam`.
+      if (view !== 'solo') seat.buzzAt = clock;
+      if (focusId === id) struck(seat);
       else if (!still) {
         const { x, z } = seat.group.position;
         floor.wave(x, z, palette.secondary, { power: 0.5, speed: 7, life: 1.3 });
       }
       requestStill();
     },
+    /** A press on the team's own phone: everything at once, before it is known who was first. */
+    slam() {
+      const seat = seats.get(teams[0]?.id);
+      if (!seat) return;
+      seat.buzzAt = clock;
+      requestStill();
+      if (!still) moments.slam(seat.group.position, players.buzzerOf(seat));
+    },
+    /** And it was the first press of all. */
+    triumph() {
+      const seat = seats.get(teams[0]?.id);
+      if (!seat || still) return;
+      seat.cameAt = clock;
+      moments.triumph(seat.group.position);
+    },
+    /** Wrong. The points that it costs, if any, follow with `sigh`. */
+    slump() {
+      const seat = seats.get(teams[0]?.id);
+      if (!seat) return;
+      Object.assign(seat, { sadAt: clock, joyAt: -99, buzzAt: -99 });
+      requestStill();
+      settleStill();
+    },
+    /** More points: the players cheer. Fewer: they sink. */
     cheer(id, points) {
       const seat = seats.get(id);
       if (!seat) return;
       Object.assign(seat, { joyAt: clock, sadAt: -99 });
       showGain(seat, points);
-      const { x, y, z } = seat.group.position;
-      Object.assign(applause, { until: clock + 2.4, x });
-      if (!still) {
-        floor.wave(x, z, palette.success, { power: 0.8, speed: 8, life: 1.9 });
-        arena.burst.flash(x, y + 1.7, z - 1.6, palette.success, 15);
-        board.flash(palette.success);
-        // Nothing may fly in front of the words on the board, so with one on, the confetti
-        // stays low around the team, and the rest goes up behind the board.
-        const low = board.on;
-        for (const side of [-1, 1])
-          arena.confetti.burst(x + side * 1.2, y + 0.7, z - 0.3, {
-            power: low ? 0.42 : 0.8,
-            part: 0.12,
-            lean: side * 0.12,
-          });
-        if (low) arena.confetti.burst(x, 2.4, -4.6, { power: 0.9, part: 0.2, wide: 1.6 });
-      }
+      const { position } = seat.group;
+      Object.assign(applause, { until: clock + 2.4, x: position.x });
+      if (view === 'solo' && isLive()) moments.greet(position);
       requestStill();
+      settleStill();
     },
     sigh(id, points) {
       const seat = seats.get(id);
       if (!seat) return;
       Object.assign(seat, { sadAt: clock, joyAt: -99, buzzAt: -99 });
       showGain(seat, points);
-      if (!still) board.flash(palette.secondary);
       requestStill();
+      settleStill();
+    },
+    /** The host has marked this team's answer. `isQuick`: the next one follows at once. */
+    right(id, isQuick) {
+      const seat = seats.get(id);
+      if (!seat || !isLive()) return;
+      board.flash(palette.success);
+      if (focusId === id) moments.right(homeOf(seat));
+      else moments.rightInRow(homeOf(seat), isQuick);
+    },
+    wrong(id, isQuick) {
+      const seat = seats.get(id);
+      if (!seat) return;
+      // The team sinks even if it costs no points.
+      if (clock - seat.sadAt > 1) Object.assign(seat, { sadAt: clock, joyAt: -99, buzzAt: -99 });
+      requestStill();
+      settleStill();
+      if (isLive()) moments.wrong(players.buzzerOf(seat), isQuick);
+    },
+    /** The clock has run out, and nobody has answered. */
+    timeUp() {
+      if (isLive()) moments.timeUp();
+    },
+    /** Everybody has been introduced: let the quiz begin. */
+    salute() {
+      if (isLive()) moments.salute();
     },
     /** Brings the team in this place (3, 2, then 1) onto the podium. */
     reveal(place) {
       const step = podium.reveal(place);
       shown = { step, at: clock };
-      if (step && !still) {
-        const { x, height } = step;
-        const first = place === 1;
-        floor.wave(x, 0, palette.primary, { power: 0.9, speed: 8, life: 2 });
-        // From both sides, never through the name that has just come up in the middle.
-        arena.burst.flash(x, height + 1.9, -1.8, palette.primary, first ? 20 : 11);
-        if (first) celebrate();
-        for (const side of [-1, 1]) {
-          const reach = first ? 5 : 2.7;
-          if (place < 3)
-            arena.flames.fire(x + side * (first ? 4 : 1.75), FLOOR, -1.4, {
-              tall: first ? 5.6 : 3.6,
-              seconds: first ? 2.2 : 1.3,
-            });
-          arena.confetti.burst(x + side * reach, first ? 1 : height + 0.4, -0.2, {
-            power: first ? 1.15 : 0.7,
-            part: first ? 0.3 : 0.16,
-            lean: side * (first ? -0.04 : 0.02),
-          });
-          if (first)
-            arena.sparks.light(side * 4.7, FLOOR, -0.6, { seconds: 5, speed: 10, wide: 0.12 });
-        }
-      }
+      if (step && !still) moments.crown(step, place);
       requestStill();
-    },
-    /** One more shower of confetti over the podium. */
-    shower() {
-      if (still) return;
-      celebrate(6);
-      for (const side of [-1, 1]) {
-        arena.sparks.light(side * 4.7, FLOOR, -0.6, { seconds: 3, speed: 10, wide: 0.12 });
-        arena.confetti.burst(side * 5, 1, 0.4, { power: 1.2, part: 0.24, lean: side * -0.04 });
-      }
     },
     start() {
       if (still) {
@@ -742,6 +825,7 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       running = false;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(stillFrame);
+      window.clearTimeout(settling);
       arena.dispose();
     },
   };

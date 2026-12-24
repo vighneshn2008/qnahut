@@ -136,6 +136,7 @@ export function createEmptyQuiz() {
       projectorTimer: true,
       projectorBuzzer: true,
       projectorLeaderboard: true,
+      projectorTeams: true, // the teams at their tables, below a question
       hideQuestionAfterBuzz: false,
       passOn: '', // after a wrong answer: 'open' to every other team, or 'next' in line
       pounce: false, // teams may first type a secret answer, for more or fewer points

@@ -2,18 +2,29 @@
 .home {
   position: relative;
   min-height: 100vh;
-  margin-top: -64px;
+  margin-top: calc(1px - var(--bar));
   overflow-x: clip;
   background: var(--color-bg-void);
 }
 
-.home.no-3d .studio-canvas {
+/* The whole stage, down to the audience, stands above the shelves. */
+.home {
+  --hero: max(72vh, 480px);
+}
+
+/* Without 3D a curtain hangs there, and it needn't be as tall. */
+.home.no-3d {
+  --hero: max(50vh, 380px);
+}
+
+.home.no-3d .studio-canvas,
+.home.no-3d .home-hero::before {
   display: none;
 }
 
-/* Lifted, so the players stand above the shelves. */
 .home .studio-canvas {
-  top: -11vh;
+  bottom: auto;
+  height: calc(var(--hero) + 7vh);
 }
 
 .home-hero {
@@ -21,8 +32,7 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  height: 66vh;
-  min-height: 430px;
+  height: var(--hero);
   padding: 80px max(5vw, 24px) 40px;
 }
 
@@ -30,18 +40,55 @@
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
-  width: 62vw;
+  width: 52vw;
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--color-bg-void) 94%, transparent) 40%,
+    color-mix(in srgb, var(--color-bg-void) 94%, transparent) 46%,
     transparent
   );
 }
 
+/* The stage runs into the shelves without an edge. */
+.home-hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 12vh;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--color-bg-void));
+}
+
 .home-copy {
   position: relative;
+  z-index: 1;
+}
+
+/* Clear of the players on the stage beside it. */
+.home:not(.no-3d) .home-copy {
   max-width: 560px;
+}
+
+/* In a smaller window the buttons stand in two rows, clear of the players. */
+@media (min-width: 701px) and (max-width: 1400px) {
+  .home:not(.no-3d) .home-copy {
+    max-width: max(350px, 30vw);
+  }
+
+  .home:not(.no-3d) .landing-actions {
+    max-width: 350px;
+    margin-top: 24px;
+  }
+
+  .home:not(.no-3d) .landing-actions .btn {
+    flex: 1 1 auto;
+    min-height: 52px;
+    padding: 0 20px;
+  }
+
+  .home:not(.no-3d) .landing-actions .btn-primary {
+    flex-basis: 100%;
+  }
 }
 
 .home h1,
@@ -73,16 +120,6 @@
   background: var(--color-bg-void);
 }
 
-/* The stage runs into the shelves without an edge. */
-.home-shelves::before {
-  content: '';
-  position: absolute;
-  inset: auto 0 100%;
-  height: 22vh;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--color-bg-void));
-}
-
 .posters,
 .games {
   display: grid;
@@ -97,12 +134,6 @@
 }
 
 .poster {
-  --poster-back: var(--color-bg-void);
-  --poster-mid: var(--color-bg-raised);
-  --poster-light: var(--color-accent-primary);
-  --poster-side: var(--color-accent-secondary);
-  --poster-text: var(--color-text-primary);
-  --poster-font: 'Unbounded Variable';
   position: relative;
 }
 
@@ -139,6 +170,11 @@
 }
 
 .poster-art {
+  --poster-back: var(--color-bg-void);
+  --poster-mid: var(--color-bg-raised);
+  --poster-light: var(--color-accent-primary);
+  --poster-text: var(--color-text-primary);
+  --poster-font: 'Unbounded Variable';
   position: relative;
   display: flex;
   flex-direction: column;
@@ -150,7 +186,7 @@
   padding: 18px;
   border-radius: 18px;
   background: radial-gradient(110% 90% at 50% 115%, var(--poster-mid), var(--poster-back) 78%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poster-text) 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--poster-light) 38%, var(--poster-back));
   color: var(--poster-text);
   text-align: center;
   transition:
@@ -216,9 +252,10 @@
 .poster-open:hover .poster-art,
 .poster-open:focus-visible .poster-art {
   box-shadow:
-    inset 0 0 0 2px var(--poster-light),
-    0 22px 44px color-mix(in srgb, var(--poster-back) 70%, #000);
-  transform: translateY(-6px) scale(1.02);
+    inset 0 0 0 3px color-mix(in srgb, var(--poster-light) 82%, #fff),
+    inset 0 0 26px color-mix(in srgb, var(--poster-light) 34%, transparent),
+    0 0 34px color-mix(in srgb, var(--poster-light) 34%, transparent);
+  transform: translateY(-4px) scale(1.02);
 }
 
 .poster-open:hover .poster-art i,
@@ -279,26 +316,20 @@
 
 .games {
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .games button {
-  --tone: color-mix(
-    in srgb,
-    var(--color-accent-primary) calc(100% - var(--n) * 14%),
-    var(--color-accent-secondary)
-  );
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
   height: 100%;
-  min-height: 170px;
-  padding: 20px;
+  padding: 10px 10px 18px;
   border: 0;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--tone) 17%, var(--color-bg-void));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--color-bg-raised) 62%, var(--color-bg-void));
   color: var(--color-text-primary);
   text-align: left;
   cursor: pointer;
@@ -307,27 +338,51 @@
     transform 0.4s var(--spring);
 }
 
+/* Every game has a little screen with its picture. */
+.games i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 104px;
+  margin-bottom: 8px;
+  border: 2px solid color-mix(in srgb, var(--color-accent-primary) 30%, var(--color-bg-void));
+  border-radius: 13px;
+  background: radial-gradient(
+    80% 120% at 50% 120%,
+    color-mix(in srgb, var(--color-accent-primary) 24%, var(--color-bg-void)),
+    var(--color-bg-void)
+  );
+  color: var(--color-accent-primary);
+  transition: border-color 0.2s ease;
+}
+
 .games svg {
-  margin-bottom: auto;
-  color: var(--tone);
   transition: transform 0.4s var(--spring);
 }
 
 .games button:hover {
-  background: color-mix(in srgb, var(--tone) 30%, var(--color-bg-void));
+  background: var(--color-bg-raised);
   transform: translateY(-4px);
 }
 
-.games button:hover svg {
-  transform: scale(1.25) rotate(-8deg);
+.games button:hover i,
+.games button:focus-visible i {
+  border-color: var(--color-accent-primary);
+}
+
+.games button:hover svg,
+.games button:focus-visible svg {
+  transform: scale(1.15);
 }
 
 .games strong {
+  padding: 0 8px;
   font-size: 17px;
 }
 
 .games span {
-  color: color-mix(in srgb, var(--color-text-primary) 72%, transparent);
+  padding: 0 8px;
+  color: color-mix(in srgb, var(--color-text-primary) 74%, transparent);
   font-size: 14px;
   line-height: 1.35;
 }
@@ -374,14 +429,22 @@
 }
 
 @media (max-width: 700px) {
+  .home {
+    --hero: max(80vh, 560px);
+  }
+
   .home-hero {
     align-items: flex-end;
-    height: 74vh;
+    padding-bottom: 16px;
   }
 
   .home-hero::before {
     width: 100%;
-    background: linear-gradient(transparent 20%, var(--color-bg-void) 85%);
+    background: linear-gradient(transparent 34%, var(--color-bg-void) 78%);
+  }
+
+  .home-hero::after {
+    display: none;
   }
 }
 

@@ -19,10 +19,12 @@ export default function GameShelf() {
     <section aria-labelledby="home-games">
       <h2 id="home-games">Start with a game</h2>
       <ul className="games">
-        {GAMES.map(({ key, name, about, icon: Icon }, index) => (
+        {GAMES.map(({ key, name, about, icon: Icon }) => (
           <li key={key}>
-            <button type="button" style={{ '--n': index }} onClick={() => start(key)}>
-              <Icon size={34} strokeWidth={1.75} aria-hidden="true" />
+            <button type="button" onClick={() => start(key)}>
+              <i aria-hidden="true">
+                <Icon size={38} strokeWidth={1.75} />
+              </i>
               <strong>{name}</strong>
               <span>{about}</span>
             </button>

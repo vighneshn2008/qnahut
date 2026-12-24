@@ -103,6 +103,7 @@ export default function InvitePage({ onBack }) {
             </TeamCode>
           ) : (
             <>
+              {team.photo && <img className="invite-photo" src={team.photo} alt="" />}
               <p>Call up</p>
               <h2>{team.name}</h2>
               <Button

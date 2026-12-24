@@ -5,6 +5,7 @@ import { Pop, PopTitle } from '../common/Pop.jsx';
 import FontChoices from './FontChoices.jsx';
 import LoadingTape from './LoadingTape.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
+import { playStageSound } from './stageSounds.js';
 import StudioStage from './StudioStage.jsx';
 import { placeIn, SCROLL_STEPS, slideAt, timeAt, trialAt } from './story.js';
 import TapedMess from './TapedMess.jsx';
@@ -14,11 +15,11 @@ import ThemeSwatches from './ThemeSwatches.jsx';
 const FLAT_MESS_FOR = 5200;
 
 /** One part of the story: the copy stays at the side while the studio acts it out. */
-function Step({ name, title, children }) {
+function Step({ name, title, picture, children }) {
   const index = SCROLL_STEPS.findIndex((step) => step.name === name);
   return (
     <section
-      className={`landing-set story-step ${index % 2 ? '' : 'landing-set-right'}`}
+      className={`landing-set story-step is-${name} ${index % 2 ? '' : 'landing-set-right'}`}
       style={{ '--screens': SCROLL_STEPS[index].screens }}
       data-set
     >
@@ -27,6 +28,7 @@ function Step({ name, title, children }) {
           <PopTitle inset={0}>{title}</PopTitle>
           {children}
         </div>
+        {picture}
       </div>
     </section>
   );
@@ -35,7 +37,8 @@ function Step({ name, title, children }) {
 /**
  * The website's telling of a quiz night: the visitor moves it along by scrolling,
  * from the taped-together mess to the winner. The app plays the same scenes by
- * itself (Landing.jsx).
+ * itself (Landing.jsx). With `isLoud` all of it can be heard. Where there is no 3D,
+ * a `Picture` of the app stands beside each part, in the theme named `pictures`.
  */
 export default function Story({
   theme,
@@ -45,6 +48,9 @@ export default function Story({
   logo,
   actions,
   onStudio,
+  isLoud,
+  Picture,
+  pictures,
   children,
 }) {
   const pageRef = useRef(null);
@@ -52,6 +58,7 @@ export default function Story({
   const studioRef = useRef(null);
   const tellRef = useRef(onStudio);
   tellRef.current = onStudio;
+  const [has3d, setHas3d] = useState(true);
   // Without 3D the taped-together mess is a flat picture.
   const [isFlat, setFlat] = useState(false);
   const [isLoading, setLoading] = useState(true);
@@ -84,7 +91,7 @@ export default function Story({
     tellRef.current?.(studio);
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isAtTop = window.scrollY < window.innerHeight * 0.3 && !window.location.hash;
-    if (!studio) pageRef.current?.classList.add('no-3d');
+    if (!studio) setHas3d(false);
     if (isStill || !isAtTop) setOpen(true);
     else if (studio) studio.playOpening();
     else setFlat(true);
@@ -92,10 +99,18 @@ export default function Story({
     window.dispatchEvent(new Event('scroll'));
   }, []);
 
-  const handleMoment = useCallback((name) => {
+  const isLoudRef = useRef(isLoud);
+  isLoudRef.current = isLoud;
+  const handleMoment = useCallback((name, detail) => {
     if (name === 'flicker') setLoading(false);
     if (name === 'bang' || name === 'open') setOpen(true);
+    if (isLoudRef.current) playStageSound(name, detail);
   }, []);
+
+  // Whoever turns the sound on at the top of the page has missed the best part of it.
+  useEffect(() => {
+    if (isLoud && studioRef.current?.openAgain()) setOpen(false);
+  }, [isLoud]);
 
   useEffect(() => {
     if (!isFlat) return undefined;
@@ -183,8 +198,15 @@ export default function Story({
     studioRef.current?.setFont(display);
   }, [display]);
 
+  const picture = (name, look = '') =>
+    has3d ? null : (
+      <div className={`story-picture ${look}`}>
+        <Picture name={name} themeName={shownTheme === theme ? pictures : shownTheme.name} alt="" />
+      </div>
+    );
+
   return (
-    <main ref={pageRef} className="landing">
+    <main ref={pageRef} className={has3d ? 'landing' : 'landing no-3d'}>
       <div className="story" style={{ ...trialVars, '--story-title': display }}>
         <StudioStage theme={shownTheme} onReady={handleStudio} onMoment={handleMoment} />
 
@@ -210,14 +232,14 @@ export default function Story({
           </div>
         </section>
 
-        <Step name="type" title="Just type your questions">
+        <Step name="type" title="Just type your questions" picture={picture('write')}>
           <Pop turn={2} inset={0}>
             Write the question and the answer. QNAHUT turns them into a finished slide, so there is
             no graphic design to do.
           </Pop>
         </Step>
 
-        <Step name="types" title="Put anything on the board">
+        <Step name="types" title="Put anything on the board" picture={picture('question')}>
           <ul className="landing-types">
             {QUESTION_TYPES.map(([title, body], index) => (
               <li key={title} className={index === slide ? 'is-active' : undefined}>
@@ -228,7 +250,7 @@ export default function Story({
           </ul>
         </Step>
 
-        <Step name="theme" title="Choose a theme">
+        <Step name="theme" title="Choose a theme" picture={picture('buzzed')}>
           <Pop turn={2} inset={0}>
             One click changes your quiz, the big screen and every phone. Try it on this page.
           </Pop>
@@ -236,28 +258,32 @@ export default function Story({
           <FontChoices font={font} setFont={setFont} />
         </Step>
 
-        <Step name="join" title="Teams join with their phones">
+        <Step
+          name="join"
+          title="Teams join with their phones"
+          picture={picture('phone-buzz', 'is-phone')}
+        >
           <Pop turn={2} inset={0}>
             They scan a code and the phone becomes their buzzer, with nothing to install. If one
             drops off the Wi-Fi, it comes back with its points.
           </Pop>
         </Step>
 
-        <Step name="master" title="You are the quiz master">
+        <Step name="master" title="You are the quiz master" picture={picture('desk')}>
           <Pop turn={2} inset={0}>
             Start the timer, show the answer and move on from one desk. Prefer to walk around? Your
             phone works as a remote, locked with your password.
           </Pop>
         </Step>
 
-        <Step name="buzz" title="First press wins">
+        <Step name="buzz" title="First press wins" picture={picture('phone-first', 'is-phone')}>
           <Pop turn={2} inset={0}>
             Your computer decides the order, so a wrong clock on somebody’s phone never steals a
             round.
           </Pop>
         </Step>
 
-        <Step name="scores" title="Scores land while they cheer">
+        <Step name="scores" title="Scores land while they cheer" picture={picture('scores')}>
           <Pop turn={2} inset={0}>
             One tap gives the points and the leaderboard moves. Negative marking, partial credit and
             undo are built in.

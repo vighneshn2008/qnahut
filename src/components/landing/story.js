@@ -36,10 +36,14 @@ export const PRELUDE = {
 };
 
 /**
- * The website opens the show in seconds: three lamps go on one by one, the letters
- * of the name light up, and then the whole stage goes off at once.
+ * How the show opens, in seconds: three lamps go on one by one, the letters of the name
+ * light up, and then the whole stage goes off at once.
  */
 export const OPENING = { lamps: [0.2, 0.6, 1.0], letters: 1.45, every: 0.11, bang: 2.35 };
+/** The same in short, for the app's home page, which somebody opens every day. */
+export const LIGHTS_ON = { lamps: [0.15, 0.32, 0.49], letters: 0.62, every: 0.05, bang: 1.12 };
+/** In the app's intro the name stays on the stage for so long, before the story begins. */
+export const TITLE_FOR = 5.2;
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
@@ -49,7 +53,6 @@ const clamp01 = (value) => Math.min(1, Math.max(0, value));
 export const INTRO_SECONDS = 25.8;
 export const ROUND_START = -1.7;
 export const PAYOFF_AT = 23.3;
-export const LETTERS_AT = 22.7;
 // What the caption says, and from when. The page draws it over the scene.
 export const CAPTIONS = [
   { at: 0, text: '' },
@@ -61,6 +64,16 @@ export const CAPTIONS = [
   { at: 19.2, text: '' },
 ];
 export const captionAt = (list, time) => list.findLast(({ at }) => time >= at)?.text || '';
+
+/** What has been typed of the first question by this moment of the prelude. */
+export function typedAt(time, { lines, answer }) {
+  const typed = (text, from, perSecond) =>
+    text.slice(0, Math.max(0, Math.floor((time - from) * perSecond)));
+  return {
+    question: typed(lines.join(' '), PRELUDE.type, 17),
+    answer: typed(answer, PRELUDE.answer, 7),
+  };
+}
 
 /** Which preset the studio is trying on at this moment, or null for the visitor's own. */
 export function trialAt(time, own) {

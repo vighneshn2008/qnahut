@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext.jsx';
 
 const COLOR_VARS = [
   'var(--color-accent-primary)',
@@ -11,9 +12,10 @@ const COLOR_VARS = [
  * A short-lived burst of falling confetti. Regenerates and replays whenever
  * `triggerKey` changes (e.g. incrementing a counter each time the
  * leaderboard is shown, or the leader changes). Purely decorative —
- * respects prefers-reduced-motion via CSS.
+ * respects prefers-reduced-motion via CSS, and a theme can switch it off.
  */
 export default function Confetti({ triggerKey, count = 90, duration = 3000 }) {
+  const { theme } = useTheme();
   const [visible, setVisible] = useState(false);
 
   const particles = useMemo(
@@ -41,7 +43,7 @@ export default function Confetti({ triggerKey, count = 90, duration = 3000 }) {
     return () => clearTimeout(timeout);
   }, [triggerKey, duration]);
 
-  if (!visible) return null;
+  if (!visible || !theme.effects.confetti) return null;
 
   return (
     <div className="confetti-layer" aria-hidden="true">

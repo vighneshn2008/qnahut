@@ -4,6 +4,7 @@ import { publishableContent, quizReducer } from '../src/state/quizReducer.js';
 import { PRESETS, presetAnswer, presetProblem, startPreset } from '../src/live/presets.js';
 import { insertItem, moveItem, roundAt } from '../src/state/runningOrder.js';
 import { currentPoints, soundOf } from '../src/state/live.js';
+import { answeringTeam } from '../src/state/passing.js';
 import { createQuestion, createSlide, createTeam } from '../src/utils/quizFactory.js';
 
 const make = () => ({
@@ -216,6 +217,19 @@ test('undo gives back the points and the turn', () => {
   assert.deepEqual(onTurn(undone), [ids[1]]);
   assert.equal(undone.passed, null);
   assert.ok(undone.buzzerEpoch > state.buzzerEpoch + 1);
+});
+
+test('the desk waits for the first team, unless all of them type or pounce', () => {
+  const { state, ids } = passing('next');
+  assert.equal(answeringTeam(state), ids[1]);
+  assert.equal(answeringTeam(run(state, wrong(ids[1], 1000))), ids[2]);
+
+  const typed = { requireTextAnswer: true };
+  const onlyFirst = passing('', typed);
+  assert.equal(answeringTeam(onlyFirst.state), onlyFirst.ids[1]);
+  const everybody = passing('', { ...typed, allowMultipleBuzzes: true });
+  assert.equal(answeringTeam(everybody.state), undefined);
+  assert.equal(answeringTeam(passing('', { pounce: true }).state), undefined);
 });
 
 test('nothing is passed on unless the question asks for it', () => {

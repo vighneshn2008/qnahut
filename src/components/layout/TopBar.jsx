@@ -9,13 +9,15 @@ import Button from '../common/Button.jsx';
 const windowControls = typeof window !== 'undefined' ? window.qnahutWindowControls : undefined;
 
 export default function TopBar() {
-  const { quiz, role } = useQuiz();
+  const { quiz, role, remoteKey } = useQuiz();
   const { isDirty, saving, error, save, closeQuiz, clearError } = useDocument();
   const { view, setView } = useNavigation();
   // Team phones and the remote get the brand only: nothing that changes the quiz.
   const isGuest = [VIEWS.JOIN, VIEWS.TEAM, VIEWS.REMOTE, VIEWS.SCREEN].includes(view);
   const isOpen = role === 'host' && Boolean(quiz) && view === VIEWS.HOST;
   const isStudio = view === VIEWS.HOME || view === VIEWS.INTRO;
+  const isSigningIn = view === VIEWS.REMOTE && !remoteKey;
+  const isPhone = view === VIEWS.JOIN || view === VIEWS.TEAM || isSigningIn;
   const [themeOpen, setThemeOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
 
@@ -40,7 +42,7 @@ export default function TopBar() {
   return (
     <>
       <header
-        className={`row topbar ${isStudio ? 'topbar-landing' : ''}`}
+        className={`row topbar ${isStudio ? 'topbar-landing' : ''} ${isPhone ? 'topbar-phone' : ''}`}
         onDoubleClick={handleTitleDoubleClick}
       >
         <button onClick={handleLogoClick} className="topbar-brand">

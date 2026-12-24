@@ -736,6 +736,9 @@ export function createMess(arena) {
     const wide = aspect > 1.15 ? 4096 : 2048;
     const high = Math.round((wide * tall) / long / 4) * 4;
     const pitch = tall * 1.04;
+    // On a phone the button to skip the intro stands below them.
+    const lowest = aspect < 0.72 ? -0.86 + (texts.length * pitch) / 2 : -1;
+    const middle = Math.max(-0.64, lowest);
     const each = MESS.wordsFor / texts.length;
     toWrite = [];
     lines = texts.map((text, i) => {
@@ -767,7 +770,7 @@ export function createMess(arena) {
         seed: i * 19 + 3,
       });
       const holder = new THREE.Group();
-      holder.position.set(0, -0.64 + ((texts.length - 1) / 2 - i) * pitch, i * 0.02);
+      holder.position.set(0, middle + ((texts.length - 1) / 2 - i) * pitch, i * 0.02);
       holder.rotation.z = [-0.026, 0.02, -0.018, 0.024][i];
       parts.forEach(({ mesh }) => {
         mesh.castShadow = mesh.receiveShadow = false;

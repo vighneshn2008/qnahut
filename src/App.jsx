@@ -1,6 +1,7 @@
 import { ThemeProvider, useTheme } from './context/ThemeContext.jsx';
 import { QuizProvider, useQuiz } from './context/QuizContext.jsx';
 import { NavigationProvider, useNavigation, VIEWS } from './context/NavigationContext.jsx';
+import { usePageColour } from './hooks/usePageColour.js';
 import { useTimerTick } from './hooks/useTimerTick.js';
 
 import Backdrop from './components/common/Backdrop.jsx';
@@ -78,6 +79,7 @@ function ViewRouter() {
 function ThemedRoot() {
   const { cssVars, theme } = useTheme();
   const { surface, entrance, buzzer, motion } = theme.effects;
+  usePageColour(theme);
   const { view } = useNavigation();
   const { isRemoteMirror } = useQuiz();
   const isFullBleed = view === VIEWS.PROJECTOR || isRemoteMirror;

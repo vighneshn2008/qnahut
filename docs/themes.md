@@ -8,6 +8,7 @@ copy.
 - [How it works](#how-it-works)
 - [Colours](#colours)
 - [Letters](#letters)
+- [Effects](#effects)
 - [Shape and movement](#shape-and-movement)
 - [Picture and sound](#picture-and-sound)
 - [Save it and share it](#save-it-and-share-it)
@@ -29,14 +30,15 @@ screen that is open. **Undo changes** takes you back to how it was.
 
 ## How it works
 
-A theme has five parts. A ready-made look only changes the first two, so you can try all
-of them without losing your fonts, picture or sound.
+A theme has six parts. A ready-made look only changes the first two, so you can try all
+of them without losing your fonts, effects, picture or sound.
 
 | Part              | What it changes                                                | Changed by a ready-made look |
 | ----------------- | -------------------------------------------------------------- | ---------------------------- |
 | Colours           | Every page, on every screen                                    | Yes                          |
 | Movement          | The background, how questions appear, the buzzer's shape       | Yes                          |
 | Letters           | Headings and reading text                                      | No                           |
+| Effects           | Fire, smoke, confetti and the rest of what goes off            | No                           |
 | Corners           | How round boards and buttons are                               | No                           |
 | Picture and sound | What is behind the teams, and what the room hears after a buzz | No                           |
 
@@ -91,6 +93,29 @@ Each choice is a pair: one font for headings and one for reading.
 
 Showtime is built in. The others come from the internet, so without it a plain font takes
 their place.
+
+## Effects
+
+Everything that goes off at a buzz, an answer, a new round and the winners has a switch of
+its own. All of them are on until you turn them off.
+
+| Switch            | What you see                                                              |
+| ----------------- | ------------------------------------------------------------------------- |
+| Fire              | Flames beside the teams, and around the buzzer on a phone                 |
+| Pyro sparks       | Fountains of sparks on the stage, and sparks out of a buzzer              |
+| Smoke             | Jets of smoke for a right answer, and a smoking buzzer after a wrong one  |
+| Fireworks         | Rockets behind the stage                                                  |
+| Lightning         | Bolts into the stage and into a buzzer                                    |
+| Confetti          | Paper for right answers and winners                                       |
+| Flashes of light  | Light that bursts out behind a team, and a power cut after a wrong answer |
+| Rings of light    | Rings that run across the floor, and out of a buzzer                      |
+| Moving spotlights | Beams that swing to whoever has the floor                                 |
+| Shaking           | The picture jolts when something big happens                              |
+
+- **To try one**, turn it on: it goes off at the buzzer in the preview. Press that buzzer to
+  see a whole buzz.
+- **Turn all off** leaves the teams, the words and the colours, and nothing else.
+- With **Movement** set to Calm, none of them show, whatever the switches say.
 
 ## Shape and movement
 
@@ -166,7 +191,8 @@ A theme is a plain JSON file, so you can also write one by hand. This is a whole
     "entrance": "rise",
     "buzzer": "arcade",
     "motion": "full",
-    "glow": 60
+    "glow": 60,
+    "fire": false
   }
 }
 ```
@@ -238,6 +264,10 @@ that doesn't have the first.
 Two of them only exist in the file: `glow` above, and `surface`, which takes `glass`,
 `solid` or `outline`.
 
+The switches from [Effects](#effects) go here too. Each takes `true` or `false`, and is on
+if you leave it out: `fire`, `sparks`, `smoke`, `fireworks`, `lightning`, `confetti`,
+`flashes`, `ripples` (rings of light), `spotlights` and `shake`.
+
 ## Examples
 
 Copy one, open **Save, open, or make one with AI**, paste it into the box and choose
@@ -292,6 +322,17 @@ Copy one, open **Save, open, or make one with AI**, paste it into the box and ch
   },
   "radius": "26px",
   "effects": { "entrance": "zoom", "buzzer": "dome", "glow": 80 }
+}
+```
+
+### No fire, no smoke
+
+Midnight for a school hall, where the show should stay friendly.
+
+```json
+{
+  "name": "School hall",
+  "effects": { "fire": false, "smoke": false, "lightning": false, "shake": false }
 }
 ```
 

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
- * Takes the finished picture of the scene, like a camera would: bright lights
- * glow, the corners fall off a little and a lightning strike ripples the air.
- * It is one small chain of passes, so that it stays fast on a laptop.
+ * Takes the finished picture of the scene, like a camera would: bright lights glow
+ * and the corners fall off a little. Nothing here may bend the picture, because the
+ * page writes on it. It is one small chain of passes, so that it stays fast on a laptop.
  */
 
 const LEVELS = 5;
@@ -100,9 +100,6 @@ export function createPicture(renderer, scene, camera) {
       glow: { value: levels[0].texture },
       glowAmount: { value: 0.5 },
       vignette: { value: 0.55 },
-      // Where the air ripples (x, y), how far the ripple has come and how strong it is.
-      ripple: { value: new THREE.Vector4() },
-      aspect: { value: 1 },
       // 1 is the picture, 0 is black.
       bright: { value: 1 },
     },
@@ -111,19 +108,10 @@ export function createPicture(renderer, scene, camera) {
       uniform sampler2D glow;
       uniform float glowAmount;
       uniform float vignette;
-      uniform vec4 ripple;
-      uniform float aspect;
       uniform float bright;
       varying vec2 vUv;
       void main() {
-        vec2 at = vUv;
-        if (ripple.w > 0.001) {
-          vec2 away = (vUv - ripple.xy) * vec2(aspect, 1.0);
-          float far = length(away);
-          float band = exp(-pow((far - ripple.z) / 0.09, 2.0));
-          at -= away / max(far, 0.001) / vec2(aspect, 1.0) * band * ripple.w;
-        }
-        vec3 color = texture2D(map, at).rgb + texture2D(glow, at).rgb * glowAmount;
+        vec3 color = texture2D(map, vUv).rgb + texture2D(glow, vUv).rgb * glowAmount;
         vec2 corner = vUv - 0.5;
         color *= 1.0 - vignette * smoothstep(0.16, 0.62, dot(corner, corner) * 1.25);
         gl_FragColor = vec4(color * bright, 1.0);
@@ -161,7 +149,6 @@ export function createPicture(renderer, scene, camera) {
 
   let hasGlow = true;
   return {
-    ripple: finish.uniforms.ripple.value,
     bright: finish.uniforms.bright,
     /** `glow` and `samples` are what a slow device goes without. */
     setSize(width, height, { glow, samples }) {
@@ -176,7 +163,6 @@ export function createPicture(renderer, scene, camera) {
         level.setSize(Math.max(2, Math.ceil(width / part)), Math.max(2, Math.ceil(height / part)));
       });
       pick.uniforms.texel.value.set(1 / width, 1 / height);
-      finish.uniforms.aspect.value = width / height;
       finish.uniforms.glowAmount.value = glow ? 0.5 : 0;
     },
     /** Builds what the graphics chip needs to draw `part` of the scene, in the background. */

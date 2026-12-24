@@ -159,9 +159,17 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
 
   /** Holds the board `deep` metres away, exactly behind the page's element. */
   function hold(deep) {
-    const box = element.getBoundingClientRect();
-    if (!box.width || !box.height) return;
     const stage = renderer.domElement.getBoundingClientRect();
+    // While the whole page shakes, both are a little bigger.
+    const zoom = stage.width / size.width || 1;
+    const seen = element.getBoundingClientRect();
+    if (!seen.width || !seen.height) return;
+    const box = {
+      left: (seen.left - stage.left) / zoom,
+      top: (seen.top - stage.top) / zoom,
+      width: seen.width / zoom,
+      height: seen.height / zoom,
+    };
     const style = getComputedStyle(element);
     const round = style.borderTopLeftRadius;
     const corner = round.endsWith('%') ? (parseFloat(round) / 100) * box.width : parseFloat(round);
@@ -172,8 +180,8 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
 
     // From a place on the screen to one in the scene.
     const { elements } = camera.projectionMatrix;
-    const x = ((box.left + box.width / 2 - stage.left) / size.width) * 2 - 1;
-    const y = 1 - ((box.top + box.height / 2 - stage.top) / size.height) * 2;
+    const x = ((box.left + box.width / 2) / size.width) * 2 - 1;
+    const y = 1 - ((box.top + box.height / 2) / size.height) * 2;
     place.set(
       (deep * (x + elements[8])) / elements[0],
       (deep * (y + elements[9])) / elements[5],
@@ -197,6 +205,15 @@ export function createLedBoard({ scene, camera, size, palette, track, renderer }
       if (next && (next !== element || nextTone !== tone)) isNew = true;
       element = next;
       if (next) tone = nextTone;
+    },
+    /** A place on the board in the scene: -1 to 1 across, and -1, its foot, to 1. */
+    at(across, up, into) {
+      const { x, y } = uniforms.extent.value;
+      const rim = REACH * uniforms.unit.value;
+      panel.updateMatrixWorld();
+      return panel.localToWorld(
+        into.set((across * x) / (x + rim) / 2, (up * y) / (y + rim) / 2, 0),
+      );
     },
     setFrame(name) {
       uniforms.frame.value = Math.max(0, FRAMES.indexOf(name));

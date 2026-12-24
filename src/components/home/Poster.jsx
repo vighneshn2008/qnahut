@@ -1,34 +1,17 @@
 import { FolderSearch, Trash2 } from 'lucide-react';
 import { desktop } from '../../utils/files.js';
 import { timeAgo } from '../../utils/format.js';
+import PosterArt from '../common/PosterArt.jsx';
 
-function lights({ colors, font } = {}) {
-  if (!colors) return undefined;
-  return {
-    '--poster-back': colors.bgVoid,
-    '--poster-mid': colors.bgRaised,
-    '--poster-light': colors.accentPrimary,
-    '--poster-side': colors.accentSecondary,
-    '--poster-text': colors.textPrimary,
-    '--poster-font': font,
-  };
-}
-
-/** A quiz as a show poster, lit in its own colours. */
+/** A quiz in the list: its poster, its name and when it was last open. */
 export default function Poster({ entry, busy, onOpen, onRemove }) {
   const { cover, file, unsaved, savedAt, openedAt } = entry;
   const name = entry.name || 'Untitled quiz';
   const when = openedAt ? timeAgo(openedAt) : 'On this computer';
   return (
-    <li className="poster" style={lights(cover)}>
+    <li className="poster">
       <button type="button" className="poster-open" onClick={onOpen}>
-        <span className="poster-art" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          {cover?.logo && <img src={cover.logo} alt="" />}
-          <span className={name.length > 22 ? 'is-long' : ''}>{name}</span>
-        </span>
+        <PosterArt name={name} cover={cover} />
         <strong>{busy ? 'Opening…' : name}</strong>
         <span>
           {unsaved || !savedAt ? <em>Not saved</em> : when}

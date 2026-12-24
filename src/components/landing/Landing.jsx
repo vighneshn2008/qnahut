@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Button from '../common/Button.jsx';
 import { Pop, PopTitle } from '../common/Pop.jsx';
+import SoundButton from '../common/SoundButton.jsx';
+import { hush, switchSound, wakeSound } from '../../utils/sound.js';
+import LoadingTape from './LoadingTape.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
+import { playAskedSound, playStageSound } from './stageSounds.js';
 import { placeIn } from './story.js';
 import StudioStage from './StudioStage.jsx';
 import ThemeSwatches from './ThemeSwatches.jsx';
@@ -27,10 +31,15 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
   const pageRef = useRef(null);
   const studioRef = useRef(null);
   const [introPlaying, setIntroPlaying] = useState(wantsIntro);
+  const [isLoading, setLoading] = useState(introPlaying);
+  const [isLoud, setLoud] = useState(true);
   const [caption, setCaption] = useState('');
   const [slide, setSlide] = useState(0);
   const introRef = useRef(introPlaying);
   introRef.current = introPlaying;
+  // The whole intro can be heard, up to the points at its end. After it only what the
+  // visitor does makes a sound.
+  const isHeardRef = useRef(introPlaying);
 
   const endIntro = useCallback(() => {
     try {
@@ -58,16 +67,33 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
     [endIntro],
   );
 
+  const handleMoment = useCallback((moment, detail) => {
+    if (moment === 'flicker') setLoading(false);
+    if (isHeardRef.current) playStageSound(moment, detail);
+    else playAskedSound(moment, detail);
+    if (moment === 'correct') isHeardRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (!introPlaying) return undefined;
+    wakeSound(true);
+    switchSound(isLoud);
+    return () => switchSound(true);
+  }, [introPlaying, isLoud]);
+
+  const skipIntro = useCallback(() => {
+    isHeardRef.current = false;
+    hush();
+    studioRef.current?.skipIntro();
+    endIntro();
+  }, [endIntro]);
+
   // The page must never stay hidden, even if the 3D is slow or paused.
   useEffect(() => {
     if (!introPlaying) return undefined;
-    const timeout = window.setTimeout(endIntro, 45000);
+    const timeout = window.setTimeout(endIntro, 60000);
     function handleKey(event) {
       if (event.key === 'Escape') skipIntro();
-    }
-    function skipIntro() {
-      studioRef.current?.skipIntro();
-      endIntro();
     }
     window.addEventListener('keydown', handleKey);
     document.documentElement.classList.add('intro-playing');
@@ -76,7 +102,7 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
       window.removeEventListener('keydown', handleKey);
       document.documentElement.classList.remove('intro-playing');
     };
-  }, [introPlaying, endIntro]);
+  }, [introPlaying, endIntro, skipIntro]);
 
   // Scrolling flies the camera from one part of the set to the next. It waits
   // at each part for as long as that section's copy stays pinned.
@@ -137,18 +163,22 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
   function replayIntro() {
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (!studioRef.current) return;
+    isHeardRef.current = true;
     setIntroPlaying(true);
     studioRef.current.playIntro({ onPress: endIntro, onCaption: setCaption });
   }
 
-  function skipIntro() {
-    studioRef.current?.skipIntro();
-    endIntro();
-  }
-
   return (
-    <main ref={pageRef} className={`landing ${introPlaying ? 'is-intro' : ''}`}>
-      <StudioStage theme={theme} onReady={handleStudio} />
+    <main
+      ref={pageRef}
+      className={`landing ${introPlaying ? 'is-intro' : ''} ${introPlaying && caption ? 'has-caption' : ''}`}
+    >
+      <StudioStage theme={theme} onReady={handleStudio} onMoment={handleMoment} />
+      {introPlaying && isLoading && (
+        <div className="landing-loading">
+          <LoadingTape />
+        </div>
+      )}
 
       <section className="landing-set landing-hero" data-set>
         <div className="landing-view">
@@ -237,9 +267,12 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
         </PopTitle>
       )}
       {introPlaying && (
-        <button type="button" className="landing-skip" onClick={skipIntro}>
-          Skip intro
-        </button>
+        <div className="landing-skip">
+          <SoundButton isOn={isLoud} onChange={setLoud} />
+          <button type="button" onClick={skipIntro}>
+            Skip intro
+          </button>
+        </div>
       )}
     </main>
   );

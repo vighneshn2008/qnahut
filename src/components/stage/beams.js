@@ -195,13 +195,21 @@ export function createBeams({ scene, track, palette, mats, still }) {
     /**
      * Swings the lights onto `target` with this much `power`, or lets them rest.
      * `rest` is how much of their light is left then, `strength` how bright the
-     * pool where they meet is. `each` works them one by one instead: `{ at, level }`
-     * for every lamp, taken over at once.
+     * pool where they meet is, `tint` a colour of their own. `each` works them one by
+     * one instead: `{ at, level }` for every lamp, taken over at once.
      */
     update(
       delta,
       camera,
-      { target = null, power = 1, rest = 0, strength = 260, spread = 1.7, each = null } = {},
+      {
+        target = null,
+        power = 1,
+        rest = 0,
+        strength = 260,
+        spread = 1.7,
+        tint = null,
+        each = null,
+      } = {},
     ) {
       clock.value += delta;
       let brightest = 0;
@@ -216,6 +224,7 @@ export function createBeams({ scene, track, palette, mats, still }) {
         const seenLevel = mood === 'off' ? 0 : item.level;
         item.tint.copy(palette.text).lerp(palette.primary, 0.22);
         if (mood === 'theme') item.tint.copy(palette[i === 1 ? 'primary' : 'secondary']);
+        if (tint) item.tint.copy(tint);
         if (own) goal.set(own.at.x, own.at.y, own.at.z);
         else if (target) goal.set(target.x, target.y ?? 1.7, target.z);
         else {

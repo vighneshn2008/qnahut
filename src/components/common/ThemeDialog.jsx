@@ -1,7 +1,24 @@
 import { useRef, useState } from 'react';
-import { Copy, Download, Play, Undo2, Upload, X } from 'lucide-react';
+import {
+  CloudFog,
+  Copy,
+  Download,
+  Flame,
+  LampCeiling,
+  PartyPopper,
+  Play,
+  Rocket,
+  Sparkles,
+  Sun,
+  Target,
+  Undo2,
+  Upload,
+  Vibrate,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
-import { EFFECT_OPTIONS, FONT_SETS, THEME_PRESETS } from '../../data/defaultTheme.js';
+import { EFFECT_OPTIONS, FONT_SETS, SHOW_EFFECTS, THEME_PRESETS } from '../../data/defaultTheme.js';
 import { contrast, mix, readableOn, readingProblems, shadesOf } from '../../utils/colour.js';
 import {
   applyPreset,
@@ -11,9 +28,11 @@ import {
   themeToCssVars,
 } from '../../utils/theme.js';
 import { createQuestion } from '../../utils/quizFactory.js';
-import { playBuzz } from '../../utils/sound.js';
+import { playBuzz, playSound } from '../../utils/sound.js';
 import Slide from '../builder/Slide.jsx';
+import PressEffects from '../team/PressEffects.jsx';
 import Button from './Button.jsx';
+import Buzzer from './Buzzer.jsx';
 import { readFileAsDataUrl } from './MediaUpload.jsx';
 import Modal from './Modal.jsx';
 
@@ -41,15 +60,45 @@ const EFFECTS = [
   ['motion', 'Movement'],
 ];
 
+const EFFECT_ICONS = {
+  fire: Flame,
+  sparks: Sparkles,
+  smoke: CloudFog,
+  fireworks: Rocket,
+  lightning: Zap,
+  confetti: PartyPopper,
+  flashes: Sun,
+  ripples: Target,
+  spotlights: LampCeiling,
+  shake: Vibrate,
+};
+
 /** Everything about the look, beside a small copy of the show. Changes apply at once. */
 export default function ThemeDialog({ onClose }) {
   const { theme, setTheme } = useTheme();
   const [before] = useState(theme);
+  const buzzerRef = useRef(null);
+  const pressRef = useRef(null);
   const { colors, effects } = theme;
   const problems = readingProblems(colors);
   const changed = JSON.stringify(before) !== JSON.stringify(theme);
 
   const patch = (fields) => setTheme({ ...theme, ...fields });
+  const setEffects = (fields) => patch({ effects: { ...effects, ...fields } });
+  const areAllOn = SHOW_EFFECTS.every(([name]) => effects[name]);
+
+  /** Whatever is switched on shows itself, on the buzzer of the preview. */
+  function switchEffect(name, isOn) {
+    setEffects({ [name]: isOn });
+    // The switch has to be on before anything can go off.
+    if (isOn && buzzerRef.current?.offsetParent)
+      requestAnimationFrame(() => pressRef.current?.show(name, buzzerRef.current));
+  }
+
+  function pressPreview() {
+    playSound('press');
+    pressRef.current?.strike(buzzerRef.current);
+  }
 
   /** A changed look is no longer the ready-made one it started from. */
   function setColors(fields) {
@@ -150,6 +199,41 @@ export default function ThemeDialog({ onClose }) {
             </div>
           </Section>
 
+          <Section
+            title="Effects"
+            action={
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  setEffects(Object.fromEntries(SHOW_EFFECTS.map(([name]) => [name, !areAllOn])))
+                }
+              >
+                {areAllOn ? 'Turn all off' : 'Turn all on'}
+              </Button>
+            }
+          >
+            <div className="switch-grid">
+              {SHOW_EFFECTS.map(([name, label]) => {
+                const Icon = EFFECT_ICONS[name];
+                return (
+                  <label key={name} className="switch">
+                    <Icon size={20} aria-hidden="true" />
+                    {label}
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={effects[name]}
+                      onChange={({ target }) => switchEffect(name, target.checked)}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            {effects.motion === 'calm' && (
+              <p className="label">Movement is set to Calm, so none of these show now.</p>
+            )}
+          </Section>
+
           <Section title="Shape and movement">
             <label className="theme-range">
               <span className="label">Corners</span>
@@ -171,7 +255,7 @@ export default function ThemeDialog({ onClose }) {
                       type="button"
                       className="choice"
                       aria-pressed={effects[key] === value}
-                      onClick={() => patch({ effects: { ...effects, [key]: value } })}
+                      onClick={() => setEffects({ [key]: value })}
                     >
                       {name}
                     </button>
@@ -214,9 +298,15 @@ export default function ThemeDialog({ onClose }) {
             <Slide item={SAMPLE} number={1} />
           </div>
           <div className="theme-preview-row">
-            <div className="buzzer" style={{ '--size': '118px' }} aria-hidden="true">
-              <span className="buzzer-cap">BUZZ</span>
-            </div>
+            <Buzzer
+              ref={buzzerRef}
+              type="button"
+              state="ready"
+              text="Try it"
+              aria-label="Try the effects"
+              style={{ '--size': '118px' }}
+              onClick={pressPreview}
+            />
             <ul className="theme-preview-scores">
               <li>
                 <strong>Team 1</strong> <span>40</span>
@@ -233,16 +323,18 @@ export default function ThemeDialog({ onClose }) {
             Done
           </Button>
         </aside>
+        <PressEffects effectsRef={pressRef} />
       </div>
     </Modal>
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, action, children }) {
   return (
     <section>
       <header>
         <h3>{title}</h3>
+        {action}
       </header>
       {children}
     </section>
@@ -313,7 +405,7 @@ Answer with only a JSON object in exactly this shape:
 
 ${JSON.stringify({ name: 'Theme name', ...shape }, null, 2)}
 
-Colours must be #RRGGBB. Use a dark background, text that is easy to read on it, and one strong main colour (accentPrimary). bgPanel, bgRaised and border are lighter steps of bgVoid. accentSuccess means a right answer. Leave backgroundImage empty.`;
+Colours must be #RRGGBB. Use a dark background, text that is easy to read on it, and one strong main colour (accentPrimary). bgPanel, bgRaised and border are lighter steps of bgVoid. accentSuccess means a right answer. Leave backgroundImage empty. The effects from fire to shake are true or false: switch off what does not suit the topic.`;
 }
 
 /** Saving, opening and describing a theme. Kept closed: most people never need it. */

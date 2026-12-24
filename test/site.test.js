@@ -47,16 +47,17 @@ test('every link inside the guides leads somewhere', () => {
   assert.equal(guideLink('themes.md#colours'), 'themes.html#colours');
 });
 
-test('the theme in the theme guide works as it is written', () => {
-  const [, json] = /```json\n([\s\S]+?)```/.exec(doc('themes.md'));
-  const theme = JSON.parse(json);
-  const { effects, ...rest } = mergeTheme(theme);
-  assert.deepEqual(
-    { ...rest, effects: { ...effects, surface: undefined } },
-    {
-      ...theme,
-      effects: { ...theme.effects, surface: undefined },
-    },
-  );
-  assert.deepEqual(readingProblems(theme.colors), []);
+test('every theme in the theme guide works as it is written', () => {
+  const themes = [...doc('themes.md').matchAll(/```json\n([\s\S]+?)```/g)];
+  assert.ok(themes.length > 4);
+  for (const [, json] of themes) {
+    const theme = JSON.parse(json);
+    const merged = mergeTheme(theme);
+    // What it leaves out is filled in. What it says stays as it is.
+    for (const [part, value] of Object.entries(theme)) {
+      const whole = typeof value === 'object' ? { ...merged[part], ...value } : value;
+      assert.deepEqual(merged[part], whole, `${theme.name}: ${part}`);
+    }
+    assert.deepEqual(readingProblems(merged.colors), [], theme.name);
+  }
 });

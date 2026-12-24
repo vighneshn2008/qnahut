@@ -6,10 +6,12 @@ import {
   readDeepLink,
   readLinkCode,
 } from '../../utils/sync.js';
+import { playSound, wakeSound } from '../../utils/sound.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import Button from '../common/Button.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
+import PhonePage from '../team/PhonePage.jsx';
 
 export default function Join() {
   const { enterRole, joinAsTeam } = useQuiz();
@@ -50,10 +52,12 @@ export default function Join() {
 
   async function handleSubmit(event) {
     event?.preventDefault();
+    wakeSound();
     setError('');
     setBusy(true);
     try {
       joinAsTeam(await joinQuiz(quizId, code));
+      playSound('join');
       setView(VIEWS.TEAM);
     } catch (joinError) {
       stage?.sigh('guest');
@@ -63,8 +67,9 @@ export default function Join() {
   }
 
   return (
-    <main className="phone">
-      <TeamStage teams={guests} view="solo" className="phone-stage" onStage={setStage} />
+    <PhonePage
+      set={<TeamStage teams={guests} view="solo" className="phone-stage" onStage={setStage} />}
+    >
       <form onSubmit={handleSubmit} className="phone-form">
         <h1>Take your seat</h1>
         <label className="label" htmlFor="team-identifier">
@@ -89,6 +94,6 @@ export default function Join() {
           {busy ? 'Joining…' : 'Join'}
         </Button>
       </form>
-    </main>
+    </PhonePage>
   );
 }

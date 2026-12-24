@@ -16,6 +16,13 @@ export function canPass(quiz) {
 
 export const isOut = (quiz, teamId) => quiz.passed?.out.includes(teamId) === true;
 
+/** The team everybody is waiting for. While all of them type or pounce, there is none. */
+export function answeringTeam(quiz) {
+  const { requireTextAnswer, allowMultipleBuzzes } = modesOf(quiz);
+  if (requireTextAnswer && allowMultipleBuzzes) return undefined;
+  return quiz.buzzer?.order[0]?.teamId;
+}
+
 /** Whether the team answering now was handed the question instead of buzzing for it. */
 export function wasPassedOn(quiz) {
   const first = quiz.buzzer?.order[0];

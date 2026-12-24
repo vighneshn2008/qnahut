@@ -51,7 +51,7 @@ function BigScreen() {
       <strong className="big-code">
         {screenCode.slice(0, 3)} {screenCode.slice(3)}
       </strong>
-      <p className="screen-state" role="status">
+      <p className={`screen-state on-air ${watchers.screens > 0 ? 'is-on' : ''}`} role="status">
         {watchers.screens > 0 ? `${plural(watchers.screens, 'screen')} on` : 'No screen open yet'}
       </p>
     </section>
@@ -91,7 +91,7 @@ function PhoneRemote() {
       <p>
         Scan, or open <strong>{bare(link)}</strong>. It asks for your host password.
       </p>
-      <p className="screen-state" role="status">
+      <p className={`screen-state on-air ${watchers.remotes > 0 ? 'is-on' : ''}`} role="status">
         {watchers.remotes > 0 ? `${plural(watchers.remotes, 'phone')} connected` : 'No phone yet'}
       </p>
       <div className="row gap-sm wrap">

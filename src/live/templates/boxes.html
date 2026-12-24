@@ -2,6 +2,7 @@
   .boxes {
     display: grid;
     grid-template-columns: repeat(var(--columns), 1fr);
+    grid-auto-rows: minmax(0, 1fr);
     gap: 3cqh 1.6cqw;
     width: 88cqw;
     height: 72cqh;
@@ -16,6 +17,9 @@
     font-size: min(4cqw, calc(34cqh / var(--rows)));
     font-weight: 700;
     transition: background 0.4s;
+  }
+  .box.wordy {
+    font-size: min(2.3cqw, calc(20cqh / var(--rows)));
   }
   .box.open {
     background: var(--accent);
@@ -54,6 +58,7 @@
     boxes.forEach(({ box, said }, i) => {
       const isOpen = open.includes(i);
       box.classList.toggle('open', isOpen);
+      box.classList.toggle('wordy', isOpen && label(items[i]).length > 8);
       box.classList.toggle('bad', isOpen && worth(items[i]) < 0);
       say(said, isOpen ? label(items[i]) : `${i + 1}`);
     });

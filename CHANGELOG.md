@@ -2,6 +2,25 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.2.2] - 2026-12-24
+
+### Changed
+
+- The Great India Quiz, the demo, uses what is new: pictures and puzzles that fill the whole
+  big screen, a round without buzzers in which the teams take turns, a stage of its own and
+  a last question that every team answers in writing.
+- The buzzer is round in every ready-made look, and in the demo. The other shapes are still
+  there under Theme.
+- The question of "Closest wins" is as big as any other.
+- New pictures on the website and in the README.
+
+### Fixed
+
+- When every team writes an answer, the big screen doesn't announce the first one as if it
+  had won a buzz. The question stays where everyone can read it.
+- Pictures behind tiles and pictures that zoom out are shown whole, without dark edges.
+- A long text in "Pick a box" doesn't squeeze the other boxes.
+
 ## [2.2.1] - 2026-12-24
 
 ### Added

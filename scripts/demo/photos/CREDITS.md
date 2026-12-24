@@ -2,8 +2,9 @@
 
 These photos belong to the people who took them. They are shared under the Creative
 Commons licences below, not under QNAHUT's own MIT licence. Each was made smaller,
-and the ones marked with a star were also cropped. The palace was made darker and given a plum sky. The film
-`lamps.webm` is made from the two photos of Diwali lamps.
+and the ones marked with a star were also cropped. The palace was made darker and given a plum sky, and
+the umbrella was coloured blue. The film `lamps.webm` is made from the two photos of
+Diwali lamps.
 
 | Photo                                                                                                                      | By                       | Licence                                                   |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------- |

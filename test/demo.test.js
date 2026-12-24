@@ -7,6 +7,7 @@ import { PRESETS } from '../src/live/presets.js';
 import { readingProblems } from '../src/utils/colour.js';
 import { importQuizPackage } from '../src/utils/quizPackage.js';
 import { ITEM_TYPES, membersOf } from '../src/utils/quizFactory.js';
+import { DEFAULT_EFFECTS, EFFECT_OPTIONS } from '../src/data/defaultTheme.js';
 
 const demo = createIndiaQuiz();
 
@@ -28,6 +29,23 @@ test('the demo uses every kind of question, slide and game', () => {
       mode,
     );
   }
+  for (const mode of ['buzzer', 'projectorTeams', 'projectorTimer']) {
+    assert.ok(
+      demo.questions.some(({ modes }) => modes?.[mode] === false),
+      mode,
+    );
+  }
+});
+
+test('the demo gives 30 seconds for each question, and its stage is one of its own', () => {
+  for (const { isSlide, timer, text } of demo.questions)
+    if (!isSlide) assert.equal(timer, 30, text);
+  const usual = Object.entries(DEFAULT_EFFECTS).filter(([name]) => name in EFFECT_OPTIONS);
+  assert.deepEqual(
+    usual.filter(([name, value]) => INDIA_THEME.effects[name] === value).map(([name]) => name),
+    // The buzzer stays round.
+    ['buzzer', 'motion', 'sounds'],
+  );
 });
 
 test('every demo question is finished and its theme can be read', () => {

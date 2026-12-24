@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
+import { hasPounced, modesOf } from '../../../server/buzzer.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { usesFrame } from '../../live/frameDocument.js';
 import { liveOf, soundOf } from '../../state/live.js';
-import { wasPassedOn } from '../../state/passing.js';
+import { answeringTeam, wasPassedOn } from '../../state/passing.js';
 import { playBuzz, playSound } from '../../utils/sound.js';
 import { serverNow } from '../../utils/sync.js';
 
@@ -32,8 +32,8 @@ export function useBuzzMoment(quiz) {
   const [team, setTeam] = useState(null);
   const seenRef = useRef(null);
   const sound = theme.buzzerSoundDataUrl;
-  // A pounce is only listed beside the question, so everyone can keep reading.
-  const first = isPouncing(quiz) ? null : quiz.buzzer?.order[0];
+  // While all of them write or pounce nobody is first, and everyone keeps reading.
+  const first = answeringTeam(quiz) ? quiz.buzzer.order[0] : null;
   const buzzKey = first ? `${quiz.buzzerEpoch}:${first.teamId}:${first.time}` : '';
   const quizRef = useRef(quiz);
   quizRef.current = quiz;

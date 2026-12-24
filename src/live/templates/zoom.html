@@ -29,10 +29,14 @@
   const ZOOM = [14, 8, 4.5, 2.2, 1];
   const { image, spot = { x: 50, y: 50 } } = qnahut.data;
   const picture = document.getElementById('picture');
+  const frame = document.getElementById('window');
   const place = `${spot.x}% ${spot.y}%`;
   picture.style.transformOrigin = place;
   picture.style.transform = `scale(${ZOOM[0]})`;
-  if (image) picture.src = image;
+  if (image) {
+    picture.src = image;
+    shapeLike(frame, image);
+  }
 
   qnahut.setup({
     steps: ZOOM.length,
@@ -47,7 +51,7 @@
     picture.style.transform = `scale(${zoom})`;
     // The same place in the picture and in its window, however much is cut off.
     picture.style.objectPosition = zoom === 1 ? '' : place;
-    document.getElementById('window').classList.toggle('whole', zoom === 1);
+    frame.classList.toggle('whole', zoom === 1);
     const title = document.getElementById('title');
     say(title, revealed ? question.answer : question.text, revealed ? 'answer' : '');
   });

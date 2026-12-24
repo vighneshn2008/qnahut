@@ -34,16 +34,24 @@ function game(preset, data, fields = {}) {
 
 const NO_PENALTY = { pointsWrong: 0, allowPartial: false };
 
-// A wrong answer isn't the end of the question. See "After a wrong answer" in the builder.
-const REST_CAN_BUZZ = { modes: { passOn: 'open', passPoints: 5 } };
-const NEXT_TEAM = { modes: { passOn: 'next', passPoints: 5 } };
-// Sure teams type a secret answer first. After that it goes round the others.
-const POUNCE = {
-  modes: { pounce: true, pounceRight: 20, pounceWrong: -10, buzzer: false, passOn: 'next' },
-};
-const EVERYONE_TYPES = { modes: { requireTextAnswer: true, allowMultipleBuzzes: true } };
+// How teams answer, and what the big screen shows. All of it can be set beside a question.
+/** The tables make room, and the question fills the whole screen. */
+const FULL_SCREEN = { projectorTeams: false };
+/** A wrong answer isn't the end of the question. */
+const REST_CAN_BUZZ = { passOn: 'open', passPoints: 5 };
+/** No buzzers: one team after another. */
+const TAKE_TURNS = { buzzer: false, passOn: 'next', passPoints: 5 };
+/** Sure teams type a secret answer first. After that it goes round the others. */
+const POUNCE = { pounce: true, pounceRight: 20, pounceWrong: -10, buzzer: false, passOn: 'next' };
+const EVERYONE_TYPES = { requireTextAnswer: true, allowMultipleBuzzes: true };
 
-const SNACK_HTML = `<h2>Which street snack is this?</h2>
+const SNACK_HTML = `<style>
+  h2 { font-size: 2.8rem }
+  p { font-size: 2.1rem }
+  h1 { font-size: 5rem }
+</style>
+
+<h2>Which street snack is this?</h2>
 
 <p data-step="1" data-points="30">You eat it whole, or it ends up on your shirt</p>
 <p data-step="2" data-points="20">Kolkata calls it phuchka</p>
@@ -51,7 +59,12 @@ const SNACK_HTML = `<h2>Which street snack is this?</h2>
 
 <h1 data-answer>Pani puri</h1>`;
 
-const CITY_HTML = `<h2>Name the city of lakes</h2>
+const CITY_HTML = `<style>
+  h2 { font-size: 2.8rem }
+  h1 { font-size: 5rem }
+</style>
+
+<h2>Name the city of lakes</h2>
 <h1 id="word"></h1>
 
 <script>
@@ -87,17 +100,17 @@ const ROUNDS = [
   },
   {
     name: 'Look closely',
-    body: 'Pictures and films. If a team gets it wrong, the others can buzz for 5.',
+    body: 'Pictures and films on the whole screen.\nIf a team gets it wrong, the others can buzz for 5.',
+    rules: { ...FULL_SCREEN, ...REST_CAN_BUZZ },
     items: [
       {
-        ...REST_CAN_BUZZ,
         type: 'image',
         text: 'Which monument is this, and which city is it in?',
         mediaData: PICTURES.taj,
         answer: 'The Taj Mahal, Agra',
       },
       {
-        modes: { ...REST_CAN_BUZZ.modes, hideQuestionAfterBuzz: true },
+        modes: { hideQuestionAfterBuzz: true },
         type: 'image',
         text: 'This stone wheel belongs to a temple built like a chariot. Where is it?',
         mediaData: PICTURES.wheel,
@@ -105,7 +118,6 @@ const ROUNDS = [
         allowPartial: false,
       },
       {
-        ...REST_CAN_BUZZ,
         type: 'image-only',
         text: 'Name this monument',
         mediaData: PICTURES.charminar,
@@ -113,7 +125,6 @@ const ROUNDS = [
         answer: 'Charminar, Hyderabad',
       },
       {
-        ...REST_CAN_BUZZ,
         type: 'video',
         text: 'How many spokes does the Ashoka Chakra have?',
         mediaData: video('chakra'),
@@ -122,7 +133,7 @@ const ROUNDS = [
         hideAfterTimer: true,
       },
       {
-        ...REST_CAN_BUZZ,
+        modes: { projectorTimer: false },
         type: 'video-only',
         text: 'Which festival is this?',
         mediaData: video('lamps'),
@@ -152,7 +163,11 @@ const ROUNDS = [
           ),
           drop: 10,
         },
-        { answer: 'They are on the backs of Indian banknotes', pointsCorrect: 50 },
+        {
+          answer: 'They are on the backs of Indian banknotes',
+          pointsCorrect: 50,
+          modes: FULL_SCREEN,
+        },
       ),
       game(
         'connect',
@@ -168,6 +183,7 @@ const ROUNDS = [
         {
           text: 'Which game, first played in India, connects these?',
           answer: 'Chess. They were the pieces of its ancestor, chaturanga',
+          modes: FULL_SCREEN,
         },
       ),
       game(
@@ -209,6 +225,7 @@ const ROUNDS = [
         text: 'Which street snack is this?',
         htmlContent: SNACK_HTML,
         answer: 'Pani puri',
+        modes: FULL_SCREEN,
         pointsCorrect: 30,
         allowPartial: false,
       },
@@ -217,6 +234,7 @@ const ROUNDS = [
         text: 'Name the city of lakes',
         htmlContent: CITY_HTML,
         answer: 'Udaipur',
+        modes: FULL_SCREEN,
         pointsCorrect: 40,
         allowPartial: false,
       },
@@ -225,6 +243,7 @@ const ROUNDS = [
   {
     name: 'Bit by bit',
     body: 'Pictures that hide something. The sooner you know, the more it is worth.',
+    rules: FULL_SCREEN,
     items: [
       game(
         'zoom',
@@ -255,41 +274,49 @@ const ROUNDS = [
   },
   {
     name: 'Then and now',
-    body: 'Wrong answers cost 5, and the question passes to the next team.',
+    body: 'No buzzers. The teams take turns, and what one can’t answer goes to the next for 5.',
+    rules: TAKE_TURNS,
     items: [
       game(
         'order',
         { items: words('Ashoka', 'Akbar', 'Shivaji', 'Rani Lakshmibai', 'Mahatma Gandhi') },
-        { text: 'Who was born first? Earliest to latest', pointsCorrect: 20 },
+        {
+          text: 'Who was born first? Earliest to latest',
+          pointsCorrect: 20,
+          pointsWrong: 0,
+          modes: FULL_SCREEN,
+        },
       ),
       {
-        ...NEXT_TEAM,
         text: 'Name the two great epics of ancient India',
         answer: 'The Ramayana and the Mahabharata',
+        pointsWrong: 0,
       },
       {
-        ...NEXT_TEAM,
         text: 'Who chaired the committee that drafted the Constitution?',
         answer: 'B. R. Ambedkar',
-        allowPartial: false,
+        ...NO_PENALTY,
       },
       {
-        ...NEXT_TEAM,
         text: 'Who was the first Indian in space?',
         answer: 'Rakesh Sharma',
         showAnswer: 'on-timer-end',
-        allowPartial: false,
+        ...NO_PENALTY,
       },
       {
-        ...NEXT_TEAM,
         text: 'Who captained India to the 1983 Cricket World Cup?',
         answer: 'Kapil Dev',
-        allowPartial: false,
+        ...NO_PENALTY,
       },
       game(
         'order',
         { items: words('Srinagar', 'Amritsar', 'Delhi', 'Bhopal', 'Hyderabad', 'Chennai') },
-        { text: 'Put these cities in order, north to south', pointsCorrect: 20 },
+        {
+          text: 'Put these cities in order, north to south',
+          pointsCorrect: 20,
+          pointsWrong: 0,
+          modes: FULL_SCREEN,
+        },
       ),
     ],
   },
@@ -314,9 +341,13 @@ const ROUNDS = [
             ['A simple dish of lentils', 'Dal'],
           ].map(([q, a]) => ({ q, a })),
         },
-        { text: 'A crossword you can eat' },
+        { text: 'A crossword you can eat', modes: FULL_SCREEN },
       ),
-      game('scramble', { word: 'Kerala', drop: 10 }, { text: 'Unscramble this state' }),
+      game(
+        'scramble',
+        { word: 'Kerala', drop: 10 },
+        { text: 'Unscramble this state', modes: FULL_SCREEN },
+      ),
       game(
         'match',
         {
@@ -325,16 +356,16 @@ Pongal = Tamil Nadu
 Durga Puja = West Bengal
 Hornbill Festival = Nagaland`),
         },
-        { text: 'Which state is each festival known from?' },
+        { text: 'Which state is each festival known from?', modes: FULL_SCREEN },
       ),
     ],
   },
   {
     name: 'Pounce',
-    body: 'Sure of it? Type your answer on your phone. Right is +20, wrong is -10.\nThen the question goes round the teams that waited.',
+    body: 'Sure of it? Type your answer on your phone. Right is +20, wrong is -10.\nThen the teams that waited get their chance.',
+    rules: POUNCE,
     items: [
       {
-        ...POUNCE,
         type: 'image',
         text: 'This stone chariot stands at Hampi. Which empire had its capital there?',
         mediaData: PICTURES.chariot,
@@ -342,13 +373,13 @@ Hornbill Festival = Nagaland`),
         allowPartial: false,
       },
       {
-        ...POUNCE,
         text: 'Which mission landed near the south pole of the Moon in August 2023?',
         answer: 'Chandrayaan-3',
         allowPartial: false,
       },
       {
-        ...POUNCE,
+        // After this pounce the others can buzz, instead of taking turns.
+        modes: { buzzer: true, passOn: 'open' },
         text: 'Which 1913 film was the first full-length feature made in India?',
         answer: 'Raja Harishchandra',
         allowPartial: false,
@@ -358,26 +389,23 @@ Hornbill Festival = Nagaland`),
   {
     name: 'Everyone writes',
     body: 'No race this time. Every team types an answer, and every right one counts.',
+    rules: EVERYONE_TYPES,
     items: [
       {
-        ...EVERYONE_TYPES,
         type: 'image',
         text: 'Name this palace, built with hundreds of small windows',
         mediaData: PICTURES.hawaMahal,
         answer: 'Hawa Mahal',
         ...NO_PENALTY,
       },
-      {
-        ...EVERYONE_TYPES,
-        text: 'How many states does India have?',
-        answer: '28',
-        ...NO_PENALTY,
-      },
+      { text: 'Which spice is called the queen of spices?', answer: 'Cardamom', ...NO_PENALTY },
+      { text: 'How many states does India have?', answer: '28', ...NO_PENALTY },
     ],
   },
   {
     name: 'Pick a square',
     body: 'Choose a topic and a number. The bigger the number, the harder it gets.',
+    rules: FULL_SCREEN,
     items: [
       game('grid', {
         columns: [
@@ -413,7 +441,7 @@ Who became India's first chess grandmaster? = Viswanathan Anand`,
     name: 'Party games',
     body: 'A wheel, a few boxes and some wild guesses.',
     items: [
-      game('wheel', { items: [] }, { text: 'Who picks the first box?' }),
+      game('wheel', { items: [] }, { text: 'Who picks the first box?', modes: FULL_SCREEN }),
       game('boxes', {
         items: words('10', '-10', 'Sing a film song!', '20', '-5', '30', 'Swap seats', '15'),
       }),
@@ -426,7 +454,7 @@ A bottle of water = 15
 A magazine = 10
 Bananas = 5`),
         },
-        { text: 'Name something people buy at a railway station' },
+        { text: 'Name something people buy at a railway station', modes: FULL_SCREEN },
       ),
       game(
         'closest',
@@ -463,14 +491,6 @@ Which dance is Gujarat known for at Navratri? = Garba
 Who founded the Maurya Empire? = Chandragupta Maurya
 Boats on Dal Lake? = Shikaras
 White Bengali sweet in syrup? = Rasgulla`,
-      `Capital of West Bengal? = Kolkata
-Which river does the Howrah Bridge cross? = Hooghly
-Which hill town has a famous toy train? = Darjeeling
-Who was called the Iron Man of India? = Sardar Patel
-Which state is Bihu from? = Assam
-Which festival lasts nine nights? = Navratri
-Which state has the Ajanta Caves? = Maharashtra
-National flower? = Lotus`,
     ].map((text, i) =>
       game('rapid', { items: pairs(text) }, { text: `Rapid fire ${i + 1}`, timer: 30 }),
     ),
@@ -482,7 +502,7 @@ const TEAMS = [
     name: 'Night Owls',
     photo: PICTURES.owl,
     about:
-      'Three friends who started quizzing in a hostel corridor at two in the morning.\n\nStrong on history. Weak before breakfast.',
+      'Two friends who started quizzing in a hostel corridor at two in the morning.\n\nStrong on history. Weak before breakfast.',
   },
   {
     name: 'Monsoon Crew',
@@ -495,12 +515,14 @@ const TEAMS = [
     name: 'Chai Break',
     members: ['man', 'woman'],
     photo: PICTURES.tea,
-    about: 'Four colleagues, one flask.\n\nThey promise to discuss every answer, and never do.',
+    about: 'Two colleagues, one flask.\n\nThey promise to discuss every answer, and never do.',
   },
-  // Left without an About text, so the demo shows both kinds of intro.
 ];
 
-/** Mysore Palace with its lights on: gold against a deep plum night. */
+/**
+ * Mysore Palace with its lights on: gold against a deep plum night, on a checkerboard of
+ * marble. Without the picture, the stars come out behind the stage.
+ */
 export const INDIA_THEME = mergeTheme({
   ...DEFAULT_THEME,
   name: 'Palace Night',
@@ -518,9 +540,13 @@ export const INDIA_THEME = mergeTheme({
   radius: '22px',
   backgroundImage: PICTURES.background,
   effects: {
-    background: 'curtain',
-    surface: 'glass',
-    entrance: 'zoom',
+    background: 'stars',
+    floor: 'checker',
+    lights: 'gold',
+    frame: 'double',
+    paper: 'gold',
+    surface: 'lit',
+    entrance: 'unfold',
     buzzer: 'dome',
     motion: 'full',
     glow: 80,
@@ -534,8 +560,13 @@ export function createIndiaQuiz() {
       body: 'Eleven rounds, three teams.\nBuzz when you know it. The first buzz answers.',
     }),
   ];
-  ROUNDS.forEach(({ name, body, items }, i) => {
+  ROUNDS.forEach(({ name, body, rules, items }, i) => {
     const place = { round: i + 1, roundName: name };
+    const withRules = ({ modes, ...item }) => ({
+      ...item,
+      ...place,
+      ...((rules || modes) && { modes: { ...rules, ...modes } }),
+    });
     if (name === 'Then and now') {
       questions.push(
         createSlide('image-slide', {
@@ -547,13 +578,15 @@ export function createIndiaQuiz() {
       );
     }
     questions.push(createSlide('round-header', { text: name, body, ...place }));
-    questions.push(...items.map((item) => createQuestion({ ...item, ...place })));
+    questions.push(...items.map((item) => createQuestion(withRules(item))));
   });
   questions.push(
     createQuestion({
       text: 'How tall is the Statue of Unity, in metres? The closest answer wins',
       answer: '182 metres',
       tiebreaker: true,
+      showAnswer: 'manual',
+      modes: EVERYONE_TYPES,
       round: ROUNDS.length,
       ...NO_PENALTY,
     }),

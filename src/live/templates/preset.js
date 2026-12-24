@@ -23,6 +23,15 @@ window.fallingPoints = (steps) =>
     Math.max(0, window.qnahut.question.points - i * (window.qnahut.data.drop || 0)),
   );
 
+/** Gives `element` the shape of a picture, so that it shows all of it and nothing beside it. */
+window.shapeLike = (element, url) => {
+  const picture = new Image();
+  picture.onload = () => {
+    element.style.aspectRatio = picture.naturalWidth / picture.naturalHeight;
+  };
+  picture.src = url;
+};
+
 window.button = (label, onClick, className = '') => {
   const element = window.h('button', className, label);
   element.type = 'button';

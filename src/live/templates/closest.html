@@ -4,6 +4,11 @@
     color: var(--accent);
     font-size: min(9cqw, 20cqh);
   }
+  /* Alone on the board, the question is as big as any other. */
+  .asking h2 {
+    max-width: 88cqw;
+    font-size: min(4.4cqw, 13cqh);
+  }
   .guesses {
     display: grid;
     gap: 1.4cqh;
@@ -23,7 +28,7 @@
     color: var(--void);
   }
 </style>
-<div class="stage">
+<div class="stage" id="stage">
   <h2 id="title"></h2>
   <h1 id="number"></h1>
   <div class="guesses" id="guesses"></div>
@@ -42,6 +47,7 @@
   qnahut.setup({ showsAnswer: true });
 
   qnahut.onChange(({ revealed, teams, answers, question }) => {
+    document.getElementById('stage').classList.toggle('asking', !revealed);
     say(document.getElementById('title'), question.text);
     say(document.getElementById('number'), revealed ? `${number} ${unit || ''}`.trim() : '?');
     const holder = document.getElementById('guesses');

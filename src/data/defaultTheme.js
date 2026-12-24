@@ -240,7 +240,6 @@ export const THEME_PRESETS = [
       paper: 'red',
       surface: 'raised',
       entrance: 'drop',
-      buzzer: 'alarm',
     },
   },
   {
@@ -264,7 +263,6 @@ export const THEME_PRESETS = [
       lights: 'theme',
       surface: 'raised',
       entrance: 'rise',
-      buzzer: 'jewel',
     },
   },
   {
@@ -289,7 +287,6 @@ export const THEME_PRESETS = [
       paper: 'gold',
       surface: 'solid',
       entrance: 'unfold',
-      buzzer: 'jewel',
     },
   },
   {

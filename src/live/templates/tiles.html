@@ -36,7 +36,10 @@
   const COUNT = 12;
   const order = mixedOrder(COUNT);
   const board = document.getElementById('board');
-  if (qnahut.data.image) board.style.backgroundImage = `url("${qnahut.data.image}")`;
+  if (qnahut.data.image) {
+    board.style.backgroundImage = `url("${qnahut.data.image}")`;
+    shapeLike(board, qnahut.data.image);
+  }
   const tiles = order.map((_, i) => {
     const tile = h('div', 'tile', `${i + 1}`);
     board.append(tile);

@@ -33,6 +33,11 @@ test('every ready-made look can be read', () => {
   }
 });
 
+test('the buzzer is round in every ready-made look', () => {
+  for (const { name, effects } of THEME_PRESETS)
+    assert.ok(['dome', 'ring', 'steel'].includes(effects.buzzer), name);
+});
+
 test('a team name can be read on the buzz colour of every look', () => {
   for (const { name, colors } of THEME_PRESETS) {
     const ink = inkOn(colors.accentSecondary, colors.bgVoid);

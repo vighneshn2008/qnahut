@@ -27,7 +27,7 @@ const PICTURES = [
   [
     'question',
     'A picture question on the projector',
-    'A picture question about a monument, with three teams at their desks below it',
+    'A picture question about a palace, with three teams at their desks below it',
   ],
   [
     'buzzed',

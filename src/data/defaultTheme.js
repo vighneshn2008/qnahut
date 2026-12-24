@@ -31,6 +31,20 @@ export const EFFECT_OPTIONS = {
   ],
 };
 
+/** What goes off on the stage and the phones. A theme can switch off each by itself. */
+export const SHOW_EFFECTS = [
+  ['fire', 'Fire'],
+  ['sparks', 'Pyro sparks'],
+  ['smoke', 'Smoke'],
+  ['fireworks', 'Fireworks'],
+  ['lightning', 'Lightning'],
+  ['confetti', 'Confetti'],
+  ['flashes', 'Flashes of light'],
+  ['ripples', 'Rings of light'],
+  ['spotlights', 'Moving spotlights'],
+  ['shake', 'Shaking'],
+];
+
 export const DEFAULT_EFFECTS = {
   background: 'curtain',
   surface: 'glass',
@@ -38,6 +52,7 @@ export const DEFAULT_EFFECTS = {
   buzzer: 'dome',
   motion: 'full',
   glow: 60,
+  ...Object.fromEntries(SHOW_EFFECTS.map(([name]) => [name, true])),
 };
 
 export const DEFAULT_THEME = {

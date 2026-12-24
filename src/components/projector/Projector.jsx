@@ -10,30 +10,25 @@ import {
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
-import { answersOf, currentPoints, liveOf, soundOf } from '../../state/live.js';
+import { answersOf, currentPoints, liveOf } from '../../state/live.js';
 import { wasPassedOn } from '../../state/passing.js';
 import { questionDuration, timerSecondsLeft } from '../../state/quizReducer.js';
-import { formatTime, ordinal } from '../../utils/format.js';
+import { formatTime, ordinal, signed } from '../../utils/format.js';
 import { serverNow } from '../../utils/sync.js';
-import {
-  playBuzz,
-  playCorrect,
-  playDrumRoll,
-  playFanfare,
-  playSting,
-  playWrong,
-} from '../../utils/sound.js';
+import { playSound, wakeSound } from '../../utils/sound.js';
+import BigWords from '../common/BigWords.jsx';
 import { BrandMark, PoweredBy } from '../common/Brand.jsx';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
 import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
+import { PILLAR_GROWS, pillarStarts, ROUND_LANDS } from '../stage/timing.js';
 import { webVideo } from '../../utils/webVideo.js';
 import { WebVideoPlayer } from '../common/WebVideo.jsx';
+import { useBuzzMoment, useOfflineNotice, useTimeUp, useVerdict } from './useMoments.js';
 
 /**
  * The big screen. The 3D set with every team is always there; each view writes on
@@ -43,7 +38,6 @@ import { WebVideoPlayer } from '../common/WebVideo.jsx';
 /** The running 3D set, or null until it runs and on a screen without 3D. */
 const StageContext = createContext(null);
 
-const BUZZ_MOMENT_MS = 2600;
 const INTRO_MS = 3600;
 /** A team with an About text stays longer, so the room can read it. */
 const introMs = (team) => INTRO_MS + (team.about ? 1500 + team.about.length * 45 : 0);
@@ -63,6 +57,9 @@ function resolveView(quiz) {
   return question.showAnswer === 'on-timer-end' && timeUp ? 'answer' : 'question';
 }
 
+/** Where a screen without 3D lists the teams and their scores. */
+const WITH_TEAMS = ['question', 'slide', 'answer', 'timer', 'lobby'];
+
 const SET_FOR_VIEW = {
   lobby: 'lobby',
   intro: 'intro',
@@ -72,52 +69,70 @@ const SET_FOR_VIEW = {
 
 export default function Projector() {
   const { quiz, ended } = useQuiz();
-  if (ended) {
-    return (
-      <div className="show show-plain">
-        <QuizEnded until={ended} />
-      </div>
-    );
-  }
-  if (!quiz) {
-    return (
-      <div className="show show-plain">
+  useEffect(() => wakeSound(true), []);
+
+  if (quiz && !ended) return <Show quiz={quiz} />;
+  return (
+    <div className="show show-plain">
+      <BrandMark />
+      {ended ? (
+        <QuizEnded until={ended} isScreen />
+      ) : (
         <p className="show-waiting">Waiting for the host…</p>
-      </div>
-    );
-  }
-  return <Show quiz={quiz} />;
+      )}
+    </div>
+  );
 }
 
 function Show({ quiz }) {
   const [stage, setStage] = useState(undefined);
   const [introId, setIntroId] = useState(null);
+  const heldRef = useRef(null);
   const announced = useBuzzMoment(quiz);
+  const verdict = useVerdict(quiz, stage);
   const offlineTeam = useOfflineNotice(quiz);
-  useScoreSound(quiz.scoreEvents, stage);
 
   const view = resolveView(quiz);
+  const isPlaying = view === 'question' || view === 'timer';
   const question = quiz.questions[quiz.currentQuestionIndex];
+  const isTimeUp = useTimeUp(quiz, stage, isPlaying) && !question?.hideAfterTimer;
   const framed = view === 'question' || view === 'answer' ? usesFrame(question) : false;
   // Some HTML questions reveal the answer on their own board.
   const drawsAnswer = framed && view === 'answer' && liveOf(quiz).showsAnswer;
+
+  // One team up close: the one that was right, or the one that has just buzzed.
+  const winner =
+    verdict?.kind === 'right' && verdict.isAlone && (isPlaying || view === 'buzzer')
+      ? quiz.teams.find((team) => team.id === verdict.teamId)
+      : null;
+  const closeUp = winner || (isPlaying ? announced : null);
+  usePausedVideo(heldRef, Boolean(closeUp));
+
   const isBoard = view === 'question' || view === 'slide' || drawsAnswer;
   const fillsScreen =
     isBoard &&
+    !closeUp &&
     (question.type === 'image-slide' ||
       (question.fullscreenMedia && !isHidden(quiz, question) && question.type !== 'text'));
   const isRound = view === 'slide' && question.type === 'round-header';
   const hasMedia = view === 'question' && MEDIA_TYPES.includes(question.type);
-  const share = view === 'lobby' ? 0.44 : hasMedia || question?.type === 'html' ? 0.31 : 0.42;
+  // A question can have the whole screen, without the teams at their tables.
+  const standsAlone =
+    ['question', 'answer', 'timer'].includes(view) && modesOf(quiz).projectorTeams === false;
+  // How much of the screen is for the tables.
+  let share = hasMedia || question?.type === 'html' ? 0.31 : 0.42;
+  if (view === 'lobby') share = 0.44;
+  if (standsAlone) share = 0.07;
 
   const firstBuzz = isPouncing(quiz) ? null : quiz.buzzer?.order[0]?.teamId;
   let focusId = null;
   if (view === 'intro') focusId = introId;
+  else if (closeUp) focusId = closeUp.id;
   else if (view === 'buzzer') focusId = firstBuzz || null;
-  else if (announced && (view === 'question' || view === 'timer')) focusId = announced.id;
 
   const hideScore = !modesOf(quiz).projectorLeaderboard && view !== 'leaderboard';
   const order = quiz.buzzer?.order;
+  const isPassedOn = wasPassedOn(quiz);
   const teams = useMemo(() => {
     const buzzed = new Set((order || []).map((entry) => entry.teamId));
     return quiz.teams.map((team, look) => ({
@@ -125,23 +140,16 @@ function Show({ quiz }) {
       look,
       hideScore,
       buzzed: buzzed.has(team.id),
+      isPassedOn,
     }));
-  }, [quiz.teams, order, hideScore]);
+  }, [quiz.teams, order, isPassedOn, hideScore]);
 
   const no3d = stage === null;
+  const standsBack = isTimeUp && !closeUp ? 'show-dimmed' : undefined;
   let content;
-  const buzzMoment = Boolean(focusId) && view !== 'intro' && view !== 'buzzer';
-  if (buzzMoment && !framed) {
-    content = <BuzzMoment team={announced} isPassedOn={wasPassedOn(quiz)} />;
-  } else if (framed && (view === 'question' || drawsAnswer)) {
-    // Kept in place behind a buzz, so its animations and sound don't start over.
+  if (view === 'question' || drawsAnswer) {
     content = (
-      <>
-        <div className={buzzMoment ? 'show-behind' : undefined}>
-          <QuestionView key={question.id} quiz={quiz} question={question} revealed={drawsAnswer} />
-        </div>
-        {buzzMoment && <BuzzMoment team={announced} isPassedOn={wasPassedOn(quiz)} />}
-      </>
+      <QuestionView key={question.id} quiz={quiz} question={question} revealed={drawsAnswer} />
     );
   } else {
     switch (view) {
@@ -169,25 +177,25 @@ function Show({ quiz }) {
       case 'answer':
         content = <AnswerView quiz={quiz} />;
         break;
-      case 'slide':
-        content = <SlideView key={question.id} question={question} />;
-        break;
       default:
-        content = <QuestionView key={question.id} quiz={quiz} question={question} />;
+        content = <SlideView key={question.id} quiz={quiz} question={question} />;
     }
   }
 
   return (
     <div
       data-view={view}
-      className={`show ${fillsScreen ? 'show-filled' : ''} ${no3d ? 'show-no3d' : ''} ${stage ? 'show-3d' : ''}`}
+      className={`show ${fillsScreen ? 'show-filled' : ''} ${standsAlone ? 'show-alone' : ''} ${no3d ? 'show-no3d' : ''} ${stage ? 'show-3d' : ''}`}
       style={{ '--share': share }}
     >
       <div className="show-shade" aria-hidden="true" />
       <TeamStage
         teams={teams}
         view={isRound ? 'round' : SET_FOR_VIEW[view] || 'play'}
+        act={isRound ? question.id : ''}
+        opening={isRound ? roundsSoFar(quiz) - 1 : 0}
         share={share}
+        tables={!standsAlone}
         focusId={focusId}
         paused={fillsScreen}
         onStage={setStage}
@@ -198,8 +206,27 @@ function Show({ quiz }) {
           <strong>{quiz.name}</strong>
         </header>
       )}
-      <StageContext.Provider value={stage || null}>{content}</StageContext.Provider>
-      {no3d && ['question', 'slide', 'answer', 'timer', 'lobby'].includes(view) && !fillsScreen && (
+      <StageContext.Provider value={stage || null}>
+        {/* It stays in place behind a close-up, so its animations and sound don't start over. */}
+        <div ref={heldRef} className={closeUp ? 'show-behind' : standsBack}>
+          {content}
+        </div>
+      </StageContext.Provider>
+      {closeUp && !winner && <BuzzMoment team={closeUp} isPassedOn={isPassedOn} />}
+      {winner && (
+        <RightMoment
+          team={winner}
+          points={hideScore ? 0 : verdict.delta}
+          isPartly={verdict.isPartly}
+        />
+      )}
+      {verdict?.kind === 'wrong' && !verdict.isQuick && <WrongStamp key={verdict.id} />}
+      {isTimeUp && (
+        <div className="show-stamp is-time" role="status">
+          <BigWords text="Time’s up!" />
+        </div>
+      )}
+      {no3d && !fillsScreen && !standsAlone && WITH_TEAMS.includes(view) && (
         <ul className="show-strip">
           {quiz.teams.map((team) => (
             <li key={team.id}>
@@ -214,91 +241,25 @@ function Show({ quiz }) {
           {offlineTeam} went offline
         </div>
       )}
-      {!fillsScreen && <PoweredBy className="show-powered" />}
-      <WindowButtons />
+      <footer className="show-corner">
+        {!fillsScreen && <PoweredBy />}
+        <WindowButtons />
+      </footer>
     </div>
   );
 }
 
 /* ---- Moments ---- */
 
-/** The team whose buzz is being announced, for a couple of seconds. */
-function useBuzzMoment(quiz) {
-  const { theme } = useTheme();
-  const [team, setTeam] = useState(null);
-  const seenRef = useRef(null);
-  const sound = theme.buzzerSoundDataUrl;
-  // A pounce is only listed beside the question, so everyone can keep reading.
-  const first = isPouncing(quiz) ? null : quiz.buzzer?.order[0];
-  const buzzKey = first ? `${quiz.buzzerEpoch}:${first.teamId}:${first.time}` : '';
-  const isPassedOnRef = useRef(false);
-  isPassedOnRef.current = wasPassedOn(quiz);
-  const teamsRef = useRef(quiz.teams);
-  teamsRef.current = quiz.teams;
-
+/** Videos wait while something else takes over the screen, and then play on. */
+function usePausedVideo(ref, isPaused) {
   useEffect(() => {
-    // A buzz from before this screen opened is old news.
-    const isNew = seenRef.current !== null && seenRef.current !== buzzKey;
-    seenRef.current = buzzKey;
-    if (!buzzKey) {
-      setTeam(null);
-      return;
-    }
-    if (!isNew) return;
-    const [, teamId] = buzzKey.split(':');
-    setTeam(teamsRef.current.find((candidate) => candidate.id === teamId) || null);
-    if (!isPassedOnRef.current) playBuzz(sound);
-  }, [buzzKey, sound]);
-
-  useEffect(() => {
-    if (!team) return undefined;
-    const timeout = window.setTimeout(() => setTeam(null), BUZZ_MOMENT_MS);
-    return () => window.clearTimeout(timeout);
-  }, [team]);
-
-  return team;
-}
-
-/** A chime or a low buzz as an answer is marked. Undo makes no sound. */
-function useScoreSound(events, stage) {
-  const countRef = useRef(null);
-
-  useEffect(() => {
-    const before = countRef.current;
-    countRef.current = events.length;
-    // Scores from before this screen opened are old news.
-    if (before === null || events.length <= before) return;
-    const last = events.at(-1);
-    const sound = soundOf(last);
-    if (sound === 'right') playCorrect();
-    if (sound !== 'wrong') return;
-    playWrong();
-    // The team sighs by itself when its score drops.
-    if (last.delta === 0) stage?.sigh(last.teamId);
-  }, [events, stage]);
-}
-
-/** Names a team for a few seconds after its phone drops off. */
-function useOfflineNotice(quiz) {
-  const [name, setName] = useState(null);
-  const previousRef = useRef(null);
-
-  useEffect(() => {
-    const connected = new Set(quiz.teams.filter((team) => team.connected).map((team) => team.id));
-    const lost = quiz.teams.find(
-      (team) => previousRef.current?.has(team.id) && !connected.has(team.id),
-    );
-    if (lost) setName(lost.name);
-    previousRef.current = connected;
-  }, [quiz.teams]);
-
-  useEffect(() => {
-    if (!name) return undefined;
-    const timeout = window.setTimeout(() => setName(null), 3500);
-    return () => window.clearTimeout(timeout);
-  }, [name]);
-
-  return name;
+    if (!isPaused) return undefined;
+    const videos = [...ref.current.querySelectorAll('video')].filter((video) => !video.paused);
+    videos.forEach((video) => video.pause());
+    return () =>
+      videos.filter((video) => video.isConnected).forEach((video) => video.play().catch(() => {}));
+  }, [ref, isPaused]);
 }
 
 function BuzzMoment({ team, isPassedOn }) {
@@ -314,9 +275,39 @@ function TeamName({ name, photo }) {
   return (
     <>
       {photo && <img className="show-photo" src={photo} alt="" />}
-      <strong className={`show-name ${name.length > 12 ? 'is-long' : ''}`}>{name}</strong>
+      <BigWords className={`show-name ${name.length > 12 ? 'is-long' : ''}`} text={name} />
     </>
   );
+}
+
+function RightMoment({ team, points, isPartly }) {
+  return (
+    <div className="show-caption show-caption-right" role="status" aria-live="assertive">
+      <span className="show-tag">{team.name}</span>
+      <BigWords className="show-name" text={isPartly ? 'Partly right!' : 'Correct!'} />
+      {points > 0 && <strong className="show-gain">{signed(points)}</strong>}
+    </div>
+  );
+}
+
+function WrongStamp() {
+  return (
+    <div className="show-stamp" role="status">
+      <span className="only-aloud">Wrong</span>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M20 20 80 80M80 20 20 80" />
+      </svg>
+    </div>
+  );
+}
+
+/** Plays a sound whenever there are more of something than a moment ago. */
+function useSoundForMore(name, count) {
+  const beforeRef = useRef(count);
+  useEffect(() => {
+    if (count > beforeRef.current) playSound(name, count);
+    beforeRef.current = count;
+  }, [name, count]);
 }
 
 /* ---- Views ---- */
@@ -366,6 +357,7 @@ function textSize(text = '') {
 function LobbyView({ quiz }) {
   const { link, qr } = useJoinCode(quiz.id);
   const joined = quiz.teams.filter((team) => team.connected).length;
+  useSoundForMore('join', joined);
   return (
     <Board className="show-lobby">
       {qr && <img className="show-qr" src={qr} alt="Scan to join this quiz" />}
@@ -374,7 +366,7 @@ function LobbyView({ quiz }) {
         <p>Then type your team code.</p>
         <p className="show-link">{link.replace(/^https?:\/\//, '').replace(/\?.*$/, '')}</p>
         <p className="show-count" role="status">
-          <strong>{joined}</strong> of {quiz.teams.length} in their seats
+          <strong key={joined}>{joined}</strong> of {quiz.teams.length} in their seats
         </p>
       </div>
     </Board>
@@ -382,6 +374,9 @@ function LobbyView({ quiz }) {
 }
 
 function IntroView({ quiz, teamId, onTeam }) {
+  const stage = useContext(StageContext);
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
   const visitsRef = useRef(quiz.teams.map((team) => ({ id: team.id, ms: introMs(team) })));
   const [done, setDone] = useState(false);
 
@@ -389,21 +384,25 @@ function IntroView({ quiz, teamId, onTeam }) {
   useEffect(() => {
     const timeouts = [];
     const at = (ms, action) => timeouts.push(window.setTimeout(action, ms));
-    let time = 1200;
-    visitsRef.current.forEach(({ id, ms }) => {
+    let hush = playSound('welcome');
+    let time = 2300;
+    visitsRef.current.forEach(({ id, ms }, i) => {
       at(time, () => {
         onTeam(id);
-        playSting();
+        hush = playSound('hello', i);
       });
       time += ms;
     });
     at(time, () => {
       onTeam(null);
       setDone(true);
-      playCorrect();
+      hush = playSound('salute');
     });
+    // On the last chord.
+    at(time + 340, () => stageRef.current?.salute());
     return () => {
       timeouts.forEach((timeout) => window.clearTimeout(timeout));
+      hush();
       onTeam(null);
     };
   }, [onTeam]);
@@ -411,8 +410,8 @@ function IntroView({ quiz, teamId, onTeam }) {
   const team = quiz.teams.find((candidate) => candidate.id === teamId);
   if (!team) {
     return (
-      <div className="show-title question-enter" key={done ? 'done' : 'start'}>
-        <h1>{done ? 'Let’s play' : 'Meet the teams'}</h1>
+      <div className="show-title" key={done ? 'done' : 'start'}>
+        <BigWords as="h1" text={done ? 'Let’s play!' : 'Meet the teams'} />
       </div>
     );
   }
@@ -432,22 +431,52 @@ function IntroView({ quiz, teamId, onTeam }) {
   );
 }
 
-function SlideView({ question }) {
-  if (question.type === 'image-slide') return <Media question={question} filled />;
-  // A round opens with a moment of its own, see `openRound` on the stage.
+const roundsIn = (slides) => slides.filter(({ type }) => type === 'round-header').length;
+const roundsSoFar = ({ questions, currentQuestionIndex: index }) =>
+  roundsIn(questions.slice(0, index + 1));
+
+/** Which round this is, or 0 if its name says so already or there is only one. */
+function roundNumber(quiz) {
+  const { text } = quiz.questions[quiz.currentQuestionIndex];
+  if (/\bround\b/i.test(text) || roundsIn(quiz.questions) < 2) return 0;
+  return roundsSoFar(quiz);
+}
+
+function SlideView({ quiz, question }) {
+  const stage = useContext(StageContext);
   const isRound = question.type === 'round-header';
+  // The page has a new view for every slide, so this is once for each.
+  useEffect(
+    () =>
+      isRound
+        ? playSound('round', (roundsSoFar(quiz) - 1) % 3, stage?.moves ? ROUND_LANDS : 0)
+        : playSound('question'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  if (question.type === 'image-slide') return <Media question={question} filled />;
+  if (!isRound) {
+    return (
+      <Board className="show-card">
+        <h1 className={textSize(question.text)}>{question.text}</h1>
+        {question.body && <p>{question.body}</p>}
+      </Board>
+    );
+  }
+  // A round opens with a moment of its own, see `openRound` on the stage.
+  const number = roundNumber(quiz);
   return (
-    <Board
-      className={`show-card ${isRound ? 'show-round' : ''}`}
-      entrance={isRound ? '' : 'question-enter'}
-    >
-      <h1 className={textSize(question.text)}>{question.text}</h1>
+    <Board className="show-card show-round" entrance="">
+      {number > 0 && <span className="show-tag">Round {number}</span>}
+      <BigWords as="h1" className={textSize(question.text)} text={question.text} />
       {question.body && <p>{question.body}</p>}
     </Board>
   );
 }
 
 function QuestionView({ quiz, question, revealed = false }) {
+  useEffect(() => playSound(revealed ? 'answer' : 'question'), [revealed]);
   const hidden = revealed ? '' : isHidden(quiz, question);
   const framed = usesFrame(question);
   const frame = framed && <LiveFrame question={question} role="screen" revealed={revealed} />;
@@ -520,6 +549,7 @@ function PounceList({ quiz }) {
   const names = pouncing
     ? quiz.buzzer.order.map(({ teamId }) => quiz.teams.find(({ id }) => id === teamId)?.name)
     : quiz.teams.filter(({ id }) => hasPounced(quiz, id)).map(({ name }) => name);
+  useSoundForMore('pounce', pouncing ? names.length : 0);
   if (!pouncing && names.length === 0) return null;
   return (
     <div className="show-pounce" role="status">
@@ -539,6 +569,11 @@ function Clock({ quiz, big = false }) {
   // The edge of the big screen burns down with the clock, and is whole without one.
   useEffect(() => stage?.setClock(part, critical), [stage, part, critical]);
   useEffect(() => () => stage?.setClock(1, false), [stage]);
+  // The last five seconds can be heard.
+  const isTicking = critical && left > 0 && quiz.timer?.running === true;
+  useEffect(() => {
+    if (isTicking) playSound('tick', left === 1);
+  }, [isTicking, left]);
   const radius = 44;
   const length = 2 * Math.PI * radius;
   return (
@@ -572,6 +607,7 @@ function TimerView({ quiz }) {
 function AnswerView({ quiz }) {
   const question = quiz.questions[quiz.currentQuestionIndex];
   const answer = question?.answer || 'No answer entered';
+  useEffect(() => playSound('answer'), []);
   return (
     <Board tone="answer">
       <div className="show-board-body">
@@ -671,15 +707,43 @@ function TeamAnswersView({ quiz }) {
 const byScore = (teams) => [...teams].sort((a, b) => b.score - a.score);
 const placeOf = (team, teams) => 1 + teams.filter((other) => other.score > team.score).length;
 
+/** Who is in front, or '' while nobody is. */
+function leadText(teams) {
+  const [first, ...others] = byScore(teams);
+  if (!first || others.every((team) => team.score === first.score)) return '';
+  return others[0].score === first.score ? 'It’s a tie at the top!' : `${first.name} in the lead!`;
+}
+
 function ScoresView({ quiz, plain }) {
+  const { teams } = quiz;
+  const count = teams.length;
+  const [isUp, setIsUp] = useState(false);
+  const hasLead = leadText(teams) !== '';
+  const hasLeadRef = useRef(hasLead);
+  hasLeadRef.current = hasLead;
+
+  // The title waits for the last pillar, the one of the best team.
+  useEffect(() => {
+    const starts = Array.from({ length: count }, (_, i) => pillarStarts(count - 1 - i, count));
+    const hush = hasLeadRef.current
+      ? playSound('scores', starts, PILLAR_GROWS)
+      : playSound('question');
+    const timeout = window.setTimeout(() => setIsUp(true), (starts.at(-1) + PILLAR_GROWS) * 1000);
+    return () => {
+      window.clearTimeout(timeout);
+      hush();
+    };
+  }, [count]);
+
+  const text = (isUp && leadText(teams)) || 'Scores';
   return (
-    <div className="show-title show-title-top question-enter">
-      <h1>Scores</h1>
+    <div className="show-title show-title-top">
+      <BigWords key={text} as="h1" text={text} />
       {plain && (
         <ol className="show-table">
-          {byScore(quiz.teams).map((team) => (
+          {byScore(teams).map((team) => (
             <li key={team.id}>
-              <span>{ordinal(placeOf(team, quiz.teams))}</span>
+              <span>{ordinal(placeOf(team, teams))}</span>
               <strong>{team.name}</strong>
               <span>{team.score}</span>
             </li>
@@ -698,58 +762,100 @@ function WinnersView({ quiz, stage }) {
       .slice(0, 3)
       .map((team) => ({ ...team, place: placeOf(team, quiz.teams) })),
   );
-  const [shown, setShown] = useState(podium.length + 1);
+  // The place on the podium that is up, and the one that the drums roll for.
+  const [shown, setShown] = useState(null);
+  const [next, setNext] = useState(podium.length);
   const ready = stage !== undefined;
 
   useEffect(() => {
     if (!ready) return undefined;
     const timeouts = [];
     const at = (ms, action) => timeouts.push(window.setTimeout(action, ms));
+    let hush = playSound('question');
     let time = 1400;
     for (let slot = podium.length; slot >= 1; slot -= 1) {
       const roll = slot === 1 ? 3.4 : 1.7;
-      at(time, () => playDrumRoll(roll));
+      at(time, () => {
+        setNext(slot);
+        hush = playSound('drums', roll);
+      });
       time += roll * 1000;
       at(time, () => {
+        setNext(null);
         setShown(slot);
         stage?.reveal(slot);
-        if (slot === 1) playFanfare();
-        else playCorrect();
+        hush = playSound('place', slot);
       });
       time += 3600;
     }
-    at(time - 1200, () => stage?.shower());
-    at(time + 1800, () => stage?.shower());
-    return () => timeouts.forEach((timeout) => window.clearTimeout(timeout));
+    return () => {
+      timeouts.forEach((timeout) => window.clearTimeout(timeout));
+      hush();
+    };
   }, [ready, podium, stage]);
 
-  const current = podium[shown - 1];
+  const current = next ? null : podium[shown - 1];
+  const hasTie = podium[1]?.place === 1;
   return (
     <>
       {!stage && shown === 1 && <Confetti triggerKey={1} duration={6000} />}
-      <div className="show-winner" key={shown} role="status">
+      <div
+        className={`show-winner ${current?.place === 1 ? 'is-first' : ''}`}
+        key={next ? `next-${next}` : shown}
+        role="status"
+      >
         {current ? (
           <>
             <span className="show-tag">
               {current.place === 1 ? 'Winner' : `${ordinal(current.place)} place`}
+              <small>{current.score} points</small>
             </span>
-            <strong className={`show-name ${current.name.length > 12 ? 'is-long' : ''}`}>
-              {current.name}
-            </strong>
-            <span className="show-points">{current.score} points</span>
+            <BigWords
+              className={`show-name ${current.name.length > 12 ? 'is-long' : ''}`}
+              text={current.name}
+            />
           </>
         ) : (
-          <strong className="show-name">And the winners are…</strong>
+          <BigWords className="show-name" text={waitText(podium[next - 1]?.place, hasTie)} />
         )}
       </div>
     </>
   );
 }
 
+const waitText = (place, hasTie) => {
+  if (place > 1) return `In ${ordinal(place)} place…`;
+  return hasTie ? 'And the winners are…' : 'And the winner is…';
+};
+
 /* ---- Window ---- */
 
+// So long after it last moved, the mouse pointer leaves the big screen.
+const MOUSE_RESTS = 2500;
+
+/** These are there while the mouse moves. The branding makes room for them. */
 function WindowButtons() {
   const [full, setFull] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const show = ref.current.closest('.show');
+    let place = '';
+    let timer;
+    function handleMove({ clientX, clientY }) {
+      // The browser also reports a mouse that stands still while the page moves under it.
+      if (place === `${clientX},${clientY}`) return;
+      place = `${clientX},${clientY}`;
+      show.setAttribute('data-mouse', '');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => show.removeAttribute('data-mouse'), MOUSE_RESTS);
+    }
+    window.addEventListener('pointermove', handleMove);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const update = () => setFull(Boolean(document.fullscreenElement));
@@ -767,27 +873,20 @@ function WindowButtons() {
   const label = full ? 'Exit fullscreen' : 'Enter fullscreen';
   const Icon = full ? Minimize2 : Maximize2;
   return (
-    <>
+    <div className="show-buttons" ref={ref}>
+      <button type="button" onClick={toggle} aria-label={label} title={label}>
+        <Icon size={16} aria-hidden="true" />
+      </button>
       {window.qnahutWindowControls && (
         <button
           type="button"
           onClick={() => window.qnahutWindowControls.close()}
-          className="projector-fullscreen-toggle projector-close"
           aria-label="Close window"
           title="Close window"
         >
           <X size={16} aria-hidden="true" />
         </button>
       )}
-      <button
-        type="button"
-        onClick={toggle}
-        className="projector-fullscreen-toggle"
-        aria-label={label}
-        title={label}
-      >
-        <Icon size={16} aria-hidden="true" />
-      </button>
-    </>
+    </div>
   );
 }

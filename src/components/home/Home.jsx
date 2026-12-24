@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FolderOpen, Play, Plus, Presentation } from 'lucide-react';
+import { Clapperboard, FolderOpen, Play, Plus, Presentation } from 'lucide-react';
 import { useConfirm } from '../../context/DialogContext.jsx';
 import { useDocument } from '../../context/DocumentContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
@@ -11,6 +11,7 @@ import { restoreMedia } from '../../utils/media.js';
 import * as storage from '../../utils/storage.js';
 import { fetchServerInfo } from '../../utils/sync.js';
 import Button from '../common/Button.jsx';
+import PosterArt from '../common/PosterArt.jsx';
 import StudioStage from '../landing/StudioStage.jsx';
 import FromSlides from './FromSlides.jsx';
 import GameShelf from './GameShelf.jsx';
@@ -64,7 +65,7 @@ export default function Home() {
 
   const handleStudio = useCallback((studio) => {
     studioRef.current = studio;
-    if (studio) studio.playRound();
+    if (studio) studio.playWelcome();
     else pageRef.current?.classList.add('no-3d');
   }, []);
 
@@ -198,28 +199,41 @@ export default function Home() {
                   className="poster-open"
                   onClick={() => start('demo', openDemo)}
                 >
-                  <span className="poster-art" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
+                  <PosterArt name="India quiz">
                     <Play size={40} fill="currentColor" />
-                    <span>India quiz</span>
-                  </span>
+                  </PosterArt>
                   <strong>{opening === 'demo' ? 'Opening…' : 'Try the demo'}</strong>
                   <span>A finished quiz about India</span>
                 </button>
               </li>
+              {isNew && (
+                <li className="poster is-demo">
+                  <button
+                    type="button"
+                    className="poster-open"
+                    onClick={() => setView(VIEWS.INTRO)}
+                  >
+                    <PosterArt name="The intro">
+                      <Clapperboard size={40} />
+                    </PosterArt>
+                    <strong>Watch the intro</strong>
+                    <span>How a quiz night works, in 40 seconds</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </section>
         )}
 
         <GameShelf />
 
-        <footer className="home-foot">
-          <button type="button" onClick={() => setView(VIEWS.INTRO)}>
-            Watch the intro
-          </button>
-        </footer>
+        {!isNew && (
+          <footer className="home-foot">
+            <button type="button" onClick={() => setView(VIEWS.INTRO)}>
+              Watch the intro
+            </button>
+          </footer>
+        )}
       </div>
       {fromSlides && (
         <FromSlides

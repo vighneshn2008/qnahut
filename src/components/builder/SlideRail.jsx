@@ -21,8 +21,12 @@ import Slide from './Slide.jsx';
 import { itemName, itemProblem } from './itemKinds.js';
 
 const NARROW = '(max-width: 900px)';
-// Space picks a slide up and puts it down; Enter stays an ordinary click.
-const KEYS = { start: ['Space'], cancel: ['Escape'], end: ['Space'] };
+// M picks a slide up and puts it down; Enter stays an ordinary click.
+const KEYS = { start: ['KeyM'], cancel: ['Escape'], end: ['KeyM', 'Enter'] };
+const SPOKEN = {
+  draggable:
+    'To move this slide, press M. Then use the arrow keys, and press M again to put it down, or Escape to leave it where it was.',
+};
 
 function useNarrow() {
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
@@ -39,7 +43,7 @@ function useNarrow() {
  * Every slide as a small picture. Drag one to change the order.
  *
  * On the desk (`isLive`) a click puts the slide on the big screen, so the arrow
- * keys only move the focus, and Space and Delete keep out of the way.
+ * keys only move the focus, and M and Delete do nothing.
  */
 export default function SlideRail({
   items,
@@ -98,6 +102,7 @@ export default function SlideRail({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      accessibility={{ screenReaderInstructions: SPOKEN }}
       onDragStart={({ active }) => setDraggedId(active.id)}
       onDragCancel={() => setDraggedId(null)}
       onDragEnd={({ active, over }) => {
@@ -163,7 +168,7 @@ function Thumbnail({ item, number, isSelected, isCurrent, isLive, onSelect, onKe
         aria-label={`${number ? `Question ${number}: ` : ''}${itemName(item)}${unfinished ? '. Not finished' : ''}`}
         onClick={(event) => {
           onSelect(item.id);
-          // Space belongs to the timer again.
+          // The next key is for the quiz again, not for this slide.
           if (isLive && event.detail > 0) event.currentTarget.blur();
         }}
         onKeyDown={(event) => {

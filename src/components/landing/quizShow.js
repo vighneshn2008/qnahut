@@ -12,7 +12,7 @@ import {
 import { clamp01, loft, ramp, rise, smooth } from '../stage/shapes.js';
 import { FONT } from '../stage/type.js';
 import { createPictures } from './boardPictures.js';
-import { PRELUDE } from './story.js';
+import { PRELUDE, typedAt } from './story.js';
 
 /**
  * The live round on the set: a quiz master on a podium in front of the big
@@ -575,6 +575,11 @@ export function createQuizShow(arena, { still = false } = {}) {
     bubble.say(`${ROUNDS[story.round % ROUNDS.length].answer}!`, font);
   }
 
+  function lettersAt(time) {
+    const { question, answer } = typedAt(time, ROUNDS[0]);
+    return question.length + answer.length;
+  }
+
   function restart(time = 0) {
     part = null;
     raised = 0;
@@ -599,6 +604,7 @@ export function createQuizShow(arena, { still = false } = {}) {
       // Only what has just happened: not all of it at once after a jump down the page.
       const isNow = (at) => before.time < at && next.time >= at && next.time - before.time < 1.5;
       seats.forEach((seat, i) => isNow(joinedAt(i)) && events.onJoin?.(seat, i));
+      if (lettersAt(next.time) > lettersAt(before.time)) events.onType?.();
       if (isNow(PRELUDE.design)) events.onDesign?.();
       if (isNow(deskAt(3))) events.onDesks?.();
     },

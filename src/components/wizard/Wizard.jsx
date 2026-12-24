@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import { useDocument } from '../../context/DocumentContext.jsx';
 import { clearDraftStart, createDraft } from '../../state/draft.js';
 import { teamsProblem } from '../../utils/quizFactory.js';
@@ -66,7 +67,13 @@ export default function Wizard() {
               className={index === stepIndex ? 'is-active' : index < stepIndex ? 'is-done' : ''}
               aria-current={index === stepIndex ? 'step' : undefined}
             >
-              <span>{index + 1}</span>
+              <span>
+                {index < stepIndex ? (
+                  <Check size={17} strokeWidth={3} aria-hidden="true" />
+                ) : (
+                  index + 1
+                )}
+              </span>
               {step.label}
             </button>
           </li>
@@ -75,7 +82,7 @@ export default function Wizard() {
 
       <div key={stepIndex} className="panel wizard-panel view-fade-in">
         <h1 className="page-title">{isLast && problem ? 'Almost there' : title}</h1>
-        <Component draft={draft} updateDraft={updateDraft} />
+        <Component draft={draft} updateDraft={updateDraft} isReady={!problem} />
         {isLast && problem && (
           <p role="alert" className="form-error" style={{ marginTop: 16 }}>
             {problem}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inkOn } from '../../utils/colour.js';
 import { ordinal } from '../../utils/format.js';
 import { membersOf } from '../../utils/quizFactory.js';
 import { clapping, createFigures, POSES } from './figures.js';
@@ -103,11 +104,13 @@ export function createSeats(arena) {
     idle: () => [mix('raised', 'text', 0.05), mix('raised', 'void', 0.62), 'text', 'primary'],
     away: () => [mix('raised', 'void', 0.6), mix('raised', 'void', 0.86), 'muted', 'muted'],
     lead: () => [mix('primary', 'text', 0.18), mix('primary', 'void', 0.14), 'void', 'void'],
-    buzz: () => [mix('secondary', 'text', 0.12), mix('secondary', 'void', 0.18), 'white', 'white'],
+    buzz: () => [mix('secondary', 'text', 0.12), mix('secondary', 'void', 0.18), 'buzz', 'buzz'],
     win: () => [mix('success', 'text', 0.12), mix('success', 'void', 0.12), 'void', 'void'],
   };
-  const inkOf = (name) =>
-    ({ white: '#ffffff', muted: mix('text', 'void', 0.45) })[name] || css(name);
+  function inkOf(name) {
+    if (name === 'buzz') return inkOn(css('secondary'), css('void'));
+    return name === 'muted' ? mix('text', 'void', 0.45) : css(name);
+  }
 
   /** `place` is written beside the score, unless it is 0. `gain` stands in for the score. */
   function drawFront(seat, team, { tone, place = 0, gain = '' }) {
@@ -223,7 +226,7 @@ export function createSeats(arena) {
     seat.members.forEach((person, m) => {
       const alone = seat.members.length === 1;
       let move = { speed: 7 };
-      person.target = POSES.rest;
+      person.target = person.wears.host ? POSES.hostTalk : POSES.rest;
       person.lookTarget = toward * 0.7 || Math.sin(clock * 0.6 + seat.look * 2 + m * 3) * 0.26;
       if (mood === 'cheer') {
         const left = clamp01(since * 3) * clamp01((jumps - since) * 2);
@@ -253,7 +256,11 @@ export function createSeats(arena) {
         if (glad) person.target = POSES.punch;
         person.lookTarget = glad ? 0.1 : -0.5;
         move = { speed: 13, happy: glad ? 1 : 0.2 };
-      } else if (!toward && (seat.look + m + Math.floor(clock / 7)) % 3 === 0) {
+      } else if (
+        !toward &&
+        !person.wears.host &&
+        (seat.look + m + Math.floor(clock / 7)) % 3 === 0
+      ) {
         person.target = POSES.think;
       }
       figures.movePerson(person, delta, clock, move);

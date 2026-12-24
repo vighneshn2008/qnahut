@@ -146,10 +146,17 @@
     if (!isHost) return;
 
     new ResizeObserver(() => ask('height', document.body.offsetHeight)).observe(document.body);
-    // Keys keep working for the desk, and Space never repeats the last click.
+    // Keys keep working for the desk, and the space bar only writes.
     document.addEventListener('click', (event) => event.target.closest('button')?.blur());
+    ['keydown', 'keyup'].forEach((type) =>
+      document.addEventListener(type, (event) => {
+        if (event.key === ' ' && !event.target.closest('input, textarea, select'))
+          event.preventDefault();
+      }),
+    );
     document.addEventListener('keydown', (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey || event.repeat)
+        return;
       if (event.target.closest('input, textarea, select, button')) return;
       event.preventDefault();
       ask('key', event.key);

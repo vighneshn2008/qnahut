@@ -1,7 +1,6 @@
 import {
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
   Eye,
   Image as ImageIcon,
   Maximize2,
@@ -10,16 +9,16 @@ import {
   RotateCcw,
   Video,
 } from 'lucide-react';
-import { isPouncing, modesOf } from '../../../server/buzzer.js';
+import { modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { answersOf } from '../../state/live.js';
-import { questionDuration } from '../../state/quizReducer.js';
 import { formatTime } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import StepControls from '../common/StepControls.jsx';
+import TimeBar from '../common/TimeBar.jsx';
+import Answering from './Answering.jsx';
 import { usesFrame } from '../../live/frameDocument.js';
 import { webVideo } from '../../utils/webVideo.js';
 import { WebVideoPicture } from '../common/WebVideo.jsx';
@@ -54,8 +53,6 @@ export default function MainPanel({ onManageQuestions }) {
   }
 
   const { isSlide } = question;
-  const critical = timer.remaining <= 5;
-  const part = Math.min(1, timer.remaining / questionDuration(quiz));
   const waitsForReveal =
     modesOf(quiz).hideQuestionAfterBuzz === true &&
     quiz.buzzer.order.length > 0 &&
@@ -89,14 +86,14 @@ export default function MainPanel({ onManageQuestions }) {
         )}
       </div>
 
+      {!isSlide && <Answering />}
+
       {!isSlide && (
         <div className="now-timer">
-          <span className={`host-timer ${critical ? 'is-critical' : ''}`}>
+          <span className={`host-timer ${timer.remaining <= 5 ? 'is-critical' : ''}`}>
             {formatTime(timer.remaining)}
           </span>
-          <div className={`time-bar ${critical ? 'is-critical' : ''}`}>
-            <span style={{ transform: `scaleX(${part})` }} />
-          </div>
+          <TimeBar quiz={quiz} />
           <Button
             icon={timer.running ? Pause : Play}
             onClick={timer.running ? timerPause : timerStart}
@@ -119,19 +116,10 @@ export default function MainPanel({ onManageQuestions }) {
         <Button icon={ChevronLeft} onClick={prevQuestion} disabled={index === 0}>
           Previous
         </Button>
-        <div className="row gap-xs wrap">
+        <div className="now-shows">
           {waitsForReveal && (
             <Button variant="ghost" icon={Eye} onClick={revealProjectorQuestion}>
               Show question
-            </Button>
-          )}
-          {!isPouncing(quiz) && Object.keys(answersOf(quiz)).length > 0 && (
-            <Button
-              variant="ghost"
-              icon={ClipboardList}
-              onClick={() => setProjectorView('answers')}
-            >
-              Show team answers
             </Button>
           )}
           {question.answer?.trim() && !isSlide && (

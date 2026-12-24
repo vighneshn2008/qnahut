@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../src/components/common/Button.jsx';
-import { playBuzzerHit, playCorrect } from '../src/utils/sound.js';
+import { playSound } from '../src/utils/sound.js';
 
 const ROUND = [
   { lines: ['Which planet has', 'the most known moons?'], answer: 'Saturn' },
@@ -20,15 +20,17 @@ const between = (from, to) => from + Math.random() * (to - from);
  * Three questions against the six teams on the stage, which the page plays. It works
  * like the app: the first press wins, then the quiz master (here, you) decides on the
  * points. The 3D stage shows all of it, with this page's button as the giant buzzer in
- * front; without 3D the page shows the same itself.
+ * front; without 3D the page shows the same itself. `onPress` hears that a visitor starts
+ * to play.
  */
-export default function PlayRound({ studio }) {
+export default function PlayRound({ studio, onPress }) {
   // idle, ready, open, first, answer, cheer, done
   const [step, setStep] = useState('idle');
   const [index, setIndex] = useState(0);
   const [press, setPress] = useState(null);
   const [scores, setScores] = useState(NO_POINTS);
   const openedAt = useRef(0);
+  const sectionRef = useRef(null);
   const round = ROUND[index];
   const isYours = press?.team === YOU;
   const isLast = index + 1 === ROUND.length;
@@ -44,6 +46,12 @@ export default function PlayRound({ studio }) {
     });
   }, [studio, step, index, round, press, scores]);
 
+  /** Whoever has scrolled on hears no more of it. */
+  function sound(...what) {
+    const { top, bottom } = sectionRef.current.getBoundingClientRect();
+    if (top < window.innerHeight && bottom > 0) playSound(...what);
+  }
+
   useEffect(() => {
     const later = (action, wait) => {
       const timer = window.setTimeout(action, wait);
@@ -52,12 +60,14 @@ export default function PlayRound({ studio }) {
     if (step === 'ready') return later(() => setStep('open'), between(1300, 2200));
     if (step === 'open') {
       openedAt.current = performance.now();
+      sound('question');
       const team = Math.floor(Math.random() * RIVALS.length);
       return later(() => buzz(team), between(2700, CLOCK * 1000));
     }
     if (step === 'first' && press.team !== YOU) {
       return later(() => {
         if (press.isRight) give(press.team);
+        sound(press.isRight ? 'correct' : 'wrong');
         setStep('answer');
       }, 2100);
     }
@@ -68,7 +78,7 @@ export default function PlayRound({ studio }) {
 
   function buzz(team) {
     const seconds = (performance.now() - openedAt.current) / 1000;
-    if (team === YOU) playBuzzerHit();
+    sound(team === YOU ? 'buzz' : 'buzzer');
     setPress({ team, seconds, isRight: Math.random() < 0.6 });
     setStep('first');
   }
@@ -82,8 +92,10 @@ export default function PlayRound({ studio }) {
 
   function next() {
     setPress(null);
-    if (isLast) setStep('done');
-    else {
+    if (isLast) {
+      setStep('done');
+      if (best) sound('place', hasWon ? 1 : 2);
+    } else {
       setIndex(index + 1);
       setStep('ready');
     }
@@ -91,17 +103,22 @@ export default function PlayRound({ studio }) {
 
   function takePoints() {
     give(YOU);
-    playCorrect();
+    sound('correct', true);
     setStep('cheer');
   }
 
   function start() {
+    onPress();
+    sound('pounce');
     setIndex(0);
     setPress(null);
     setScores(NO_POINTS);
     setStep('ready');
   }
 
+  const best = Math.max(scores.you, ...scores.teams);
+  const hasWon = best > 0 && scores.you === best;
+  const winner = RIVALS[scores.teams.indexOf(best)];
   const isResting = step === 'idle' || step === 'done';
   /** While a question is open, pressing down counts. Letting go is enough to start. */
   function handleDown() {
@@ -114,9 +131,6 @@ export default function PlayRound({ studio }) {
   }
   const letGo = () => studio?.pressBuzzer(false);
 
-  const best = Math.max(scores.you, ...scores.teams);
-  const hasWon = best > 0 && scores.you === best;
-  const winner = RIVALS[scores.teams.indexOf(best)];
   const status = {
     idle: 'Press it to start',
     ready: 'Finger ready',
@@ -133,7 +147,13 @@ export default function PlayRound({ studio }) {
   }[step];
 
   return (
-    <section className="site-play" id="play" data-act="play" aria-labelledby="play-title">
+    <section
+      className="site-play"
+      id="play"
+      data-act="play"
+      aria-labelledby="play-title"
+      ref={sectionRef}
+    >
       <div className="play-view">
         <div className="play-told">
           <h2 id="play-title">Go on, press it</h2>

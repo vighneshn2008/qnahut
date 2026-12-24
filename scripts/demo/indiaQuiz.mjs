@@ -517,7 +517,6 @@ export const INDIA_THEME = mergeTheme({
   },
   radius: '22px',
   backgroundImage: PICTURES.background,
-  buzzerSoundDataUrl: SOUNDS.bell,
   effects: {
     background: 'curtain',
     surface: 'glass',

@@ -1,4 +1,4 @@
-/** The demo's two sounds, worked out from scratch: a drone and a temple bell. */
+/** The demo's sound question, worked out from scratch: a drone. */
 
 const RATE = 16000;
 
@@ -45,24 +45,4 @@ function tanpura(seconds = 16) {
   return wav(out.map((v, i) => (i < fadeFrom ? v : (v * (out.length - i)) / RATE)));
 }
 
-function bell(seconds = 1.6) {
-  const partials = [
-    [1, 1, 2.2],
-    [2.01, 0.7, 3],
-    [2.76, 0.6, 3.6],
-    [4.07, 0.4, 5],
-    [5.43, 0.3, 7],
-  ];
-  const samples = Array.from({ length: seconds * RATE }, (_, i) => {
-    const time = i / RATE;
-    const ring = partials.reduce(
-      (sum, [ratio, level, decay]) =>
-        sum + level * Math.exp(-decay * time) * Math.sin(2 * Math.PI * 660 * ratio * time),
-      0,
-    );
-    return ring * Math.min(1, time * 400) * Math.min(1, (seconds - time) * 12);
-  });
-  return wav(samples);
-}
-
-export const SOUNDS = { tanpura: tanpura(), bell: bell() };
+export const SOUNDS = { tanpura: tanpura() };

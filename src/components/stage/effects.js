@@ -28,7 +28,7 @@ function landsAt(y, speed, ground) {
 const RAINBOW = ['#ff4d5e', '#ffb52e', '#ffe34d', '#3ddc84', '#35b6ff', '#a06bff', '#ff6fc8'];
 const GOLD = ['#ffd45c', '#e2a11f', '#fff3c9', '#f5bd3a'];
 
-export function createConfetti({ scene, track, palette, compact, groundAt }) {
+export function createConfetti({ scene, track, palette, compact, groundAt, isOn }) {
   const count = compact ? 240 : 900;
   const shape = track(new THREE.InstancedBufferGeometry());
   const piece = new THREE.PlaneGeometry(0.115, 0.18).rotateX(-Math.PI / 2);
@@ -111,7 +111,7 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
 
   return {
     clock: uniforms.clock,
-    /** 'theme' for its colours, 'rainbow', 'gold', or 'off' for none at all. */
+    /** 'theme' for its colours, 'rainbow' or 'gold'. */
     setMix(name) {
       mix = name;
     },
@@ -121,7 +121,7 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
     },
     /** Fires a part of the confetti up from `x`, `y`, `z`, leaning towards `lean`. */
     burst(x, y, z, { power = 1, part = 0.5, lean = 0, wide = 1 } = {}) {
-      if (mix === 'off') return;
+      if (!isOn('confetti')) return;
       let choices = [palette.primary, palette.text, palette.primary, palette.secondary];
       if (mix === 'rainbow') choices = rainbow;
       if (mix === 'gold') choices = gold;
@@ -164,8 +164,8 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
 
 const FOUNTAINS = 8;
 
-export function createSparks({ scene, track, palette, compact }) {
-  const count = compact ? 320 : 1200;
+export function createSparks({ scene, track, palette, compact, isOn }) {
+  const count = compact ? 400 : 1920;
   const shape = track(new THREE.InstancedBufferGeometry());
   const streak = new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0);
   shape.index = streak.index;
@@ -211,9 +211,11 @@ export function createSparks({ scene, track, palette, compact }) {
           vec3 pull = vec3(0.0, -8.5, 0.0);
           vec3 at = place.xyz + v * age + 0.5 * pull * age * age;
           vec3 going = v + pull * age;
-          vec3 back = at - going * 0.02;
+          vec3 back = at - going * 0.042;
           vec3 view = cameraPosition - at;
-          vec3 side = normalize(cross(going, view)) * 0.026 * (1.0 - vAge * 0.6);
+          // As thin as a wire, but never thinner than the screen can show.
+          float thick = max(0.011, length(view) * 0.0017) * (1.0 - vAge * 0.5);
+          vec3 side = normalize(cross(going, view)) * thick;
           vec3 spot = mix(back, at, position.y) + side * position.x;
           bool on = born > time.y && born < time.z;
           gl_Position = on ? projectionMatrix * viewMatrix * vec4(spot, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -223,8 +225,8 @@ export function createSparks({ scene, track, palette, compact }) {
         varying float vAge;
         varying vec2 vAt;
         void main() {
-          float core = (1.0 - abs(vAt.x)) * smoothstep(0.0, 0.7, vAt.y);
-          vec3 glow = mix(hot * 3.2, color * 2.4, smoothstep(0.0, 0.55, vAge));
+          float core = (1.0 - abs(vAt.x)) * vAt.y * vAt.y;
+          vec3 glow = mix(hot * 6.5, color * 4.2, smoothstep(0.0, 0.55, vAge));
           gl_FragColor = vec4(glow * core * (1.0 - vAge * vAge), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -244,6 +246,7 @@ export function createSparks({ scene, track, palette, compact }) {
     clock: uniforms.clock,
     /** Lights a fountain for some `seconds`. A very short one is a single spray. */
     light(x, y, z, { seconds = 2, speed = 7.5, wide = 0.16, life = 1.1 } = {}) {
+      if (!isOn('sparks')) return;
       const now = uniforms.clock.value;
       uniforms.places.value[next].set(x, y, z, wide);
       uniforms.times.value[next].set(speed, now, now + seconds, life);
@@ -264,8 +267,25 @@ export function createSparks({ scene, track, palette, compact }) {
 /* ---- Lightning ---- */
 
 const FORKS = [26, 11, 11, 9];
+const BOLT_SECONDS = 0.75;
 
-export function createLightning({ scene, track, palette }) {
+/** A jagged line: every joint strays from the straight way, the ends don't. */
+function jag(from, to, steps, stray) {
+  const points = [];
+  let x = 0;
+  let z = 0;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const hold = Math.sin(Math.PI * Math.min(1, t * 1.04));
+    x = x * 0.55 + (Math.random() - 0.5) * stray;
+    z = z * 0.55 + (Math.random() - 0.5) * stray * 0.5;
+    points.push(new THREE.Vector3().lerpVectors(from, to, t).add({ x: x * hold, y: 0, z }));
+  }
+  return points;
+}
+
+/** One bolt with its forks. */
+function createBolt({ scene, track }) {
   const joints = FORKS.reduce((sum, steps) => sum + steps + 1, 0);
   const shape = track(new THREE.BufferGeometry());
   const attribute = (name, size) => {
@@ -327,32 +347,17 @@ export function createLightning({ scene, track, palette }) {
         }`,
     }),
   );
-  const bolt = new THREE.Mesh(shape, material);
-  bolt.frustumCulled = false;
-  bolt.visible = false;
-  bolt.renderOrder = 7;
-  scene.add(bolt);
-  const light = new THREE.PointLight(0xffffff, 0, 16, 1.6);
-  light.layers.enable(NOT_MIRRORED);
-  scene.add(light);
-
-  /** A jagged line: every joint strays from the straight way, the ends don't. */
-  function jag(from, to, steps, stray) {
-    const points = [];
-    let x = 0;
-    let z = 0;
-    for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps;
-      const hold = Math.sin(Math.PI * Math.min(1, t * 1.04));
-      x = x * 0.55 + (Math.random() - 0.5) * stray;
-      z = z * 0.55 + (Math.random() - 0.5) * stray * 0.5;
-      points.push(new THREE.Vector3().lerpVectors(from, to, t).add({ x: x * hold, y: 0, z }));
-    }
-    return points;
-  }
-
+  const mesh = new THREE.Mesh(shape, material);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 7;
+  scene.add(mesh);
   const start = new THREE.Vector3();
   const end = new THREE.Vector3();
+  let age = 99;
+  let again = 0;
+  let power = 1;
+
   function shapeBolt() {
     let at = 0;
     const lay = (points, thick, downFrom, downTo) => {
@@ -388,52 +393,81 @@ export function createLightning({ scene, track, palette }) {
     for (const values of [position, ahead, edge]) values.needsUpdate = true;
   }
 
-  let age = 99;
-  let again = 0;
-  const LIFE = 0.75;
-
   return {
-    light,
-    /** 1 as it strikes, then 0 again. The set can flash along. */
-    level: () => (age > LIFE ? 0 : (1 - age / LIFE) ** 2),
-    strike(from, to, color = palette.primary) {
+    end,
+    color: uniforms.color.value,
+    /** How much of it is left, from 1 as it strikes to 0. */
+    left: () => (age > BOLT_SECONDS ? 0 : 1 - Math.max(0, age) / BOLT_SECONDS),
+    level: () => (age < 0 || age > BOLT_SECONDS ? 0 : power * (1 - age / BOLT_SECONDS) ** 2),
+    start(from, to, color, wait, strength) {
       start.copy(from);
       end.copy(to);
       uniforms.color.value.copy(color);
-      shapeBolt();
-      age = 0;
+      power = strength;
+      age = -wait;
       again = 0.1;
-      bolt.visible = true;
+      shapeBolt();
+    },
+    update(delta) {
+      age += delta;
+      mesh.visible = age >= 0 && age < BOLT_SECONDS;
+      if (!mesh.visible) return;
+      again -= delta;
+      // It finds a new way down as it dies, but only ever gets darker: no strobe.
+      if (again < 0 && age < 0.45) {
+        again = 0.09;
+        shapeBolt();
+      }
+      uniforms.reach.value = Math.min(1.1, age / 0.045);
+      uniforms.level.value = power * (1 - age / BOLT_SECONDS) ** 2.4 * 1.15;
+    },
+    clear() {
+      age = 99;
+      mesh.visible = false;
+    },
+  };
+}
+
+export function createLightning({ scene, track, palette, compact, isOn }) {
+  const bolts = Array.from({ length: compact ? 2 : 4 }, () => createBolt({ scene, track }));
+  const light = new THREE.PointLight(0xffffff, 0, 16, 1.6);
+  light.layers.enable(NOT_MIRRORED);
+  scene.add(light);
+  const spot = new THREE.Vector3();
+  let next = 0;
+  // The one that lights up the set.
+  let main = bolts[0];
+
+  return {
+    light,
+    /** 1 as one strikes, then 0 again. The set can flash along. */
+    level: () => Math.max(...bolts.map((bolt) => bolt.level())),
+    /** One that waits, or has less `power`, only comes down beside the main one. */
+    strike(from, to, color = palette.primary, { wait = 0, power = 1 } = {}) {
+      if (!isOn('lightning')) return;
+      const bolt = bolts[next];
+      next = (next + 1) % bolts.length;
+      bolt.start(from, to, color, wait, power);
+      if (!wait) main = bolt;
     },
     /** Glows on by itself at `x`, `y`, `z`, for a buzzer or a winner. */
     update(delta, glow = null) {
-      age += delta;
-      if (age < LIFE) {
-        again -= delta;
-        // It finds a new way down as it dies, but only ever gets darker: no strobe.
-        if (again < 0 && age < 0.45) {
-          again = 0.09;
-          shapeBolt();
-        }
-        const left = 1 - age / LIFE;
-        uniforms.reach.value = Math.min(1.1, age / 0.045);
-        uniforms.level.value = left ** 2.4 * 1.15;
-        light.position.set(end.x, end.y + 2.4, end.z + 1.2);
-        light.color.copy(uniforms.color.value);
-        light.intensity = left ** 3 * 70;
+      for (const bolt of bolts) bolt.update(delta);
+      if (main.left() > 0) {
+        light.position.set(main.end.x, main.end.y + 2.4, main.end.z + 1.2);
+        light.color.copy(main.color);
+        light.intensity = main.left() ** 3 * 70;
         return;
       }
-      bolt.visible = false;
       const ease = 1 - Math.exp(-delta * 7);
       light.intensity += ((glow?.power ?? 0) - light.intensity) * ease;
       if (glow) {
-        light.position.lerp(start.set(glow.x, glow.y, glow.z), light.intensity < 1 ? 1 : ease);
+        light.position.lerp(spot.set(glow.x, glow.y, glow.z), light.intensity < 1 ? 1 : ease);
         light.color.lerp(glow.color, light.intensity < 1 ? 1 : ease);
       }
     },
     clear() {
-      age = 99;
-      bolt.visible = false;
+      for (const bolt of bolts) bolt.clear();
     },
   };
 }

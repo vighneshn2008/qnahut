@@ -8,26 +8,46 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - A new 3D stage behind the big screen, the phones, the home page and the website: a
   polished floor, a glowing board, confetti, sparks, flames, fireworks and an audience.
-- Rounds land on the stage as big letters, and teams come up out of the floor when they
-  are introduced. Lightning strikes when a team buzzes first.
+- Every round opens with a show of its own: a storm, a comet or a wall of fire. Teams come
+  up out of the floor when they are introduced, and lightning strikes when one buzzes first.
 - The three best teams rise on a podium one by one, and the winners get a trophy.
+- Ten effects with a switch each, under Theme: fire, pyro sparks, smoke, fireworks,
+  lightning, confetti, flashes of light, rings of light, moving spotlights and shaking.
+- A question can hide the team tables and fill the whole big screen. Choose it under "Show
+  on the big screen", beside the scores and the timer.
+- Sounds for presses, buzzes, answers, new rounds, team introductions, the last seconds,
+  the scores and the winners. The intro and the website have them too, with a button that
+  turns them on and off.
 - On the website you can play a round yourself: press the buzzer, against the clock.
 - The website's part for makers looks like a code editor, with things to try on the page.
 - A small QNAHUT mark in the corner of the big screen.
+- The mouse pointer leaves the big screen when the mouse rests, and so do the two buttons
+  of its window.
 - A 4 minute film on the website that shows a whole quiz on all its screens, with a voice
   and subtitles.
 
 ### Changed
 
+- The buzzer on a phone is bigger and goes off with lightning, fire, sparks and rings of
+  light at every press. It also shows a first place, a turn and new points.
+- On the desk, the team that buzzed comes up under the question, with Right and Wrong
+  beside its name. The phone remote has the same, and fits small phones and phones held
+  sideways.
+- While you name the teams of a new quiz, they take their places on a stage.
+- Without a graphics chip, every page shows a plain version at once instead of a slow stage.
 - The website opens with a table where a quiz is held together with duct tape, until the
   tape gives way to the real show.
+- Every shortcut is one letter: `T` starts and pauses the timer now. The space bar only
+  writes, so a stray tap on it can't press a button or disturb the quiz.
 - Players wear T-shirts.
+- Scrollbars, empty tick boxes and the address bar of a phone take the theme's colours.
 - Every question in the demo quiz has 30 seconds.
 
 ### Removed
 
 - The Surprise me button, from the theme window and the website.
 - "Rounds and slides" from the opening story's list of what the board can show.
+- The glow above the question on the desk.
 
 ### Fixed
 

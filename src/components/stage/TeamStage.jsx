@@ -5,12 +5,18 @@ import { useTheme } from '../../context/ThemeContext.jsx';
  * Mounts the live 3D set. It watches the teams it is given: a new buzz makes
  * the player hit the button, a higher score a cheer, a lower one a sigh.
  *
+ * `act` tells two scenes of the same `view` apart, such as one round right after another,
+ * and `opening` picks how a round opens. Without `tables`, a team is only there while the
+ * camera is on it.
  * `onStage` receives the stage once it runs, or null if this device can't.
  */
 export default function TeamStage({
   teams,
   view = 'play',
+  act = '',
+  opening = 0,
   share = 0.4,
+  tables = true,
   focusId = null,
   paused = false,
   className = '',
@@ -76,6 +82,7 @@ export default function TeamStage({
   useEffect(() => stage?.setTheme(colors, effects), [stage, colors, effects]);
   useEffect(() => stage?.setBackdrop(theme.backgroundImage), [stage, theme.backgroundImage]);
   useEffect(() => stage?.setShare(share), [stage, share]);
+  useEffect(() => stage?.setTables(tables), [stage, tables]);
   useEffect(() => stage?.setFocus(focusId), [stage, focusId]);
 
   useEffect(() => {
@@ -85,7 +92,7 @@ export default function TeamStage({
       const before = previousRef.current.get(team.id);
       if (before) {
         const points = team.hideScore ? 0 : team.score - before.score;
-        if (team.buzzed && !before.buzzed) stage.buzz(team.id);
+        if (team.buzzed && !before.buzzed) stage.buzz(team.id, team.isPassedOn);
         if (team.score > before.score) stage.cheer(team.id, points);
         if (team.score < before.score) stage.sigh(team.id, points);
       }
@@ -94,7 +101,7 @@ export default function TeamStage({
   }, [stage, teams]);
 
   // After the teams, so the podium is built from the current scores.
-  useEffect(() => stage?.setView(view), [stage, view]);
+  useEffect(() => stage?.setView(view, act, opening), [stage, view, act, opening]);
 
   return <canvas ref={canvasRef} className={`team-stage ${className}`} aria-hidden="true" />;
 }

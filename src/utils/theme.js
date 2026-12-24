@@ -1,5 +1,10 @@
-import { isHex } from './colour.js';
-import { DEFAULT_EFFECTS, DEFAULT_THEME, EFFECT_OPTIONS } from '../data/defaultTheme.js';
+import { inkOn, isHex } from './colour.js';
+import {
+  DEFAULT_EFFECTS,
+  DEFAULT_THEME,
+  EFFECT_OPTIONS,
+  SHOW_EFFECTS,
+} from '../data/defaultTheme.js';
 
 /** Saved themes may still carry what the default look used to be called. */
 const OLD_DEFAULT_NAMES = ['Studio Blue', 'Midnight Gold'];
@@ -9,6 +14,9 @@ function mergeEffects(effects) {
   const merged = { ...DEFAULT_EFFECTS };
   for (const [key, options] of Object.entries(EFFECT_OPTIONS)) {
     if (options.some(([value]) => value === effects?.[key])) merged[key] = effects[key];
+  }
+  for (const [name] of SHOW_EFFECTS) {
+    if (typeof effects?.[name] === 'boolean') merged[name] = effects[name];
   }
   const glow = Number(effects?.glow);
   if (Number.isFinite(glow)) merged.glow = Math.min(100, Math.max(0, glow));
@@ -23,9 +31,11 @@ function mergeColors(colors) {
   );
 }
 
-/** A preset changes colours and effects; fonts, corners, image and sound stay. */
+/** A preset changes colours and movement; what is switched off stays off, and so do the rest. */
 export function applyPreset(theme, preset) {
-  return { ...theme, name: preset.name, colors: preset.colors, effects: preset.effects };
+  const effects = { ...preset.effects };
+  for (const [name] of SHOW_EFFECTS) effects[name] = theme.effects[name];
+  return { ...theme, name: preset.name, colors: preset.colors, effects };
 }
 
 /** Shallow-merges an imported theme JSON on top of the default theme. */
@@ -58,6 +68,9 @@ export function themeToCssVars(theme) {
     const cssKey = `--color-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
     vars[cssKey] = value;
   });
+  vars['--color-on-secondary'] = inkOn(theme.colors.accentSecondary, theme.colors.bgVoid);
+  // What the browser draws itself, such as an empty tick box, goes with the page.
+  vars['--scheme'] = inkOn(theme.colors.bgVoid, '#000000') === '#FFFFFF' ? 'dark' : 'light';
   return vars;
 }
 

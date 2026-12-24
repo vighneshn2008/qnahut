@@ -17,6 +17,10 @@ html {
 }
 
 /* ---- Top bar ---- */
+.site {
+  --bar: 65px;
+}
+
 .site-bar {
   position: sticky;
   top: 0;
@@ -47,6 +51,7 @@ html {
   padding: 11px 0;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .site-bar nav a:hover {
@@ -68,9 +73,15 @@ html {
   cursor: pointer;
 }
 
-.intro-playing .site-bar nav,
-.intro-playing .site-bar button {
-  visibility: hidden;
+.site-bar .sound-button {
+  min-width: 44px;
+  padding: 0 13px;
+  background: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  color: var(--color-text-primary);
+}
+
+.site-bar .sound-button:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 24%, transparent);
 }
 
 /* ---- Sections ---- */
@@ -809,9 +820,19 @@ html {
   margin-top: 8px;
 }
 
+@media (max-width: 1100px) {
+  .site-bar .sound-button span {
+    display: none;
+  }
+}
+
 @media (max-width: 860px) {
   .site-bar nav {
     display: none;
+  }
+
+  .site-bar {
+    gap: 10px;
   }
 
   .play-view {

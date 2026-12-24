@@ -3,7 +3,6 @@ import { ExternalLink, MonitorSmartphone, QrCode, Settings, Users } from 'lucide
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useHostShortcuts } from '../../hooks/useHostShortcuts.js';
 import { checkPassword, openBigScreen } from '../../utils/sync.js';
-import { PROJECTOR_VIEWS } from '../../data/projectorViews.js';
 import MainPanel from './MainPanel.jsx';
 import ScoringPanel from './ScoringPanel.jsx';
 import BuzzPanel from './BuzzPanel.jsx';
@@ -15,6 +14,7 @@ import QuestionManager from './QuestionManager.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
+import ViewButtons from '../common/ViewButtons.jsx';
 
 // Things needed before the quiz or now and then, kept off the desk itself.
 const PAGES = { invite: InvitePage, screens: ScreensPage };
@@ -26,8 +26,17 @@ const MENU = [
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
+// See useHostShortcuts.js.
+const KEYS = [
+  ['T', 'timer'],
+  ['N', 'next'],
+  ['P', 'previous'],
+  ['B', 'clear buzzes'],
+  ['L', 'scores'],
+];
+
 export default function HostDashboard() {
-  const { quiz, role, syncError, online, setProjectorView, resumeHost } = useQuiz();
+  const { quiz, role, syncError, online, watchers, setProjectorView, resumeHost } = useQuiz();
   const [open, setOpen] = useState(null);
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -109,6 +118,8 @@ export default function HostDashboard() {
     );
   }
 
+  const joined = quiz.teams.filter((team) => team.connected).length;
+  const isOnAir = watchers.screens > 0;
   const close = () => setOpen(null);
   const Dialog = DIALOGS[open];
   const Page = PAGES[open];
@@ -122,6 +133,11 @@ export default function HostDashboard() {
           {MENU.map(({ key, label, icon }) => (
             <Button key={key} variant="ghost" icon={icon} onClick={() => setOpen(key)}>
               {label}
+              {key === 'invite' && (
+                <span className={`desk-count ${joined === quiz.teams.length ? 'is-full' : ''}`}>
+                  {joined} of {quiz.teams.length} in
+                </span>
+              )}
             </Button>
           ))}
         </nav>
@@ -140,24 +156,20 @@ export default function HostDashboard() {
           <ScoringPanel />
         </div>
         <div className="stack gap-md">
-          <Panel title="On the big screen">
-            <div className="view-grid">
-              {PROJECTOR_VIEWS.map(({ view, label }) => (
-                <button
-                  key={view}
-                  type="button"
-                  className="view-button"
-                  aria-pressed={quiz.projectorView === view}
-                  onClick={() => setProjectorView(view)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <Panel
+            title="On the big screen"
+            action={
+              <span className={`on-air ${isOnAir ? 'is-on' : ''}`} role="status">
+                {isOnAir ? 'On air' : 'Not open'}
+              </span>
+            }
+          >
+            <ViewButtons chosen={quiz.projectorView} onChoose={setProjectorView} />
             <Button
               block
+              variant={isOnAir ? 'default' : 'primary'}
               icon={ExternalLink}
-              style={{ marginTop: 14 }}
+              className="open-screen"
               onClick={() => openBigScreen(quiz.id)}
             >
               Open the big screen
@@ -165,8 +177,11 @@ export default function HostDashboard() {
           </Panel>
           <BuzzPanel />
           <p className="desk-keys">
-            <kbd>Space</kbd> timer <kbd>N</kbd> next <kbd>P</kbd> previous <kbd>B</kbd> clear buzzes{' '}
-            <kbd>L</kbd> scores
+            {KEYS.map(([key, what]) => (
+              <span key={key}>
+                <kbd>{key}</kbd> {what}
+              </span>
+            ))}
           </p>
         </div>
       </div>

@@ -373,16 +373,28 @@ function Rules({ item, rules, onChange, onUseEverywhere }) {
           onChange={(passPoints) => change({ passPoints })}
         />
       )}
-      <Check
-        label="Show the timer on the big screen"
-        checked={rules.projectorTimer !== false}
-        onChange={(projectorTimer) => change({ projectorTimer })}
-      />
-      <Check
-        label="Show the scores on the big screen"
-        checked={rules.projectorLeaderboard}
-        onChange={(projectorLeaderboard) => change({ projectorLeaderboard })}
-      />
+      <div role="group" aria-labelledby="q-shows">
+        <span className="label" id="q-shows">
+          Show on the big screen
+        </span>
+        <div className="rules-shows">
+          <Check
+            label="Team tables"
+            checked={rules.projectorTeams !== false}
+            onChange={(projectorTeams) => change({ projectorTeams })}
+          />
+          <Check
+            label="Scores"
+            checked={rules.projectorLeaderboard}
+            onChange={(projectorLeaderboard) => change({ projectorLeaderboard })}
+          />
+          <Check
+            label="Timer"
+            checked={rules.projectorTimer !== false}
+            onChange={(projectorTimer) => change({ projectorTimer })}
+          />
+        </div>
+      </div>
       <button
         type="button"
         className="link-button"

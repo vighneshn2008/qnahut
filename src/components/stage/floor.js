@@ -14,7 +14,7 @@ export const APART = 3;
 const WAVES = 3;
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createFloor({ renderer, scene, camera, track }) {
+export function createFloor({ renderer, scene, camera, track, isOn }) {
   const target = track(
     new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType,
@@ -193,6 +193,7 @@ export function createFloor({ renderer, scene, camera, track }) {
       uniforms.haze.value = { mirror: 0.35, matte: 2.4 }[name] ?? 1.2;
     },
     wave(x, z, color, { power = 1, speed = 9, life = 1.6 } = {}) {
+      if (!isOn('ripples')) return;
       const wave = waves[next];
       next = (next + 1) % WAVES;
       wave.at.set(x, z, 0, 0);

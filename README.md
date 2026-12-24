@@ -16,7 +16,7 @@ One app, on your own Wi-Fi, with no accounts and no internet.
 
 </div>
 
-![The first page: a 3D quiz studio with six teams](docs/screenshots/01-landing.png)
+![The first page: a 3D quiz studio with six teams](docs/screenshots/landing.webp)
 
 QNAHUT replaces the slides, the scoreboard, the buzzers and the remote with one
 app that keeps every screen in step. It is made for clubs, colleges, schools and events.
@@ -50,7 +50,7 @@ Then open `http://localhost:3000`.
 
 ## Run your first quiz
 
-![The home page: a 3D studio above your quizzes](docs/screenshots/13-home.png)
+![The home page: a 3D studio above your quizzes](docs/screenshots/home.webp)
 
 Want a look first? Choose **Try the demo** for The Great India Quiz: 49 questions
 in eleven rounds, with real photos and every kind of question.
@@ -67,43 +67,60 @@ in eleven rounds, with real photos and every kind of question.
 
 ### The big screen
 
-Every team sits at its own table, raises a hand when it buzzes and cheers when it scores.
+Every team has its own table on a 3D stage. A buzz brings lightning, a right answer brings
+confetti and fireworks, and every round opens with a show of its own.
 
-|                                                                      |                                                                              |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| ![A picture question](docs/screenshots/04-projector-question.png)    | ![A team that buzzed first](docs/screenshots/08-projector-buzzer-buzzed.png) |
-| ![Scores on a podium](docs/screenshots/05-projector-leaderboard.png) | ![The countdown](docs/screenshots/06-projector-timer.png)                    |
+|                                                       |                                                           |
+| ----------------------------------------------------- | --------------------------------------------------------- |
+| ![A picture question](docs/screenshots/question.webp) | ![A team that buzzed first](docs/screenshots/buzzed.webp) |
+| ![Scores on pillars](docs/screenshots/scores.webp)    | ![A new round](docs/screenshots/round.webp)               |
+| ![The countdown](docs/screenshots/timer.webp)         | ![The winners](docs/screenshots/winners.webp)             |
+
+- **Too much for your room?** Fire, smoke, confetti and seven more effects each have a
+  switch, under **Theme**.
+- **Is the question the star?** Any question can hide the tables and fill the whole screen.
+  A team that buzzes still comes up out of the stage.
+- **Sound:** buzzes, answers, rounds, the last seconds and the winners each have their own.
+  They come from the big screen, so connect that computer to your speakers.
 
 ### The quiz master's desk
 
-![The desk: question, answer, timer, buzzes and scores](docs/screenshots/03-host-dashboard.png)
+![The desk: question, answer, timer, buzzes and scores](docs/screenshots/desk.webp)
 
 Everything is on one page: your slides, the question and its answer, the timer, who
-buzzed, and the points. A right or wrong answer has its own sound, and a wrong tap can
-be undone. After a wrong answer, a question can
-pass to the next team or open to the others.
+buzzed, and the points. The team that buzzes comes up right under the question, with
+**Right** and **Wrong** beside its name, and a wrong tap can be undone. After a wrong
+answer, a question can pass to the next team or open to the others.
 
-| Key     | What it does             |
-| ------- | ------------------------ |
-| `Space` | Start or pause the timer |
-| `N`     | Next question            |
-| `P`     | Previous question        |
-| `B`     | Clear the buzzes         |
-| `L`     | Show the scores          |
+Every shortcut is one letter. The space bar does nothing, so a stray tap can't disturb the
+quiz.
+
+| Key | What it does             |
+| --- | ------------------------ |
+| `T` | Start or pause the timer |
+| `N` | Next question            |
+| `P` | Previous question        |
+| `B` | Clear the buzzes         |
+| `L` | Show the scores          |
+
+A team with a laptop instead of a phone can buzz with `B`.
 
 ### Phones
 
-| Join                                       | Buzz                                           | You're first                                         | Quiz master's remote                              |
-| ------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------- |
-| ![Join](docs/screenshots/11-team-join.png) | ![Buzzer](docs/screenshots/09-team-buzzer.png) | ![Buzzed first](docs/screenshots/10-team-buzzed.png) | ![Remote](docs/screenshots/12-remote-control.png) |
+| Join                                      | Buzz                                        | You're first                                       | Quiz master's remote                    |
+| ----------------------------------------- | ------------------------------------------- | -------------------------------------------------- | --------------------------------------- |
+| ![Join](docs/screenshots/phone-join.webp) | ![Buzzer](docs/screenshots/phone-buzz.webp) | ![Buzzed first](docs/screenshots/phone-first.webp) | ![Remote](docs/screenshots/remote.webp) |
 
-The quiz computer decides who was first, never a phone's own clock. Phones never
+The buzzer goes off in the team's hand the moment it is pressed, with lightning, sparks and
+sound. The quiz computer decides who was first, never a phone's own clock. Phones never
 receive the questions or the answers. The remote moves the quiz on and gives points, and
 is locked with your password.
 
 ## What you can ask
 
 Build questions like slides: type on them, drag to reorder, drop in pictures.
+
+![Building questions: slides on the left, the question in the middle, its settings on the right](docs/screenshots/questions.webp)
 
 - **Text, pictures and video**, beside the question or filling the screen. Paste a
   YouTube or Vimeo link and it plays on the big screen only.
@@ -135,8 +152,9 @@ answers, rounds and points, and a theme to match.
 
 ## Make it yours
 
-- **Themes:** pick a look or build one with a live preview. QNAHUT warns you when
-  text is hard to read and can fix it.
+- **Themes:** pick one of nine looks or build your own with a live preview: colours,
+  letters, the shape of the buzzer, how questions appear, and ten effects you can turn on
+  and off one by one. QNAHUT warns you when text is hard to read and can fix it.
 - **Teams:** groups or individuals, with photos, a choice of players at the table
   and an About team text for the intro.
 
@@ -172,6 +190,11 @@ Another copy is still running, so close it. To find it, run
 `netstat -ano | findstr :3000`. The last column is its process ID. The desktop app
 can use another port if you set `QNAHUT_PORT`.
 
+**The big screen has no 3D stage, or it is slow**
+
+The stage needs a computer with a working graphics chip. Without one, the quiz runs the
+same on a plain screen. If the stage is slow, set **Movement** to Calm under **Theme**.
+
 **Updates**
 
 The desktop app looks for a new version when no quiz is open. On Windows it installs it
@@ -204,6 +227,7 @@ using `ws`, and Electron for the desktop app. There is no database.
 ```
 server/         who may join, buzzes, live updates
 src/components/ the screens: home, landing, builder, host, projector, team, remote
+                and the 3D stage they share
 src/live/       ready-made games and the sandbox for HTML questions
 src/state/      the quiz and its rules
 electron/       the desktop app

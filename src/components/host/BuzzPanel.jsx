@@ -1,35 +1,27 @@
-import { CornerDownRight, Lock, RotateCcw } from 'lucide-react';
+import { RotateCcw, Zap } from 'lucide-react';
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { canPass, wasPassedOn } from '../../state/passing.js';
+import { answeringTeam, wasPassedOn } from '../../state/passing.js';
 import { ordinal } from '../../utils/format.js';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 
+/** Who was in when, and who has had a go. Nothing until there is something to tell. */
 export default function BuzzPanel() {
-  const { quiz, passOn, closePounce, resetBuzzer } = useQuiz();
-  const modes = modesOf(quiz);
-  const passes = canPass(quiz);
-  if (!modes.buzzer && !modes.requireTextAnswer && !passes) return null;
-  const { order, answers } = quiz.buzzer;
-  const nameOf = (id) => quiz.teams.find((team) => team.id === id)?.name;
-  const out = quiz.passed?.out || [];
-  const pouncing = isPouncing(quiz);
+  const { quiz, resetBuzzer } = useQuiz();
+  const { order } = quiz.buzzer;
+  const namesOf = (teams) => teams.map((team) => team.name).join(', ');
+  const out = quiz.teams.filter((team) => quiz.passed?.out.includes(team.id));
   const pounced = quiz.teams.filter((team) => hasPounced(quiz, team.id));
-  const isOver = quiz.teams.every(({ id }) => out.includes(id) || hasPounced(quiz, id));
+  if (order.length === 0 && out.length === 0 && pounced.length === 0) return null;
 
-  function emptyText() {
-    if (pouncing) return 'No team has pounced yet.';
-    if (isOver) return 'Every team has had a go.';
-    if (out.length > 0) return 'Passed on. The other teams can buzz now.';
-    if (!modes.requireTextAnswer && !modes.buzzer)
-      return 'Score a team, and a wrong answer moves on.';
-    return modes.buzzer ? 'Nobody has buzzed yet.' : 'No team has answered yet.';
-  }
+  let title = 'Buzzes';
+  if (modesOf(quiz).requireTextAnswer) title = 'Answers';
+  if (isPouncing(quiz)) title = 'Pounce';
 
   return (
     <Panel
-      title={pouncing ? 'Pounce' : 'Buzzes'}
+      title={title}
       action={
         <Button
           variant="ghost"
@@ -41,38 +33,23 @@ export default function BuzzPanel() {
         </Button>
       }
     >
-      {order.length === 0 ? (
-        <p>{emptyText()}</p>
-      ) : (
+      {order.length > 0 && (
         <ol className="buzz-list">
-          {order.map((entry, index) => (
-            <li key={entry.teamId} className={index === 0 ? 'is-first' : ''}>
+          {order.map(({ teamId, time }, index) => (
+            <li key={teamId} className={teamId === answeringTeam(quiz) ? 'is-first' : ''}>
               <span>{index === 0 && wasPassedOn(quiz) ? 'Turn' : ordinal(index + 1)}</span>
-              <strong>
-                {nameOf(entry.teamId)}
-                {answers[entry.teamId] !== undefined && <em>{answers[entry.teamId]}</em>}
-              </strong>
-              {index > 0 && <span>+{((entry.time - order[0].time) / 1000).toFixed(2)} s</span>}
+              <strong>{quiz.teams.find((team) => team.id === teamId)?.name}</strong>
+              {index === 0 ? (
+                <Zap size={17} fill="currentColor" aria-hidden="true" />
+              ) : (
+                <span>+{((time - order[0].time) / 1000).toFixed(2)} s</span>
+              )}
             </li>
           ))}
         </ol>
       )}
-      {pouncing && (
-        <Button block variant="primary" icon={Lock} onClick={closePounce}>
-          Close the pounce
-        </Button>
-      )}
-      {pounced.length > 0 && (
-        <p className="buzz-out">Pounced: {pounced.map((team) => team.name).join(', ')}</p>
-      )}
-      {out.length > 0 && !isOver && (
-        <p className="buzz-out">Had a go: {out.map(nameOf).filter(Boolean).join(', ')}</p>
-      )}
-      {passes && order.length > 0 && (
-        <Button block icon={CornerDownRight} onClick={() => passOn(order[0].teamId)}>
-          Pass it on, no points lost
-        </Button>
-      )}
+      {pounced.length > 0 && <p className="buzz-out">Pounced: {namesOf(pounced)}</p>}
+      {out.length > 0 && <p className="buzz-out">Had a go: {namesOf(out)}</p>}
     </Panel>
   );
 }

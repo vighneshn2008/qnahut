@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.2.0] - 2026-12-24
 
 ### Added
 
@@ -42,6 +42,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Players wear T-shirts.
 - Scrollbars, empty tick boxes and the address bar of a phone take the theme's colours.
 - Every question in the demo quiz has 30 seconds.
+- On Windows the app takes 264 MB instead of 354 MB, and its download 80 MB instead of 92 MB.
 
 ### Removed
 
@@ -51,7 +52,9 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- After an update, Windows no longer keeps the installer that brought it, about 90 MB.
 - Links to a part of the website, such as `#watch`, open there instead of at the top.
+- On narrow phones, the website's button to join a quiz is no longer cut off.
 - The timer bar in the opening scene no longer starts wider than its board.
 
 ## [2.1.0] - 2026-12-23

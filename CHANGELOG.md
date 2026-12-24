@@ -6,15 +6,32 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A new 3D stage behind the big screen, the phones, the home page and the website: a
+  polished floor, a glowing board, confetti, sparks, flames, fireworks and an audience.
+- Rounds land on the stage as big letters, and teams come up out of the floor when they
+  are introduced. Lightning strikes when a team buzzes first.
+- The three best teams rise on a podium one by one, and the winners get a trophy.
+- On the website you can play a round yourself: press the buzzer, against the clock.
+- The website's part for makers looks like a code editor, with things to try on the page.
+- A small QNAHUT mark in the corner of the big screen.
 - A 4 minute film on the website that shows a whole quiz on all its screens, with a voice
   and subtitles.
+
+### Changed
+
+- The website opens with a table where a quiz is held together with duct tape, until the
+  tape gives way to the real show.
+- Players wear T-shirts.
+- Every question in the demo quiz has 30 seconds.
 
 ### Removed
 
 - The Surprise me button, from the theme window and the website.
+- "Rounds and slides" from the opening story's list of what the board can show.
 
 ### Fixed
 
+- Links to a part of the website, such as `#watch`, open there instead of at the top.
 - The timer bar in the opening scene no longer starts wider than its board.
 
 ## [2.1.0] - 2026-12-23

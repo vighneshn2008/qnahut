@@ -1,342 +1,140 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { CAST, createPeople, POSES } from './people.js';
-import { createStudioKit } from './studioKit.js';
-import { ordinal } from '../../utils/format.js';
+import { signed } from '../../utils/format.js';
 import { membersOf } from '../../utils/quizFactory.js';
+import { createArena } from './arena.js';
+import { createCrowd } from './crowd.js';
+import { createLedBoard } from './ledBoard.js';
+import { createPodium } from './podium.js';
+import { createSeats } from './seats.js';
+import { createRiser, createStage } from './setPieces.js';
+import { clamp01, smooth } from './shapes.js';
+import { FONT } from './type.js';
 
 /**
- * The live set shown behind a running quiz: every real team at its table,
- * reacting to buzzes and scores as they happen.
+ * The live set behind a running quiz: every real team at its desk, reacting to
+ * buzzes and scores as they happen.
  *
  * `setView` picks what the set is doing:
- *   play      teams at their tables along the bottom, the page's board above
- *   lobby     the same, but only teams whose phone has joined are in their seats
+ *   play      teams at their desks along the bottom, the page's board above
+ *   lobby     the same, but players only come once their phone has joined
+ *   round     a new round opens: dark, searchlights, and then its name lands
  *   intro     the camera visits one team at a time (`setFocus`)
- *   scores    tables rise into a staircase, best team on the left
+ *   scores    desks rise on pillars of light, best team on the left
  *   ceremony  a podium for the top three, revealed with `reveal(place)`
- *   solo      one table, close up, for a team's own phone
  */
 
-const FONT = "'Unbounded Variable', 'Arial Black', sans-serif";
-const SEAT_WIDTH = 2.15;
-const PODIUM = [
-  { x: 0, height: 1.7 },
-  { x: -2.7, height: 1.1 },
-  { x: 2.7, height: 0.65 },
-];
+const FLOOR = 0.26;
+// How far apart the desks stand: a few teams have the whole stage to themselves.
+const spacingFor = (count) => (count < 4 ? 3 : count < 6 ? 2.6 : 2.3);
+// A row holds nine teams. More of them sit in rows, each this much higher and further back.
+const UP = 2.15;
+const BACK = 2.3;
+// Deep enough for a desk and its players to be gone.
+const SUNK = 2.9;
+// When the name of a new round lands, in seconds. The page keeps the same time.
+const ROUND_LANDS = 1.1;
+const rowsFor = (count) => (count < 10 ? 1 : count < 25 ? 2 : 3);
 
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
-const smooth = (x) => x * x * (3 - 2 * x);
-
-export function createTeamStage(canvas, { colors, compact = false, still = false }) {
-  let platform = { width: 9, depth: 3.2 };
-  const kit = createStudioKit(canvas, {
+export function createTeamStage(canvas, { colors, effects, compact = false, still = false }) {
+  const ground = { width: 6.4, depth: 3.4 };
+  const arena = createArena(canvas, {
     compact,
     still,
-    beamTail: 1.35,
-    groundAt: (x, z) =>
-      Math.hypot(x / platform.width, (z + 0.4) / platform.depth) < 1 ? 0.27 : 0.02,
+    groundAt: (x, z) => (Math.hypot(x / ground.width, (z + 0.2) / ground.depth) < 1 ? 0.27 : 0.01),
   });
-  const { scene, camera, size, palette, mats, css, track, canvasTexture, mesh } = kit;
-  const { wallMaterial, key, rimA, rimB, burst, moveConfetti, moveSpots } = kit;
-  const { add, geometry, themed, makePerson, movePerson } = createPeople({ track, mats });
-
-  /* ---- The platform, an oval as wide as the row of tables ---- */
-  const base = new THREE.Group();
-  scene.add(base);
-  mesh(new THREE.CylinderGeometry(1, 1.01, 0.25, 96), mats.stage, base, [0, 0.125, 0]);
-  const rim = mesh(
-    new THREE.CylinderGeometry(1.004, 1.004, 0.035, 96, 1, true),
-    mats.trim,
-    base,
-    [0, 0.235, 0],
+  const { scene, camera, size, palette, floor, key, backdrop } = arena;
+  const base = createStage(arena, { width: ground.width, depth: ground.depth, height: FLOOR });
+  base.group.position.z = -0.2;
+  const risers = [1, 2].map(() => createRiser(arena));
+  const { figures, ...players } = createSeats(arena);
+  const board = createLedBoard(arena);
+  const podium = createPodium(arena, { ...players, figures }, FLOOR);
+  const crowd = createCrowd(
+    arena,
+    Array.from({ length: 28 }, (_, i) => {
+      const row = i < 14 ? 0 : 1;
+      const x = ((i % 14) - 6.5 + row * 0.5) * 1.14 + Math.sin(i * 7.3) * 0.14;
+      return {
+        x,
+        y: 0.1 + row * 0.2 + Math.sin(i * 3.7) * 0.07,
+        z: 5.3 + row * 1.25 - x * x * 0.01,
+        size: 1 + Math.sin(i * 5.1) * 0.06,
+        phase: i * 2.4,
+      };
+    }),
   );
-  rim.castShadow = false;
 
-  /* ---- Tables ---- */
-  const deskShape = track(new RoundedBoxGeometry(1.7, 1.0, 0.66, 5, 0.08));
-  const deskTop = track(new RoundedBoxGeometry(1.8, 0.07, 0.78, 3, 0.035));
-  const panelShape = track(new THREE.PlaneGeometry(1.56, 0.82));
-  const buttonShape = track(new THREE.SphereGeometry(0.15, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2));
-  const buttonRing = track(new THREE.CylinderGeometry(0.19, 0.2, 0.05, 28));
-  const columnShape = track(new RoundedBoxGeometry(1.86, 1, 1.5, 3, 0.04));
-
-  let teams = [];
-  const seats = new Map();
-  const cast = new THREE.Group();
-  scene.add(cast);
-
-  function makePlayers(team, look, standing) {
-    return membersOf(team).map((kind, m) => {
-      const faces = CAST[kind];
-      // The second player starts further along, so a pair never looks alike.
-      return makePerson({ ...faces[(look + m * 3) % faces.length], shirt: 'text', standing });
-    });
-  }
-
-  function makeSeat(team, look) {
-    const group = new THREE.Group();
-    cast.add(group);
-    add(group, deskShape, mats.body, [0, 0.5, 0]);
-    add(group, deskTop, mats.trim, [0, 1.02, 0]);
-    const surface = canvasTexture(768, 404);
-    const front = track(new THREE.MeshBasicMaterial({ map: surface.texture }));
-    add(group, panelShape, front, [0, 0.5, 0.334], false);
-    add(group, buttonRing, mats.dark, [0.62, 1.08, 0.12]);
-    const buttonMaterial = track(
-      new THREE.MeshStandardMaterial({ roughness: 0.25, emissiveIntensity: 0.3 }),
-    );
-    buttonMaterial.color.copy(palette.secondary);
-    buttonMaterial.emissive.copy(palette.secondary);
-    const button = add(group, buttonShape, buttonMaterial, [0.62, 1.1, 0.12]);
-    const people = new THREE.Group();
-    group.add(people);
-    const members = makePlayers(team, look, false);
-    members.forEach((person, m) => {
-      person.group.position.set(members.length === 1 ? 0 : [-0.42, 0.42][m], 0.92, -0.52);
-      person.group.scale.setScalar(0.88);
-      people.add(person.group);
-    });
-    const column = add(group, columnShape, mats.stage, [0, -0.5, -0.3]);
-    column.visible = false;
-    return {
-      look,
-      players: membersOf(team).join(),
-      group,
-      people,
-      members,
-      surface,
-      button,
-      buttonMaterial,
-      column,
-      here: 1,
-      lift: 0,
-      placed: false,
-      buzzAt: -99,
-      joyUntil: -99,
-      sadUntil: -99,
-      drawn: '',
-      photo: null,
-      photoSrc: '',
-    };
-  }
-
-  /** Shrinks the type until `text` fits, then shortens it if it still doesn't. */
-  function fitText(ctx, text, weight, start, min, width) {
-    let fontSize = start;
-    do {
-      ctx.font = `${weight} ${fontSize}px ${FONT}`;
-      fontSize -= 4;
-    } while (fontSize >= min && ctx.measureText(text).width > width);
-    let shown = text;
-    while (shown.length > 2 && ctx.measureText(shown).width > width) {
-      shown = `${shown.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
-    }
-    return shown;
-  }
-
-  /** One line, or two when a long name would have to be tiny. */
-  function nameLines(ctx, name, room) {
-    ctx.font = `750 72px ${FONT}`;
-    const spaces = [...name.matchAll(/ /g)].map(({ index }) => index);
-    if (!spaces.length || ctx.measureText(name).width <= room) return [name];
-    const off = (index) => Math.abs(index - name.length / 2);
-    const at = spaces.reduce((best, index) => (off(index) < off(best) ? index : best));
-    return [name.slice(0, at), name.slice(at + 1)];
-  }
-
-  function drawFront(team, seat, tone) {
-    const place = view === 'scores' ? rankOf(team) : 0;
-    const stamp = [
-      team.name,
-      team.hideScore ? '' : team.score,
-      tone,
-      place,
-      seat.photoSrc && !!seat.photo,
-    ].join('|');
-    if (seat.drawn === stamp) return;
-    seat.drawn = stamp;
-    const { ctx, width, height, texture } = seat.surface;
-    const [fill, text] = {
-      idle: ['raised', css('text')],
-      buzz: ['secondary', '#ffffff'],
-      win: ['success', css('void')],
-    }[tone];
-    ctx.fillStyle = css(fill);
-    ctx.fillRect(0, 0, width, height);
-    ctx.textBaseline = 'middle';
-    let left = 0;
-    if (seat.photo) {
-      const edge = 264;
-      const { width: w, height: h } = seat.photo;
-      const crop = Math.min(w, h);
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(40, 70, edge, edge, 48);
-      ctx.clip();
-      ctx.drawImage(seat.photo, (w - crop) / 2, (h - crop) / 2, crop, crop, 40, 70, edge, edge);
-      ctx.restore();
-      left = 300;
-    }
-    const middle = left + (width - left) / 2;
-    const room = width - left - 70;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = text;
-    const lines = nameLines(ctx, team.name, room);
-    const longest = [...lines].sort((a, b) => b.length - a.length)[0];
-    const start = lines.length > 1 ? 84 : 112;
-    fitText(ctx, longest, 750, start, 46, room); // the same size for both lines
-    const size = Math.max(46, parseInt(ctx.font.match(/(\d+)px/)[1], 10));
-    const top = team.hideScore ? height / 2 : lines.length > 1 ? 126 : 140;
-    lines.forEach((line, i) => {
-      const y = top + (i - (lines.length - 1) / 2) * 84;
-      ctx.fillText(fitText(ctx, line, 750, size, 46, room), middle, y);
-    });
-    if (!team.hideScore) {
-      ctx.fillStyle = tone === 'idle' ? css('primary') : text;
-      const score = Number(team.score) || 0;
-      const line = place ? `${ordinal(place)}   ${score}` : `${score}`;
-      const most = lines.length > 1 ? 116 : 136;
-      ctx.fillText(fitText(ctx, line, 800, most, 60, room), middle, lines.length > 1 ? 300 : 286);
-    }
-    texture.needsUpdate = true;
-  }
-
-  const rankOf = (team) => 1 + teams.filter((other) => other.score > team.score).length;
-  const ranked = () => [...teams].sort((a, b) => b.score - a.score);
-
-  function loadPhoto(seat, src) {
-    seat.photoSrc = src || '';
-    seat.photo = null;
-    if (!src) return;
-    const image = new Image();
-    image.onload = () => {
-      if (seat.photoSrc !== src) return;
-      seat.photo = image;
-      requestStill();
-    };
-    image.src = src;
-  }
-
-  /* ---- The winners' podium, built the first time it is needed ---- */
-  const podium = new THREE.Group();
-  podium.visible = false;
-  scene.add(podium);
-  let steps = [];
-  let winners = [];
-  let revealed = 4;
-  const stepShape = track(new RoundedBoxGeometry(2.6, 1, 2.0, 4, 0.05));
-
-  function buildPodium() {
-    podium.clear();
-    winners = ranked().slice(0, 3);
-    revealed = 4;
-    steps = winners.map((team, i) => {
-      const { x, height } = PODIUM[i];
-      const group = new THREE.Group();
-      group.position.set(x, 0.25, 0);
-      podium.add(group);
-      const block = add(group, stepShape, i === 0 ? mats.trim : mats.body, [0, height / 2, 0]);
-      block.scale.y = height;
-      const surface = canvasTexture(256, 256);
-      const { ctx, texture } = surface;
-      ctx.fillStyle = i === 0 ? css('void') : css('primary');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `850 190px ${FONT}`;
-      ctx.fillText(String(rankOf(team)), 128, 138);
-      texture.needsUpdate = true;
-      const number = add(
-        group,
-        geometry('stepNumber', () => new THREE.PlaneGeometry(0.6, 0.6)),
-        track(new THREE.MeshBasicMaterial({ map: texture, transparent: true })),
-        [0, height / 2, 1.012],
-        false,
-      );
-      number.receiveShadow = false;
-      const people = new THREE.Group();
-      people.position.y = height;
-      group.add(people);
-      const members = makePlayers(team, seats.get(team.id)?.look ?? i, true);
-      members.forEach((person, m) => {
-        person.group.position.x = members.length === 1 ? 0 : [-0.55, 0.55][m];
-        person.group.scale.setScalar(0.86);
-        people.add(person.group);
-      });
-      return { team, people, members, height, x, shown: 0, at: -99 };
-    });
-    if (steps[0]) steps[0].cup = makeCup(steps[0].people);
-    paint();
-  }
-
-  function makeCup(parent) {
-    const cup = new THREE.Group();
-    const profile = [
-      [0.0, 0],
-      [0.2, 0],
-      [0.2, 0.06],
-      [0.06, 0.12],
-      [0.05, 0.26],
-      [0.2, 0.36],
-      [0.27, 0.52],
-      [0.29, 0.74],
-      [0.25, 0.74],
-      [0.0, 0.5],
-    ].map(([x, y]) => new THREE.Vector2(x, y));
-    const gold = track(
-      new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.18, side: THREE.DoubleSide }),
-    );
-    gold.color.set('#FFC93C');
-    add(
-      cup,
-      geometry('cup', () => new THREE.LatheGeometry(profile, 40)),
-      gold,
-    );
-    const handle = geometry('handle', () => new THREE.TorusGeometry(0.13, 0.026, 10, 28));
-    add(cup, handle, gold, [0.3, 0.56, 0]);
-    add(cup, handle, gold, [-0.3, 0.56, 0]);
-    cup.position.set(0, 0, 0.62);
-    cup.scale.setScalar(1.25);
-    parent.add(cup);
-    return cup;
-  }
+  crowd.hall.visible = false;
+  // What the theme chose for the set.
+  const chosen = {};
 
   /* ---- State ---- */
+  let teams = [];
+  const seats = new Map();
   let view = 'play';
   let share = 0.4;
   let focusId = null;
   let clock = 0;
   let viewTime = 0;
+  const focus = { seat: null, time: 0 };
+  // How far the camera has come in, from 0, the whole row, to 1, one team.
+  let near = 0;
+  const applause = { until: -99, x: 0 };
+  const arrival = { seat: null, at: -99 };
+  const spot = { x: 0, z: 0 };
+  let shown = null;
   let last = 0;
   let frame = 0;
   let running = false;
   let disposed = false;
   let stillFrame = 0;
-  let pose = null;
-  const closeLight = new THREE.PointLight(0xffffff, 0, 8, 1.6);
-  scene.add(closeLight);
-  const spotAt = { x: 0, z: 0 };
 
-  function paint() {
-    themed.forEach(({ material, key: name, shade }) =>
-      material.color.copy(palette[name]).multiplyScalar(shade),
-    );
-    for (const seat of seats.values()) {
-      seat.buttonMaterial.color.copy(palette.secondary);
-      seat.buttonMaterial.emissive.copy(palette.secondary);
-      seat.drawn = '';
-    }
+  /* Things that happen a little later, unless something else begins first. */
+  const cues = [];
+  const cue = (wait, action) => !still && cues.push({ at: clock + wait, action });
+  function runCues() {
+    for (const { action } of cues.filter(({ at }) => at <= clock)) action();
+    const waiting = cues.filter(({ at }) => at > clock);
+    cues.splice(0, cues.length, ...waiting);
   }
 
-  /** Where a table stands: a gentle arc, or the staircase for the scores. */
+  const rankOf = (team) => 1 + teams.filter((other) => other.score > team.score).length;
+  const ranked = () => [...teams].sort((a, b) => b.score - a.score);
+  const easeOf = (delta) => (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
+
+  /* ---- Where everybody sits ---- */
+
+  const rows = () => (view === 'scores' ? 1 : rowsFor(teams.length));
+  const across = () => Math.max(1, Math.ceil(teams.length / rows()));
+  const spacing = () => spacingFor(across());
+  const rowWidth = () => Math.max(3, across()) * spacing();
+
   function placeFor(index) {
-    const x = (index - (teams.length - 1) / 2) * SEAT_WIDTH;
-    const bend = view === 'scores' ? 0 : Math.min(0.035, 0.5 / (teams.length * SEAT_WIDTH));
-    return { x, z: x * x * bend * 0.6, turn: -x * bend * 0.9 };
+    const wide = across();
+    const row = Math.floor(index / wide);
+    const inRow = Math.min(wide, teams.length - row * wide);
+    const x = ((index % wide) - (inRow - 1) / 2) * spacing();
+    // The ends of a row turn in towards the camera.
+    const bend = view === 'scores' ? 0 : Math.min(0.05, 0.8 / (wide * spacing()));
+    const forward = rows() === 1 ? x * x * bend * 0.3 : 0;
+    return { x, y: FLOOR + row * UP, z: forward - row * BACK, turn: -x * bend };
   }
 
-  const rowWidth = () => Math.max(3.4, teams.length) * SEAT_WIDTH;
+  function layGround() {
+    const ceremony = view === 'ceremony';
+    const deep = rows() - 1;
+    ground.width = ceremony ? 6 : rowWidth() / 2 + 1.9;
+    ground.depth = ceremony ? 3.5 : 3.4 + deep * 1.2;
+    base.resize(ground.width, ground.depth);
+    floor.setStage({ z: -0.2, ...ground, height: FLOOR, rings: 6 });
+    risers.forEach((riser, i) => {
+      riser.group.visible = !ceremony && i < deep;
+      if (!riser.group.visible) return;
+      riser.set({ width: rowWidth() + 0.9, height: FLOOR + (i + 1) * UP, z: -(i + 1) * BACK });
+    });
+  }
+
+  /* ---- The camera ---- */
 
   /** Distance at which something this wide and tall fits the part of the screen it gets. */
   function distanceFor(width, height, part = 1) {
@@ -344,222 +142,302 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     return Math.max(width / (2 * half * camera.aspect), height / (2 * half * part));
   }
 
-  /** `drop` moves the subject down the screen (0.5 = to the bottom edge), `side` to the right. */
-  function wantedPose() {
-    const seat = focusId && seats.get(focusId);
+  const eye = new THREE.Vector3();
+  const look = new THREE.Vector3();
+
+  /**
+   * Where the camera should be. `drop` moves the subject down the screen and `side` to
+   * the right, in parts of the screen; `rate` is how fast the camera gets there.
+   */
+  function wantedShot() {
+    const isWide = camera.aspect > 1.15;
     if (view === 'ceremony') {
-      const step = steps[revealed - 1];
-      if (step && viewTime - step.at < 3.4 && revealed <= 3) {
-        const y = step.height + 1.45;
-        const d = distanceFor(4.6, 5.2);
-        return { eye: [step.x * 0.7, y + 0.5, d], look: [step.x, y, 0], drop: 0.15, side: 0 };
+      const step = podium.steps[podium.revealed - 1];
+      if (step && clock - shown.at < 3.2) {
+        eye.set(step.x * 0.7, step.height + 1.5, distanceFor(5.4, 5.7 + step.height * 0.7));
+        look.set(step.x, 1.55 + step.height * 0.66, 0);
+        return { drop: 0.11, side: 0, roll: 0, rate: 3.4 };
       }
-      const d = distanceFor(10, 7.8);
-      return {
-        eye: [Math.sin(clock * 0.16) * 1.6, 3.2, d],
-        look: [0, 2.5, 0],
-        drop: 0.13,
-        side: 0,
-      };
-    }
-    if (seat && view !== 'scores' && view !== 'solo') {
-      const { x, z } = seat.group.position;
-      const wide = camera.aspect > 1.15;
-      const d = distanceFor(wide ? 5.6 : 2.7, 3.7);
-      return {
-        eye: [x * 0.82, 2.3, z + d],
-        look: [x, 1.75, z],
-        drop: wide ? 0.02 : 0.14,
-        side: wide && view !== 'intro' ? -0.2 : wide ? -0.17 : 0,
-      };
+      const far = distanceFor(10.4, 8.2);
+      // It creeps closer while everybody waits, and circles the winners after.
+      const wait = podium.revealed > 1 ? clamp01((clock - (shown?.at ?? clock)) / 6) : 0;
+      eye.set(still ? 0 : Math.sin(clock * 0.2) * 2.2, 2.5, far * (1 - wait * 0.06));
+      look.set(0, 2.75, 0);
+      return { drop: 0.13, side: 0, roll: 0, rate: 2 };
     }
     if (view === 'scores') {
-      const d = distanceFor(rowWidth() + 1, 7.6, 0.86) + 0.5;
-      return { eye: [0, 4.2, d], look: [0, 2.9, 0], drop: 0.06, side: 0 };
+      const far = distanceFor(rowWidth() + 0.9, 6.1, 0.84) + 0.6;
+      // Many teams leave room above and below: keep them in the lower middle then.
+      const seen = far * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const foot = Math.min(0.88, 0.6 + 3.05 / seen);
+      eye.set(0, 2.6, far);
+      look.set(0, 2.55, 0);
+      return { drop: foot - 0.5 - 2.55 / seen, side: 0, roll: 0, rate: 2.6 };
+    }
+    if (focus.seat) {
+      // Low and close, with the team on the left and room for its name on the right.
+      const push = still ? 0.5 : smooth(clamp01(focus.time / 5));
+      if (isWide) {
+        eye.set(0.95 - push * 0.4, 1.2, 5.75 - push * 0.55);
+        look.set(0.12, 1.6, 0);
+      } else {
+        eye.set(0.5 - push * 0.3, 1.5, distanceFor(2.6, 4.4) * (1 - push * 0.08));
+        look.set(0, 1.25, 0);
+      }
+      focus.seat.group.updateWorldMatrix(true, false);
+      focus.seat.group.localToWorld(eye);
+      focus.seat.group.localToWorld(look);
+      const rate = view === 'intro' ? 4.4 : 7;
+      return isWide
+        ? { drop: 0.01, side: -0.2, roll: 0.035, rate }
+        : { drop: -0.08, side: 0, roll: 0.02, rate };
     }
     if (view === 'solo') {
-      const d = distanceFor(2.5, 3.0);
-      return { eye: [0, 2.2, d], look: [0, 1.46, 0], drop: 0, side: 0 };
+      // A single team, on its own phone.
+      eye.set(0.5, 1.95, distanceFor(2.7, 3.5));
+      look.set(0, 1.28, 0);
+      return { drop: 0, side: 0, roll: 0, rate: 3 };
     }
-    // The ends of a long row curve towards the camera, so step back by as much.
-    const d = distanceFor(rowWidth(), 3.15, share) + placeFor(teams.length - 1).z;
-    return { eye: [0, 3.0, d], look: [0, 1.42, 0], drop: 0.5 - share / 2, side: 0 };
+    const deep = rows() - 1;
+    const tall = 3.15 + deep * UP;
+    const middle = 1.42 + (deep * UP) / 2;
+    // The ends of a long row come towards the camera, so step back by as much.
+    const reach = placeFor(across() - 1).z;
+    eye.set(0, 3 + deep * 1.7, distanceFor(rowWidth() + 0.4, tall, share) + Math.max(0, reach));
+    look.set(0, middle, 0);
+    return { drop: 0.5 - share / 2, side: 0, roll: 0, rate: 3 };
   }
 
-  function placeCamera(delta) {
-    const want = wantedPose();
-    const goal = [...want.eye, ...want.look, want.drop, want.side];
-    const ease = still || !pose ? 1 : 1 - Math.exp(-delta * (focusId ? 4.2 : 2.6));
-    pose = pose ? pose.map((value, i) => value + (goal[i] - value) * ease) : goal;
-    const sway = still || view === 'solo' ? 0 : Math.sin(clock * 0.22) * 0.22;
-    camera.position.set(pose[0] + sway, pose[1], pose[2]);
-    camera.lookAt(pose[3], pose[4], pose[5]);
+  let shot = null;
+  function moveCamera(delta) {
+    const want = wantedShot();
+    const goal = [...eye.toArray(), ...look.toArray(), want.drop, want.side, want.roll];
+    const ease = shot ? easeOf(delta)(want.rate) : 1;
+    shot = shot ? shot.map((value, i) => value + (goal[i] - value) * ease) : goal;
+    const sway = still ? 0 : Math.sin(clock * 0.22) * 0.2 * (1 - near);
+    camera.position.set(shot[0] + sway, shot[1], shot[2]);
     const { width: w, height: h } = size;
-    camera.setViewOffset(w, h, -pose[7] * w, -pose[6] * h, w, h);
+    camera.setViewOffset(w, h, -shot[7] * w, -shot[6] * h, w, h);
+    camera.lookAt(shot[3], shot[4], shot[5]);
+    camera.rotateZ(shot[8]);
+    camera.updateMatrixWorld();
   }
 
-  function moveSeats(delta) {
-    const glide = still ? 1 : 1 - Math.exp(-delta * 3.2);
-    const order = view === 'scores' ? ranked() : teams;
-    const scores = teams.map((team) => Number(team.score) || 0);
-    const low = Math.min(...scores);
-    const span = Math.max(...scores) - low;
-    const anyBuzz = [...seats.values()].some((seat) => clock - seat.buzzAt < 1.6);
+  /* ---- The teams ---- */
+
+  /** What a team is doing, since when, and whether something goes on beside it. */
+  function moodOf(team, seat, leads) {
+    const passed = (at) => clock - at;
+    if (passed(seat.joyAt) < 3) return { mood: 'cheer', since: passed(seat.joyAt) };
+    if (passed(seat.cameAt) < 2.2) return { mood: 'cheer', since: passed(seat.cameAt) };
+    if (view === 'intro' && focus.seat === seat) return { mood: 'cheer', since: focus.time };
+    if (view === 'round' && !still && viewTime > ROUND_LANDS && viewTime < ROUND_LANDS + 2.6)
+      return { mood: 'cheer', since: viewTime - ROUND_LANDS };
+    if (leads && viewTime > 1.7) return { mood: 'cheer', since: viewTime - 1.7 };
+    if (passed(seat.sadAt) < 2.4) return { mood: 'sad', since: passed(seat.sadAt) };
+    if (team.buzzed || passed(seat.buzzAt) < 0.5)
+      return { mood: 'buzz', since: passed(seat.buzzAt) };
+    if (clock < applause.until)
+      return { mood: 'clap', toward: Math.sign(applause.x - seat.group.position.x) };
+    if (focus.seat && near > 0.3)
+      return { toward: Math.sign(focus.seat.group.position.x - seat.group.position.x) };
+    return {};
+  }
+
+  /** When the pillar of the team in this place starts to grow. The best one is last. */
+  const waitFor = (place) => 0.45 + (teams.length - 1 - place) * Math.min(0.2, 1.4 / teams.length);
+
+  function moveTeams(delta) {
+    const ease = easeOf(delta);
+    const scores = view === 'scores';
+    const order = scores ? ranked() : teams;
+    const points = teams.map((team) => Number(team.score) || 0);
+    const least = Math.min(...points);
+    const span = Math.max(...points) - least;
 
     teams.forEach((team, i) => {
       const seat = seats.get(team.id);
-      const { x, z, turn } = placeFor(order.indexOf(team));
+      const place = order.indexOf(team);
+      const { x, y, z, turn } = placeFor(place);
       const { position, rotation } = seat.group;
-      const step = seat.placed ? glide : 1;
+      const step = seat.placed ? ease(3.2) : 1;
       seat.placed = true;
       position.x += (x - position.x) * step;
       position.z += (z - position.z) * step;
       rotation.y += (turn - rotation.y) * step;
 
-      // The staircase waits a moment, then grows from last place to first.
-      let lift = 0;
-      if (view === 'scores') {
-        const share01 = span ? (scores[i] - low) / span : 0;
-        const wait = 0.5 + (teams.length - 1 - order.indexOf(team)) * 0.16;
-        lift = (0.2 + share01 * 2.5) * smooth(clamp01((viewTime - wait) / 0.5));
-      }
-      seat.lift += (lift - seat.lift) * (still ? 1 : 1 - Math.exp(-delta * 4));
-      position.y = 0.25 + seat.lift;
-      seat.column.visible = seat.lift > 0.02;
-      seat.column.scale.y = Math.max(0.01, seat.lift);
-      seat.column.position.y = -seat.lift / 2;
-
-      const wanted = view === 'lobby' && !team.connected ? 0 : 1;
-      if (wanted && seat.here < 0.05 && view === 'lobby') seat.joyUntil = clock + 2.2;
-      seat.here += (wanted - seat.here) * (still ? 1 : 1 - Math.exp(-delta * 7));
-      seat.people.visible = seat.here > 0.03;
-      seat.people.position.y = (seat.here - 1) * 1.7;
-
-      const sinceBuzz = clock - seat.buzzAt;
-      const joy = clock < seat.joyUntil;
-      const sad = clock < seat.sadUntil;
-      const first = view === 'scores' && viewTime > 1.4 && scores[i] === low + span && span > 0;
-      const waving = view === 'intro' && focusId === team.id;
-      const buzzed = team.buzzed || sinceBuzz < 0.4;
-      seat.members.forEach((person, m) => {
-        let options = { speed: 7 };
-        person.lookTarget = Math.sin(clock * 0.6 + i * 2 + m * 3) * 0.26;
-        if (joy || first || waving) {
-          person.target = POSES.cheer;
-          person.lookTarget = 0;
-          options = {
-            speed: 12,
-            happy: 1,
-            bounce: Math.abs(Math.sin(clock * 6.5 + m * 0.8)) * (first ? 0.07 : 0.2),
-          };
-        } else if (sad) {
-          person.target = POSES.rest;
-          person.lookTarget = 0;
-          options = { speed: 5, sad: 1 };
-        } else if (buzzed && m === 0) {
-          // The hand comes down on the buzzer, then goes up until the buzz is cleared.
-          person.target = sinceBuzz < 0.6 ? POSES.slam : POSES.raise;
-          person.lookTarget = 0;
-          options = {
-            speed: sinceBuzz < 0.6 ? 26 : 13,
-            bounce: 0.12 * Math.exp(-Math.max(0, sinceBuzz) * 6),
-          };
-        } else if (buzzed) {
-          person.lookTarget = -0.6;
-          person.target = POSES.rest;
-        } else {
-          person.target = (i + m + Math.floor(clock / 7)) % 3 === 0 ? POSES.think : POSES.rest;
-          if (anyBuzz) person.target = POSES.rest;
-        }
-        movePerson(person, delta, clock, options);
-      });
-      seat.button.scale.y = buzzed && sinceBuzz < 0.9 ? 0.45 : 1;
-      seat.buttonMaterial.emissiveIntensity = buzzed ? 2.2 : 0.3;
-      drawFront(
-        team,
-        seat,
-        joy && view !== 'intro' && view !== 'lobby' ? 'win' : buzzed ? 'buzz' : 'idle',
+      // The pillars wait a moment, then grow from last place to first.
+      const part = span ? (points[i] - least) / span : 0;
+      const wait = waitFor(place);
+      const goal = scores ? (0.25 + part * 2.15) * smooth(clamp01((viewTime - wait) / 0.55)) : 0;
+      seat.lift += (goal - seat.lift) * ease(5);
+      const leads = scores && span > 0 && part === 1;
+      const { mood, since, toward } = moodOf(team, seat, leads);
+      const thud = mood === 'buzz' && !still ? Math.exp(-since * 5) * 0.08 : 0;
+      // In a close-up the other desks sink into the stage, and leave it to the team.
+      const away = focus.seat && focus.seat !== seat ? 1 : 0;
+      seat.sunk += (away - seat.sunk) * ease(away ? 6 : 4.5);
+      seat.group.visible = seat.sunk < 0.95;
+      position.y = y + seat.lift + thud - seat.sunk * SUNK;
+      seat.desk.raise(
+        seat.lift,
+        leads ? palette.primary : palette.raised,
+        leads ? 0.8 : 1.5 - near,
       );
+
+      // Players spring up from behind their desk once their phone is there.
+      const here = view !== 'lobby' || team.connected ? 1 : 0;
+      seat.rising += ((here - seat.here) * 110 - seat.rising * 13) * delta;
+      seat.here = still ? here : seat.here + seat.rising * delta;
+      seat.people.visible = seat.here > 0.03;
+      seat.people.position.y = (seat.here - 1) * 1.9;
+      if (seat.people.visible) players.act(seat, delta, clock, { mood, since, toward });
+
+      const won = mood === 'cheer' && clock - seat.joyAt < 3;
+      const buzzed = mood === 'buzz';
+      const hurt = mood === 'sad' && since < 1.6;
+      let tint = null;
+      if (won) tint = palette.success;
+      else if (buzzed || hurt) tint = palette.secondary;
+      else if (leads || (mood === 'cheer' && since < (view === 'intro' ? 9 : 1)))
+        tint = palette.primary;
+      if (tint) seat.tint = tint;
+      seat.on += ((tint ? (leads ? 0.6 : 1) : 0) - seat.on) * ease(14);
+      const lit = here ? 1 : 0.45;
+      const dimmed = focus.seat && focus.seat !== seat ? 1 - 0.94 * near : 1;
+      seat.desk.light(seat.on, seat.tint || palette.secondary, lit * dimmed, seat.own);
+      let tone = 'idle';
+      if (won) tone = 'win';
+      else if (buzzed || hurt) tone = 'buzz';
+      else if (leads && viewTime > wait) tone = 'lead';
+      else if (!here) tone = 'away';
+      players.drawFront(seat, team, {
+        tone,
+        place: scores ? rankOf(team) : 0,
+        gain: clock - seat.gainAt < 1.6 ? seat.gain : '',
+      });
     });
   }
 
-  function moveWinners(delta) {
-    steps.forEach((step, i) => {
-      const on = revealed <= i + 1;
-      step.shown += ((on ? 1 : 0) - step.shown) * (still ? 1 : 1 - Math.exp(-delta * 6));
-      step.people.visible = step.shown > 0.02;
-      step.people.scale.setScalar(Math.max(0.001, step.shown));
-      step.members.forEach((person, m) => {
-        person.target = POSES.cheer;
-        const calm = viewTime - step.at > 5 && i > 0;
-        if (calm) {
-          const beat = Math.sin(clock * 14 + m * 2) * 0.17;
-          person.target = POSES.holdClap.map((value, k) => (k % 3 === 1 ? value + beat : value));
-        }
-        person.lookTarget = calm ? -Math.sign(step.x) * 0.4 : 0;
-        movePerson(person, delta, clock, {
-          speed: calm ? 22 : 10,
-          happy: 1,
-        });
-        // They jump with their legs, so the whole figure moves.
-        person.group.position.y = calm ? 0 : Math.abs(Math.sin(clock * 6.2 + m * 0.8 + i)) * 0.2;
-      });
-      if (step.cup) {
-        step.cup.rotation.y = clock * 0.9;
+  /* ---- Light ---- */
+
+  // How far the room is turned down, and how loudly the audience cheers.
+  const mood = { dim: 0, joy: 0 };
+  const ray = new THREE.Vector3();
+
+  const headOf = (seat) => ({
+    x: seat.group.position.x,
+    y: seat.group.position.y + 1.45,
+    z: seat.group.position.z - 0.4,
+  });
+
+  function light(delta) {
+    const ease = easeOf(delta);
+    const { seat } = focus;
+    const buzzing = seat && view !== 'intro';
+    const winner = [...seats.values()].find((other) => clock - other.joyAt < 2.8);
+    let beam = { rest: 0.3 };
+    let dim = near * 0.92;
+    let glow = null;
+    if (view === 'ceremony') {
+      const waiting = podium.revealed > 1 && (!shown?.step || clock - shown.at > 2.6);
+      if (waiting && !still) {
+        // Searchlights while the drums roll.
+        const x = Math.sin(clock * 2.1) * 3.6;
+        beam = { target: { x, y: 0.6, z: 0.9 + Math.cos(clock * 1.3) * 0.8 }, power: 0.85 };
+        dim = 0.86;
+      } else if (shown?.step) {
+        const { x, height } = shown.step;
+        beam = { target: { x, y: height + 1.5, z: 0 }, power: 0.62, strength: 190 };
+        glow = { x: x + 0.4, y: height + 2.4, z: 2.8, power: 3, color: palette.primary };
+        dim = 0.42;
       }
-    });
+    } else if (view === 'round' && !still && viewTime < ROUND_LANDS) {
+      // The lights go down, and the searchlights cross over the teams.
+      const x = Math.cos((viewTime / ROUND_LANDS) * 3.6) * rowWidth() * 0.42;
+      beam = { target: { x, y: 1, z: 0.6 }, power: 1 };
+      dim = 0.97;
+    } else if (arrival.seat && clock - arrival.at < 1.7) {
+      beam = { target: headOf(arrival.seat), power: 0.9 };
+    } else if (seat) {
+      beam = { target: headOf(seat), power: buzzing ? 0.45 : 0.85, spread: 1.5 };
+      const { x, z } = seat.group.position;
+      const color = buzzing ? palette.primary : palette.text;
+      glow = { x: x - 0.2, y: 2.4, z: z + 2.2, power: buzzing ? 9 : 4, color };
+    } else if (winner) {
+      const at = headOf(winner);
+      beam = { target: at, power: 0.7, strength: 180 };
+      glow = { x: at.x, y: at.y + 0.9, z: at.z + 2.4, power: 4, color: palette.success };
+      dim = 0.3;
+    } else if (view === 'scores' && viewTime > 1.7) {
+      const first = seats.get(ranked()[0]?.id);
+      if (first && first.on > 0.1) beam = { target: headOf(first), power: 0.6, strength: 170 };
+      dim = 0.2;
+    }
+    mood.dim += (dim - mood.dim) * ease(view === 'round' ? 9 : 4);
+    arena.dim(mood.dim);
+
+    // The spotlight covers the whole row, or closes in on whoever has the floor.
+    if (seat) Object.assign(spot, headOf(seat));
+    const close = near * near;
+    const deep = (rows() - 1) * UP;
+    const wide = view === 'ceremony' ? 5.6 : rowWidth() / 2 + 1.2;
+    key.position.set(
+      THREE.MathUtils.lerp(1.5, spot.x - 2.7, close),
+      11 + deep,
+      THREE.MathUtils.lerp(12.5, spot.z + 12.9, close),
+    );
+    key.target.position.set(spot.x * close, 1.2 + deep / 2, spot.z * close);
+    key.angle = THREE.MathUtils.lerp(Math.min(0.95, Math.atan(wide / 15) + 0.14), 0.13, close);
+    // Before a round lands, there is hardly more than the searchlights.
+    const dark = view === 'round' && !still && viewTime < ROUND_LANDS ? 0.16 : 1;
+    key.intensity += (430 * dark - key.intensity) * ease(dark < 1 ? 14 : 20);
+
+    // A hung picture is kept darker where the page writes straight over it.
+    const free = view === 'scores' || view === 'ceremony' ? 0.6 : 0.3;
+    backdrop.uniforms.wordsFrom.value = board.on || focus.seat ? 1.3 : free;
+    // The lamps hang just out of sight, so that none of them covers a word.
+    ray.set(0, 1, 0.5).unproject(camera).sub(camera.position);
+    const top = camera.position.y - (ray.y / ray.z) * (camera.position.z + 0.6);
+    arena.beams.hang(Math.max(0, top + 0.8 - 9.6));
+    arena.beams.update(delta, camera, beam);
+    arena.update(delta, glow);
   }
 
   function update(delta) {
     clock += delta;
     viewTime += delta;
+    runCues();
+    figures.clock.value = clock;
     const ceremony = view === 'ceremony';
-    cast.visible = !ceremony;
-    podium.visible = ceremony;
-    const width = ceremony ? 7 : view === 'solo' ? 2.4 : rowWidth() / 2 + 1.6;
-    platform = { width, depth: ceremony ? 3.6 : view === 'solo' ? 1.9 : 3.4 };
-    base.position.z = -0.3;
-    base.scale.set(platform.width, 1, platform.depth);
-    if (ceremony) moveWinners(delta);
-    else moveSeats(delta);
-    placeCamera(delta);
-
-    /* The set dims around whoever has the floor. */
-    const seat = focusId && seats.get(focusId);
-    const step = ceremony ? steps[revealed - 1] : null;
-    const waiting = ceremony && revealed > 1;
-    const dim = waiting ? 0.42 : seat && view !== 'intro' ? 0.62 : 1;
-    const ease = still ? 1 : 1 - Math.exp(-delta * 4);
-    key.position.set(4.5, 12, 11);
-    key.target.position.set(0, 1.2, 0);
-    key.angle = Math.min(0.95, 0.45 + rowWidth() * 0.02);
-    key.intensity += (420 * dim - key.intensity) * ease;
-    rimA.position.set(-9.5, 6, 6);
-    rimB.position.set(9.5, 6, 6);
-    rimA.intensity = 50 * dim;
-    rimB.intensity = 45 * dim;
-    scene.environmentIntensity += (0.38 * dim - scene.environmentIntensity) * ease;
-    wallMaterial.uniforms.level.value += (dim - wallMaterial.uniforms.level.value) * ease;
-
-    const lit = seat || (step && revealed <= 3);
-    if (seat) Object.assign(spotAt, { x: seat.group.position.x, z: seat.group.position.z - 0.4 });
-    else if (step) Object.assign(spotAt, { x: step.x, z: 0 });
-    moveSpots(delta, Boolean(lit) && view !== 'solo', spotAt, step ? step.height + 1.2 : 1.7, 20);
-    closeLight.position.set(spotAt.x, 3.4, spotAt.z + 2.6);
-    closeLight.color.copy(palette.text);
-    closeLight.intensity += ((lit ? 5 : 0) - closeLight.intensity) * ease;
-
-    moveConfetti(delta, clock);
+    const seat = ceremony || view === 'scores' ? null : seats.get(focusId) || null;
+    if (seat !== focus.seat) Object.assign(focus, { seat, time: 0 });
+    focus.time += delta;
+    near += ((seat ? 1 : 0) - near) * easeOf(delta)(seat ? 7 : 3.4);
+    if (ceremony) {
+      podium.update(delta, { still });
+      const cheering = shown?.step && clock - shown.at < 2.4 ? 0.45 : 0;
+      const joy = podium.revealed === 1 ? 1 : cheering;
+      mood.joy += (joy - mood.joy) * easeOf(delta)(4);
+      crowd.hall.visible = camera.aspect > 1.15;
+      crowd.move(clock, mood.joy, arena.lightning.level());
+    } else moveTeams(delta);
+    moveCamera(delta);
+    light(delta);
+    const deep = (rows() - 1) * BACK;
+    board.update(delta, { deep: Math.max(6, shot[2] + 2.3 + deep), still });
   }
+
+  /* ---- Running ---- */
 
   function loop(now) {
     if (!running) return;
     frame = requestAnimationFrame(loop);
     const raw = Math.max(0, now - last) / 1000;
     last = now;
-    kit.watchSpeed(raw);
+    arena.watchSpeed(raw);
     update(Math.min(raw, 0.05));
-    kit.draw();
+    arena.draw();
   }
 
   function requestStill() {
@@ -567,114 +445,283 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
     stillFrame = requestAnimationFrame(() => {
       stillFrame = 0;
       for (let i = 0; i < 12; i += 1) update(0.05);
-      kit.draw();
+      arena.draw();
     });
   }
 
-  function setColors(next) {
-    kit.setColors(next);
-    paint();
-    if (view === 'ceremony') {
-      const at = revealed;
-      buildPodium();
-      revealed = at;
+  function repaint() {
+    figures.recolor(chosen.shirts === 'team');
+    crowd.recolor();
+    podium.paint();
+    for (const seat of seats.values()) {
+      seat.drawn = '';
+      seat.own = chosen.shirts === 'team' ? players.colorOf(seat.look) : null;
     }
+  }
+
+  function setTheme(next, choices) {
+    Object.assign(chosen, choices);
+    arena.setTheme(next, choices);
+    board.setFrame(chosen.frame);
+    repaint();
     requestStill();
   }
 
-  setColors(colors);
+  /** Rockets behind the podium, one after another. */
+  function celebrate(count = 7) {
+    const colors = ['primary', 'text', 'secondary', 'primary', 'success', 'text', 'primary'];
+    for (let i = 0; i < count; i += 1) {
+      const side = i % 2 ? 1 : -1;
+      arena.fireworks.launch(side * (3.2 + ((i * 1.7) % 4.6)), 5.6 + ((i * 2.3) % 2.6), -6.4, {
+        wait: i * 0.38,
+        wide: 6 + ((i * 1.3) % 2),
+        color: colors[i % colors.length],
+      });
+    }
+  }
+
+  const showGain = (seat, points) =>
+    Object.assign(seat, { gain: points ? signed(points) : '', gainAt: clock });
+  /** A team in the spotlight for the first time: fire, sparks and a burst of light. */
+  function present(seat) {
+    const { x, z } = seat.group.position;
+    arena.burst.flash(x, FLOOR + 1.9, z - 1.6, palette.primary, 11);
+    floor.wave(x, z, palette.primary, { power: 0.8, speed: 7, life: 1.8 });
+    for (const side of [-1, 1]) {
+      // The one on the right stays clear of the team's name.
+      const out = side < 0 ? 1.45 : 1.1;
+      arena.flames.fire(x + side * out, FLOOR, z - 1.4, { tall: 3.4, seconds: 1.25 });
+      arena.sparks.light(x + side * 1.05, FLOOR, z - 0.9, { seconds: 1.5, speed: 7.6, wide: 0.13 });
+    }
+  }
+
+  /** The name of a new round has landed on the board. */
+  function openRound() {
+    const side = rowWidth() / 2 + 0.7;
+    arena.burst.flash(0, 5, -4, palette.primary, 30);
+    floor.wave(0, 1, palette.primary, { power: 0.9, speed: 9, life: 2 });
+    arena.shake(0.7);
+    for (const x of [-side, side]) arena.flames.fire(x, FLOOR, -1, { tall: 4.4, seconds: 1.4 });
+  }
+
+  /** Lights up the pillars of the best teams as they arrive, the leader's most of all. */
+  function cheerScores() {
+    ranked()
+      .slice(0, 3)
+      .forEach((team, place) => {
+        cue(waitFor(place) + 0.75, () => {
+          const { x, z } = seats.get(team.id).group.position;
+          const first = place === 0;
+          floor.wave(x, z, palette.primary, { power: first ? 0.9 : 0.4, speed: 8, life: 1.7 });
+          if (!first) return;
+          const top = seats.get(team.id).group.position.y + 1.4;
+          arena.burst.flash(x, top, z - 1.4, palette.primary, 13);
+          for (const side of [-1, 1])
+            arena.sparks.light(x + side * 1.15, FLOOR, z, { seconds: 1.7, speed: 9, wide: 0.1 });
+        });
+      });
+  }
+
+  const strike = (seat) => {
+    if (!still) arena.strike(players.buzzerOf(seat));
+  };
+
+  setTheme(colors, effects);
+  layGround();
   document.fonts
-    ?.load(`800 64px ${FONT}`, 'Team')
+    ?.load(`800 64px ${FONT}`, 'Team 0123')
     .then(() => {
-      paint();
+      repaint();
       requestStill();
     })
     .catch(() => {});
 
   return {
     resize(width, height) {
-      kit.resize(width, height);
-      pose = null;
+      arena.resize(width, height);
+      shot = null;
       requestStill();
     },
-    setColors,
-    /** A picture to stand behind the tables, or nothing for the curtain. */
-    setBackdrop: (src) => kit.setBackdrop(src, requestStill),
-    /** `{ id, name, kind, members, photo, look, score, connected, buzzed }` per team, in table order. */
+    setTheme,
+    /** A picture to stand behind the desks, or nothing for the curtain. */
+    setBackdrop: (src) => backdrop.hang(src, requestStill),
+    /** `{ id, name, kind, members, photo, look, score, connected, buzzed }` per team, in order. */
     setTeams(next) {
       const ids = new Set(next.map((team) => team.id));
       for (const [id, seat] of seats) {
         if (ids.has(id)) continue;
-        cast.remove(seat.group);
+        scene.remove(seat.group);
         seats.delete(id);
       }
       next.forEach((team, i) => {
         const look = team.look ?? i;
         let seat = seats.get(team.id);
         if (seat && (seat.players !== membersOf(team).join() || seat.look !== look)) {
-          cast.remove(seat.group);
+          scene.remove(seat.group);
           seat = null;
         }
         if (!seat) {
-          seat = makeSeat(team, look);
+          seat = players.makeSeat(team, look);
+          scene.add(seat.group);
           seats.set(team.id, seat);
           seat.here = view === 'lobby' && !team.connected ? 0 : 1;
-          paint();
+          figures.recolor();
+        } else if (view === 'lobby' && team.connected && seat.here < 0.5) {
+          // A phone has joined: light, a ripple through the floor, and there they are.
+          seat.cameAt = clock;
+          Object.assign(arrival, { seat, at: clock });
+          if (!still) {
+            const { x, y, z } = seat.group.position;
+            floor.wave(x, z, palette.primary, { power: 0.6, speed: 7, life: 1.7 });
+            arena.sparks.light(x, y + 1.2, z, { seconds: 0.2, speed: 6, wide: 0.5, life: 0.9 });
+          }
         }
-        if (seat.photoSrc !== (team.photo || '')) loadPhoto(seat, team.photo);
+        if (seat.photoSrc !== (team.photo || '')) players.loadPhoto(seat, team.photo, requestStill);
       });
       teams = next;
+      layGround();
       requestStill();
     },
     setView(next) {
       if (next === view) return;
+      const isCut = [next, view].some((name) => name === 'scores' || name === 'ceremony');
       view = next;
       viewTime = 0;
-      if (next === 'ceremony') buildPodium();
+      const ceremony = next === 'ceremony';
+      podium.group.visible = ceremony;
+      crowd.hall.visible = ceremony;
+      for (const seat of seats.values()) seat.group.visible = !ceremony;
+      if (ceremony) {
+        shown = { step: null, at: clock };
+        const best = ranked().slice(0, 3);
+        podium.build(
+          best.map((team, i) => ({
+            team,
+            place: rankOf(team),
+            look: seats.get(team.id)?.look ?? i,
+          })),
+        );
+      }
+      layGround();
+      cues.length = 0;
+      arena.clear();
+      arena.confetti.keep(ceremony ? 60 : 5);
+      if (isCut) {
+        // A new scene: it comes up from black, with everything already in its place.
+        arena.fadeIn(0.7);
+        shot = null;
+        near = 0;
+        for (const seat of seats.values()) Object.assign(seat, { placed: false, lift: 0, sunk: 0 });
+      }
+      if (next === 'round') cue(ROUND_LANDS, openRound);
+      if (next === 'scores' && teams.some((team) => team.score !== teams[0].score)) cheerScores();
       requestStill();
     },
-    /** How much of the screen, from the bottom, the tables may use. */
+    /** How much of the screen, from the bottom, the desks may use. */
     setShare(next) {
       share = next;
-      kit.wallMaterial.uniforms.wordsFrom.value = next;
       requestStill();
     },
     setFocus(id) {
+      const seat = id && id !== focusId ? seats.get(id) : null;
       focusId = id;
+      cues.length = 0;
+      if (seat && view === 'play' && clock - seat.buzzAt < 0.7) strike(seat);
+      if (seat && view === 'intro') cue(0.5, () => present(seat));
+      requestStill();
+    },
+    /** Lights the big screen behind this element of the page, or switches it off. */
+    setBoard(element, tone) {
+      board.follow(element, tone);
+      if (element && tone === 'answer' && !still)
+        floor.wave(0, 1.2, palette.success, { power: 0.5, speed: 9, life: 1.8 });
+      requestStill();
+    },
+    /** How much time is left, 0 to 1. The edge of the big screen burns down with it. */
+    setClock(left, isCritical) {
+      board.setClock(left, isCritical);
       requestStill();
     },
     buzz(id) {
       const seat = seats.get(id);
-      if (seat) seat.buzzAt = clock;
+      if (!seat) return;
+      seat.buzzAt = clock;
+      if (focusId === id) strike(seat);
+      else if (!still) {
+        const { x, z } = seat.group.position;
+        floor.wave(x, z, palette.secondary, { power: 0.5, speed: 7, life: 1.3 });
+      }
       requestStill();
     },
-    cheer(id) {
+    cheer(id, points) {
       const seat = seats.get(id);
       if (!seat) return;
-      seat.joyUntil = clock + 3;
-      seat.sadUntil = -99;
-      if (!still) burst(seat.group.position.x, 2.6, seat.group.position.z - 0.4, 0.75);
+      Object.assign(seat, { joyAt: clock, sadAt: -99 });
+      showGain(seat, points);
+      const { x, y, z } = seat.group.position;
+      Object.assign(applause, { until: clock + 2.4, x });
+      if (!still) {
+        floor.wave(x, z, palette.success, { power: 0.8, speed: 8, life: 1.9 });
+        arena.burst.flash(x, y + 1.7, z - 1.6, palette.success, 15);
+        board.flash(palette.success);
+        // Nothing may fly in front of the words on the board, so with one on, the confetti
+        // stays low around the team, and the rest goes up behind the board.
+        const low = board.on;
+        for (const side of [-1, 1])
+          arena.confetti.burst(x + side * 1.2, y + 0.7, z - 0.3, {
+            power: low ? 0.42 : 0.8,
+            part: 0.12,
+            lean: side * 0.12,
+          });
+        if (low) arena.confetti.burst(x, 2.4, -4.6, { power: 0.9, part: 0.2, wide: 1.6 });
+      }
       requestStill();
     },
-    sigh(id) {
+    sigh(id, points) {
       const seat = seats.get(id);
       if (!seat) return;
-      seat.sadUntil = clock + 2.4;
-      seat.joyUntil = -99;
+      Object.assign(seat, { sadAt: clock, joyAt: -99, buzzAt: -99 });
+      showGain(seat, points);
+      if (!still) board.flash(palette.secondary);
       requestStill();
     },
     /** Brings the team in this place (3, 2, then 1) onto the podium. */
     reveal(place) {
-      const step = steps[place - 1];
-      revealed = place;
-      if (!step) return;
-      step.at = viewTime;
-      if (!still) burst(step.x, step.height + 1.6, -0.6, place === 1 ? 1.25 : 0.6);
+      const step = podium.reveal(place);
+      shown = { step, at: clock };
+      if (step && !still) {
+        const { x, height } = step;
+        const first = place === 1;
+        floor.wave(x, 0, palette.primary, { power: 0.9, speed: 8, life: 2 });
+        // From both sides, never through the name that has just come up in the middle.
+        arena.burst.flash(x, height + 1.9, -1.8, palette.primary, first ? 20 : 11);
+        if (first) celebrate();
+        for (const side of [-1, 1]) {
+          const reach = first ? 5 : 2.7;
+          if (place < 3)
+            arena.flames.fire(x + side * (first ? 4 : 1.75), FLOOR, -1.4, {
+              tall: first ? 5.6 : 3.6,
+              seconds: first ? 2.2 : 1.3,
+            });
+          arena.confetti.burst(x + side * reach, first ? 1 : height + 0.4, -0.2, {
+            power: first ? 1.15 : 0.7,
+            part: first ? 0.3 : 0.16,
+            lean: side * (first ? -0.04 : 0.02),
+          });
+          if (first)
+            arena.sparks.light(side * 4.7, FLOOR, -0.6, { seconds: 5, speed: 10, wide: 0.12 });
+        }
+      }
       requestStill();
     },
     /** One more shower of confetti over the podium. */
     shower() {
-      if (!still) burst((Math.random() - 0.5) * 4, 3.4, -0.6, 1.25);
+      if (still) return;
+      celebrate(6);
+      for (const side of [-1, 1]) {
+        arena.sparks.light(side * 4.7, FLOOR, -0.6, { seconds: 3, speed: 10, wide: 0.12 });
+        arena.confetti.burst(side * 5, 1, 0.4, { power: 1.2, part: 0.24, lean: side * -0.04 });
+      }
     },
     start() {
       if (still) {
@@ -695,7 +742,7 @@ export function createTeamStage(canvas, { colors, compact = false, still = false
       running = false;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(stillFrame);
-      kit.dispose();
+      arena.dispose();
     },
   };
 }

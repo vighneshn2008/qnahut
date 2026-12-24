@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
@@ -18,6 +26,7 @@ import {
   playSting,
   playWrong,
 } from '../../utils/sound.js';
+import { BrandMark, PoweredBy } from '../common/Brand.jsx';
 import Confetti from '../common/Confetti.jsx';
 import HtmlBlock from '../common/HtmlBlock.jsx';
 import QuizEnded from '../common/QuizEnded.jsx';
@@ -27,9 +36,12 @@ import { webVideo } from '../../utils/webVideo.js';
 import { WebVideoPlayer } from '../common/WebVideo.jsx';
 
 /**
- * The big screen. The 3D set with every team is always there; each view lays
- * its own board over it and tells the set what to do.
+ * The big screen. The 3D set with every team is always there; each view writes on
+ * the set's glowing board or beside a close-up, and tells the set what to do.
  */
+
+/** The running 3D set, or null until it runs and on a screen without 3D. */
+const StageContext = createContext(null);
 
 const BUZZ_MOMENT_MS = 2600;
 const INTRO_MS = 3600;
@@ -94,6 +106,7 @@ function Show({ quiz }) {
     isBoard &&
     (question.type === 'image-slide' ||
       (question.fullscreenMedia && !isHidden(quiz, question) && question.type !== 'text'));
+  const isRound = view === 'slide' && question.type === 'round-header';
   const hasMedia = view === 'question' && MEDIA_TYPES.includes(question.type);
   const share = view === 'lobby' ? 0.44 : hasMedia || question?.type === 'html' ? 0.31 : 0.42;
 
@@ -167,13 +180,13 @@ function Show({ quiz }) {
   return (
     <div
       data-view={view}
-      className={`show ${fillsScreen ? 'show-filled' : ''} ${no3d ? 'show-no3d' : ''}`}
+      className={`show ${fillsScreen ? 'show-filled' : ''} ${no3d ? 'show-no3d' : ''} ${stage ? 'show-3d' : ''}`}
       style={{ '--share': share }}
     >
       <div className="show-shade" aria-hidden="true" />
       <TeamStage
         teams={teams}
-        view={SET_FOR_VIEW[view] || 'play'}
+        view={isRound ? 'round' : SET_FOR_VIEW[view] || 'play'}
         share={share}
         focusId={focusId}
         paused={fillsScreen}
@@ -185,7 +198,7 @@ function Show({ quiz }) {
           <strong>{quiz.name}</strong>
         </header>
       )}
-      {content}
+      <StageContext.Provider value={stage || null}>{content}</StageContext.Provider>
       {no3d && ['question', 'slide', 'answer', 'timer', 'lobby'].includes(view) && !fillsScreen && (
         <ul className="show-strip">
           {quiz.teams.map((team) => (
@@ -201,6 +214,7 @@ function Show({ quiz }) {
           {offlineTeam} went offline
         </div>
       )}
+      {!fillsScreen && <PoweredBy className="show-powered" />}
       <WindowButtons />
     </div>
   );
@@ -307,6 +321,30 @@ function TeamName({ name, photo }) {
 
 /* ---- Views ---- */
 
+/**
+ * What a view is written on. With 3D it is only the place: the set lights up its big
+ * screen exactly behind it. Without, it is drawn as a plain board.
+ */
+function Board({ tone = 'question', className = '', entrance = 'question-enter', children }) {
+  const stage = useContext(StageContext);
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    stage?.setBoard(ref.current, tone);
+  }, [stage, tone]);
+  useLayoutEffect(() => () => stage?.setBoard(null), [stage]);
+
+  return (
+    <section
+      ref={ref}
+      className={`show-board ${entrance} ${tone === 'answer' ? 'show-board-answer' : ''} ${className}`}
+    >
+      {children}
+      <BrandMark className="show-mark" />
+    </section>
+  );
+}
+
 function isHidden(quiz, question) {
   const afterBuzz =
     modesOf(quiz).hideQuestionAfterBuzz === true &&
@@ -329,7 +367,7 @@ function LobbyView({ quiz }) {
   const { link, qr } = useJoinCode(quiz.id);
   const joined = quiz.teams.filter((team) => team.connected).length;
   return (
-    <div className="show-lobby question-enter">
+    <Board className="show-lobby">
       {qr && <img className="show-qr" src={qr} alt="Scan to join this quiz" />}
       <div>
         <h1>Scan to join</h1>
@@ -339,7 +377,7 @@ function LobbyView({ quiz }) {
           <strong>{joined}</strong> of {quiz.teams.length} in their seats
         </p>
       </div>
-    </div>
+    </Board>
   );
 }
 
@@ -379,7 +417,13 @@ function IntroView({ quiz, teamId, onTeam }) {
     );
   }
   return (
-    <div className={`show-caption ${team.about ? 'has-about' : ''}`} key={team.id}>
+    <div
+      className={`show-caption show-caption-intro ${team.about ? 'has-about' : ''}`}
+      key={team.id}
+    >
+      <p className="show-presents">
+        <BrandMark /> presents
+      </p>
       <TeamName name={team.name} photo={team.photo} />
       {team.about && (
         <p className={`show-about ${team.about.length > 220 ? 'is-long' : ''}`}>{team.about}</p>
@@ -390,11 +434,16 @@ function IntroView({ quiz, teamId, onTeam }) {
 
 function SlideView({ question }) {
   if (question.type === 'image-slide') return <Media question={question} filled />;
+  // A round opens with a moment of its own, see `openRound` on the stage.
+  const isRound = question.type === 'round-header';
   return (
-    <div className="show-title question-enter">
+    <Board
+      className={`show-card ${isRound ? 'show-round' : ''}`}
+      entrance={isRound ? '' : 'question-enter'}
+    >
       <h1 className={textSize(question.text)}>{question.text}</h1>
       {question.body && <p>{question.body}</p>}
-    </div>
+    </Board>
   );
 }
 
@@ -433,7 +482,7 @@ function QuestionView({ quiz, question, revealed = false }) {
   const points = currentPoints(quiz);
 
   return (
-    <section className={`show-board question-enter ${revealed ? 'show-board-answer' : ''}`}>
+    <Board tone={revealed ? 'answer' : 'question'}>
       <div className="show-board-top">
         <span className="show-tag">
           {question.tiebreaker ? 'Tiebreaker' : `Question ${number}`}
@@ -461,7 +510,7 @@ function QuestionView({ quiz, question, revealed = false }) {
         </div>
       )}
       <PounceList quiz={quiz} />
-    </section>
+    </Board>
   );
 }
 
@@ -486,6 +535,10 @@ function Clock({ quiz, big = false }) {
   const left = timerSeconds(quiz.timer);
   const part = Math.min(1, left / questionDuration(quiz));
   const critical = left <= 5;
+  const stage = useContext(StageContext);
+  // The edge of the big screen burns down with the clock, and is whole without one.
+  useEffect(() => stage?.setClock(part, critical), [stage, part, critical]);
+  useEffect(() => () => stage?.setClock(1, false), [stage]);
   const radius = 44;
   const length = 2 * Math.PI * radius;
   return (
@@ -510,9 +563,9 @@ function Clock({ quiz, big = false }) {
 
 function TimerView({ quiz }) {
   return (
-    <div className="show-timer question-enter">
+    <Board className="show-timer">
       <Clock quiz={quiz} big />
-    </div>
+    </Board>
   );
 }
 
@@ -520,12 +573,12 @@ function AnswerView({ quiz }) {
   const question = quiz.questions[quiz.currentQuestionIndex];
   const answer = question?.answer || 'No answer entered';
   return (
-    <section className="show-board show-board-answer question-enter">
+    <Board tone="answer">
       <div className="show-board-body">
         {question?.text && <p className="show-asked">{question.text}</p>}
         <h1 className={textSize(answer)}>{answer}</h1>
       </div>
-    </section>
+    </Board>
   );
 }
 
@@ -554,17 +607,17 @@ function BuzzerView({ quiz }) {
   const { order } = quiz.buzzer || { order: [] };
   if (isPouncing(quiz)) {
     return (
-      <div className="show-title question-enter">
+      <Board className="show-card">
         <h1>Pounce now</h1>
         <PounceList quiz={quiz} />
-      </div>
+      </Board>
     );
   }
   if (order.length === 0) {
     return (
-      <div className="show-title question-enter">
+      <Board className="show-card">
         <h1>Fingers on buzzers</h1>
-      </div>
+      </Board>
     );
   }
   const teamById = Object.fromEntries(quiz.teams.map((team) => [team.id, team]));
@@ -593,7 +646,7 @@ function TeamAnswersView({ quiz }) {
   const answers = answersOf(quiz);
   const answered = quiz.teams.filter((team) => answers[team.id] !== undefined);
   return (
-    <section className="show-board question-enter">
+    <Board>
       <div className="show-board-top">
         <span className="show-tag">Team answers</span>
       </div>
@@ -611,7 +664,7 @@ function TeamAnswersView({ quiz }) {
           ))}
         </ul>
       )}
-    </section>
+    </Board>
   );
 }
 

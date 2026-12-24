@@ -1,21 +1,32 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createPeople, PLAYERS, POSES } from '../stage/people.js';
+import { POSES } from '../stage/figures.js';
+import { PLAYERS } from '../stage/people.js';
+import { createSeats } from '../stage/seats.js';
+import {
+  createBubble,
+  createLaptop,
+  createPhones,
+  createScreen,
+  createStage,
+} from '../stage/setPieces.js';
+import { clamp01, loft, ramp, rise, smooth } from '../stage/shapes.js';
+import { FONT } from '../stage/type.js';
+import { createPictures } from './boardPictures.js';
 import { PRELUDE } from './story.js';
 
 /**
  * The live round on the set: a quiz master on a podium in front of the big
  * screen, with three team tables on each side. A team buzzes, answers and wins
  * the confetti, and the scene holds there. `setMode` rearranges it for each
- * close-up on the page.
+ * close-up on the page, and `setPrelude` tells what comes before the round.
  */
 
-const STAGE = 0.36;
+export const STAGE = { width: 7.2, height: 0.36 };
 const BUZZ = 3.2;
 const ANSWER = 4.0;
 const CORRECT = 5.6;
 // The round stops here, on the winner's celebration.
-const HOLD = 8.2;
+const HOLD = 9.4;
 
 const ROUNDS = [
   { lines: ['Which city has', 'the Colosseum?'], answer: 'Rome' },
@@ -36,10 +47,16 @@ const FIRST_WINNER = 5;
 const START_SCORES = [33, 30, 30, 10, 30, 30];
 const OPENING_POINTS = 16;
 const POINTS = 10;
-// How long after the opening answer the board names the winner.
+// How long after the opening answer the board names the winner, and the desks rise.
 const WINNER_AFTER = 1.5;
+const RISE_AFTER = 2.1;
+// Deep enough for a desk and its players to be gone.
+const SUNK = 2.9;
 
-const joinedAt = (index) => PRELUDE.join + 0.4 + index * PRELUDE.joinEvery;
+const joinedAt = (index) => PRELUDE.join + 0.7 + index * PRELUDE.joinEvery;
+// The tables come up from the middle of the stage outwards, two at a time.
+const fromMiddle = (index) => (index < 3 ? 2 - index : index - 3);
+const deskAt = (index) => PRELUDE.theme - 0.05 + fromMiddle(index) * 0.16;
 
 // Told by scrolling, the round waits in one of these parts and plays only that one.
 const PARTS = {
@@ -49,961 +66,586 @@ const PARTS = {
 };
 const PART_NAMES = Object.keys(PARTS);
 
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
-const smooth = (x) => x * x * (3 - 2 * x);
 const pop = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2);
 
-/** Wide fonts are squeezed rather than cut off at the edge of the picture. */
-function keepInside({ ctx, width }) {
-  const write = ctx.fillText.bind(ctx);
-  ctx.fillText = (text, x, y, widest = width * 0.92) => write(text, x, y, widest);
-}
+export function createQuizShow(arena, { still = false } = {}) {
+  const { scene, palette, track, mats, mesh } = arena;
+  const { figures, ...players } = createSeats(arena);
+  const pictures = createPictures(arena);
+  let font = FONT;
+  createStage(arena, STAGE);
 
-export function createQuizShow({ track, mats, palette, canvasTexture, font, css }) {
-  const brandFont = font;
-  const group = new THREE.Group();
-  const { add, geometry, themed, makePerson, movePerson } = createPeople({
-    track,
-    mats,
-  });
-  /* ---- Speech bubbles ---- */
-  function makeBubble(width) {
-    const surface = canvasTexture(512, 256);
-    const material = track(
-      new THREE.MeshBasicMaterial({ map: surface.texture, transparent: true, depthWrite: false }),
-    );
-    const bubble = new THREE.Mesh(track(new THREE.PlaneGeometry(width, width / 2)), material);
-    bubble.geometry.translate(0, width / 4, 0);
-    bubble.renderOrder = 5;
-    bubble.scale.setScalar(0.001);
-    group.add(bubble);
-    let shown = '';
-    return {
-      mesh: bubble,
-      draw(text, fill, color) {
-        const key = `${text}${fill}${color}`;
-        if (shown === key) return;
-        shown = key;
-        const { ctx, texture } = surface;
-        ctx.clearRect(0, 0, 512, 256);
-        ctx.fillStyle = fill;
-        ctx.beginPath();
-        ctx.roundRect(16, 14, 480, 176, 62);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(214, 184);
-        ctx.lineTo(256, 246);
-        ctx.lineTo(298, 184);
-        ctx.fill();
-        ctx.fillStyle = color;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        let size = 88;
-        do {
-          size -= 4;
-          ctx.font = `800 ${size}px ${font}`;
-        } while (ctx.measureText(text).width > 410 && size > 30);
-        ctx.fillText(text, 256, 106);
-        texture.needsUpdate = true;
-      },
-      forget() {
-        shown = '';
-      },
-    };
-  }
+  const screen = createScreen(arena, { width: 6.9, height: 3.35 });
+  screen.group.position.set(0, 5.05, -2.5);
+  scene.add(screen.group);
 
-  /* ---- The board ---- */
-  const BOARD = { x: 0, y: 5.35, z: -2.5, width: 6.6, height: 3.2 };
-  const board = new THREE.Group();
-  board.position.set(BOARD.x, BOARD.y, BOARD.z);
-  group.add(board);
-  add(
-    board,
-    track(new RoundedBoxGeometry(BOARD.width + 0.42, BOARD.height + 0.42, 0.24, 5, 0.12)),
-    mats.trim,
-    [0, 0, -0.16],
-  );
-  const boardSurface = canvasTexture(1280, 620);
-  keepInside(boardSurface);
-  add(
-    board,
-    track(new THREE.PlaneGeometry(BOARD.width, BOARD.height)),
-    track(new THREE.MeshBasicMaterial({ map: boardSurface.texture })),
-    [0, 0, 0],
-    false,
-  );
-  const barMaterial = track(new THREE.MeshBasicMaterial());
-  const bar = add(
-    board,
-    track(new THREE.PlaneGeometry(1, 0.13).translate(0.5, 0, 0)),
-    barMaterial,
-    [-2.6, -1.2, 0.01],
-    false,
-  );
-  for (const x of [-2.6, 2.6])
-    add(
-      group,
-      geometry('leg-board', () => new THREE.CylinderGeometry(0.08, 0.08, 3.3, 16)),
-      mats.trim,
-      [BOARD.x + x, STAGE + 1.65, BOARD.z - 0.16],
-    );
+  /* ---- The teams ---- */
 
-  /* ---- Team tables ---- */
-  const deskShape = track(new RoundedBoxGeometry(1.7, 1.0, 0.66, 5, 0.08));
-  const deskTop = track(new RoundedBoxGeometry(1.8, 0.07, 0.78, 3, 0.035));
-  const panelShape = track(new THREE.PlaneGeometry(1.5, 0.75));
-  const chairShape = track(new RoundedBoxGeometry(0.7, 1.05, 0.12, 5, 0.06));
-  const buttonShape = track(new THREE.SphereGeometry(0.15, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2));
-  const buttonRing = track(new THREE.CylinderGeometry(0.19, 0.2, 0.05, 28));
-  const hitShape = track(new THREE.BoxGeometry(1.75, 2.6, 1.2));
+  const phones = createPhones(arena);
+  const hitShape = track(new THREE.BoxGeometry(1.75, 2.7, 1.2));
   const hitMaterial = track(new THREE.MeshBasicMaterial({ visible: false }));
-
-  const seats = PLAYERS.slice(0, 6).map((team, i) => {
+  const seats = PLAYERS.map((faces, i) => {
     const side = i < 3 ? -1 : 1;
-    const [x, z, turn] = TABLES[i < 3 ? 2 - i : i - 3];
-    const seat = new THREE.Group();
-    seat.position.set(side * x, STAGE, z);
-    seat.rotation.y = -side * turn;
-    group.add(seat);
-    add(seat, deskShape, mats.body, [0, 0.5, 0]);
-    add(seat, deskTop, mats.trim, [0, 1.02, 0]);
-    const surface = canvasTexture(512, 256);
-    const panelMaterial = track(new THREE.MeshBasicMaterial({ map: surface.texture }));
-    add(seat, panelShape, panelMaterial, [0, 0.5, 0.334], false);
-    add(seat, buttonRing, mats.dark, [-0.58, 1.08, 0.08]);
-    const buttonMaterial = track(
-      new THREE.MeshStandardMaterial({ roughness: 0.25, emissiveIntensity: 0.3 }),
-    );
-    const button = add(seat, buttonShape, buttonMaterial, [-0.58, 1.1, 0.08]);
-    // The first member is the one with a hand on the buzzer.
-    const members = [-0.42, 0.42].map((memberX, m) => {
-      const person = makePerson({ ...team[m], shirt: 'text' });
-      person.group.position.set(memberX, 0.92, -0.52);
-      person.group.scale.setScalar(0.85);
-      seat.add(person.group);
-      add(seat, chairShape, mats.stage, [memberX, 1.25, -0.92]);
-      return person;
-    });
-    const hit = add(seat, hitShape, hitMaterial, [0, 1.3, -0.15], false);
+    const [x, z, turn] = TABLES[fromMiddle(i)];
+    const seat = players.makeSeat({ faces }, i);
+    seat.group.position.set(side * x, STAGE.height, z);
+    seat.group.rotation.y = -side * turn;
+    scene.add(seat.group);
+    const hit = new THREE.Mesh(hitShape, hitMaterial);
+    hit.position.set(0, 1.35, -0.2);
     hit.userData.seat = i;
-    seat.updateMatrixWorld();
-    return {
+    seat.group.add(hit);
+    seat.group.updateMatrixWorld();
+    const phone = phones.make();
+    scene.add(phone);
+    return Object.assign(seat, {
       name: `Team ${i + 1}`,
-      group: seat,
-      spot: seat.localToWorld(new THREE.Vector3(-0.42, 0, -0.2)),
-      members,
-      surface,
-      button,
-      buttonMaterial,
-      hit,
       score: START_SCORES[i],
-    };
+      spot: seat.group.localToWorld(new THREE.Vector3(-0.42, 0, -0.45)),
+      buzzer: seat.group.localToWorld(new THREE.Vector3(-0.58, 1.31, 0.1)),
+      hit,
+      phone,
+      up: 1,
+    });
   });
+  const names = seats.map(({ name }) => name);
 
   /* ---- The quiz master's podium, centre stage ---- */
+
   const podium = new THREE.Group();
-  podium.position.set(0, STAGE, PODIUM.z);
-  group.add(podium);
-  add(podium, track(new THREE.CylinderGeometry(1.24, 1.32, PODIUM.height, 72)), mats.stage, [
+  podium.position.set(0, STAGE.height, PODIUM.z);
+  scene.add(podium);
+  mesh(new THREE.CylinderGeometry(1.24, 1.3, PODIUM.height, 72), mats.stage, podium, [
     0,
     PODIUM.height / 2,
     0,
   ]);
-  for (const [y, material] of [
-    [PODIUM.height, mats.trim],
-    [0.05, mats.strip],
+  for (const [radius, thick, material, y] of [
+    [1.25, 0.024, mats.trim, PODIUM.height],
+    [1.32, 0.018, mats.strip, 0.03],
   ]) {
-    const ring = add(
-      podium,
-      track(new THREE.TorusGeometry(y > 0.1 ? 1.24 : 1.34, 0.025, 10, 96)),
-      material,
-      [0, y, 0],
-      false,
-    );
-    ring.rotation.x = Math.PI / 2;
+    const shape = new THREE.TorusGeometry(radius, thick, 10, 96).rotateX(Math.PI / 2);
+    mesh(shape, material, podium, [0, y, 0], false);
   }
-
-  const host = makePerson({
+  const host = figures.makePerson({
     skin: '#D9A27C',
     hair: '#4A2C1E',
     style: 'quiff',
-    shirt: 'primary',
     glasses: true,
     host: true,
   });
   host.group.position.set(-0.42, PODIUM.height, 0);
   podium.add(host.group);
 
-  const winnerLight = new THREE.PointLight(0xffffff, 0, 7, 1.7);
-  group.add(winnerLight);
-  const answerBubble = makeBubble(1.75);
+  const stand = new THREE.Group();
+  stand.position.set(0.62, PODIUM.height, 0.3);
+  stand.rotation.y = -0.16;
+  podium.add(stand);
+  const foot = [
+    [0, 0.3, 0.24],
+    [0.05, 0.28, 0.22],
+    [0.35, 0.1, 0.09],
+    [0.8, 0.09, 0.08],
+    [0.98, 0.22, 0.17],
+    [1.0, 0.24, 0.18],
+  ];
+  mesh(loft(foot, { around: 32 }), mats.body, stand);
+  const plate = new THREE.CylinderGeometry(0.62, 0.62, 0.05, 48).scale(1, 1, 0.62);
+  mesh(plate, mats.trim, stand, [0, 1.02, 0]);
+  const laptop = createLaptop(arena);
+  laptop.group.position.set(0, 1.045, -0.02);
+  stand.add(laptop.group);
 
-  /* ---- The quiz master's desk, with the host dashboard on it ---- */
-  const lectern = new THREE.Group();
-  lectern.position.set(0.62, PODIUM.height, 0.3);
-  lectern.rotation.y = -0.16;
-  lectern.scale.setScalar(0.86);
-  podium.add(lectern);
-  add(lectern, track(new RoundedBoxGeometry(1.5, 0.1, 0.95, 4, 0.05)), mats.trim, [0, 1.18, 0]);
-  add(lectern, track(new THREE.CylinderGeometry(0.2, 0.42, 1.15, 40)), mats.body, [0, 0.58, 0]);
-  const laptop = track(new RoundedBoxGeometry(1.2, 0.76, 0.05, 3, 0.025));
-  const lid = new THREE.Group();
-  lid.position.set(0, 1.25, 0.14);
-  lid.rotation.x = -0.3;
-  lectern.add(lid);
-  add(lid, laptop, mats.dark, [0, 0.38, 0]);
-  const deskSurface = canvasTexture(768, 480);
-  add(
-    lid,
-    track(new THREE.PlaneGeometry(1.12, 0.68)),
-    track(new THREE.MeshBasicMaterial({ map: deskSurface.texture })),
-    [0, 0.38, 0.029],
-    false,
-  );
-
-  /* ---- Drawing ---- */
-  let drawnBoard = '';
-
-  /** The quiz as its host types it: a plain white page, with nothing to design. */
-  function paintDraft(time) {
-    const { ctx, width, height } = boardSurface;
-    const typed = (text, from, perSecond) =>
-      text.slice(0, Math.max(0, Math.floor((time - from) * perSecond)));
-    const full = ROUNDS[0].lines.join(' ');
-    const question = typed(full, PRELUDE.type, 17);
-    const answer = typed(ROUNDS[0].answer, PRELUDE.answer, 7);
-    const caret = Math.floor(time * 2.6) % 2 ? '' : '|';
-    const isAnswering = time >= PRELUDE.answer;
-    ctx.fillStyle = '#f4f5f9';
-    ctx.fillRect(0, 0, width, height);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const field = (label, text, y, h, isOn) => {
-      ctx.fillStyle = '#5b6178';
-      ctx.font = "600 36px 'Onest Variable', sans-serif";
-      ctx.fillText(label, 90, y - 36);
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = isOn ? '#2f62ff' : '#c9cddb';
-      ctx.lineWidth = isOn ? 7 : 4;
-      ctx.beginPath();
-      ctx.roundRect(86, y, width - 172, h, 18);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#161a2b';
-      ctx.font = "500 58px 'Onest Variable', sans-serif";
-      ctx.fillText(text + (isOn ? caret : ''), 122, y + h / 2 + 3);
-    };
-    field('Question', question, 130, 150, !isAnswering);
-    field('Answer', answer, 390, 130, isAnswering);
-  }
-
-  /** Nine looks to pick from. The chosen one wears a frame. */
-  function paintThemes(themes, chosen) {
-    const { ctx, width, height } = boardSurface;
-    ctx.fillStyle = css('panel');
-    ctx.fillRect(0, 0, width, height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    themes.forEach(({ name, colors }, i) => {
-      const w = 372;
-      const h = 164;
-      const x = 58 + (i % 3) * (w + 24);
-      const y = 40 + Math.floor(i / 3) * (h + 24);
-      if (i === chosen) fillRound(ctx, css('text'), x - 10, y - 10, w + 20, h + 20, 34);
-      fillRound(ctx, colors.bgRaised, x, y, w, h, 26);
-      ctx.fillStyle = colors.accentPrimary;
-      ctx.beginPath();
-      ctx.arc(x + w / 2 - 30, y + 60, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = colors.accentSecondary;
-      ctx.beginPath();
-      ctx.arc(x + w / 2 + 30, y + 60, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = colors.textPrimary;
-      ctx.font = `700 32px ${font}`;
-      ctx.fillText(name, x + w / 2, y + 124, w - 30);
-    });
-  }
-
-  function paintJoining(count) {
-    const { ctx, width, height } = boardSurface;
-    ctx.fillStyle = css('panel');
-    ctx.fillRect(0, 0, width, height);
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = css('text');
-    ctx.font = `750 72px ${font}`;
-    ctx.fillText(count === seats.length ? 'Everyone is in' : 'Scan to join', width / 2, 108);
-    seats.forEach((seat, i) => {
-      const isIn = i < count;
-      const x = 66 + (i % 3) * 390;
-      const y = 214 + Math.floor(i / 3) * 176;
-      fillRound(ctx, css(isIn ? 'success' : 'raised'), x, y, 368, 146, 30);
-      if (!isIn) return;
-      ctx.fillStyle = css('void');
-      ctx.font = `750 54px ${font}`;
-      ctx.fillText(seat.name, x + 184, y + 76, 330);
-    });
-  }
-
-  function drawPrelude() {
-    const { time, themes, chosen } = prelude;
-    const { ctx, width, height, texture } = boardSurface;
-    if (prelude.slide !== null) {
-      slide = prelude.slide;
-      if (drawnBoard === `slide${slide}`) return;
-      drawnBoard = `slide${slide}`;
-      drawSlide();
-      return;
-    }
-    if (time < 0) {
-      if (drawnBoard === 'off') return;
-      drawnBoard = 'off';
-      const glow = ctx.createRadialGradient(width / 2, 300, 40, width / 2, 300, 720);
-      glow.addColorStop(0, css('raised'));
-      glow.addColorStop(1, css('void'));
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, width, height);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      fillRound(ctx, css('primary'), width / 2 - 170, 112, 340, 88, 44);
-      ctx.fillStyle = css('void');
-      ctx.font = `750 46px ${font}`;
-      ctx.fillText('Tonight', width / 2, 158);
-      ctx.fillStyle = css('text');
-      ctx.font = `800 150px ${font}`;
-      ctx.fillText('Quiz night', width / 2, 372);
-      texture.needsUpdate = true;
-      return;
-    }
-    if (time < PRELUDE.theme) {
-      const swept = Math.round(smooth(clamp01((time - PRELUDE.design) / 0.8)) * 48) / 48;
-      const key = `draft${Math.floor(Math.min(time, PRELUDE.design + 0.1) * 24)}${swept}`;
-      if (drawnBoard === key) return;
-      drawnBoard = key;
-      if (swept < 1) paintDraft(time);
-      if (swept > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, width * swept, height);
-        ctx.clip();
-        paintRound('question');
-        ctx.restore();
-        if (swept < 1) {
-          ctx.fillStyle = css('primary');
-          ctx.fillRect(width * swept - 8, 0, 16, height);
-        }
-      }
-    } else {
-      const count = seats.filter((_, i) => time >= joinedAt(i)).length;
-      const key = time < PRELUDE.join ? `themes${chosen}` : `join${count}`;
-      if (drawnBoard === key) return;
-      drawnBoard = key;
-      if (time < PRELUDE.join) paintThemes(themes, chosen);
-      else paintJoining(count);
-    }
-    texture.needsUpdate = true;
-  }
-
-  function drawBoard(state) {
-    if (state === 'scores') {
-      drawScores();
-      return;
-    }
-    const key = `${state}${story.round}${story.winner}${state === 'slide' ? slide : ''}`;
-    if (drawnBoard === key) return;
-    drawnBoard = key;
-    if (state === 'slide') {
-      drawSlide();
-      return;
-    }
-    paintRound(state);
-    boardSurface.texture.needsUpdate = true;
-  }
-
-  function paintRound(state) {
-    const round = ROUNDS[story.round % ROUNDS.length];
-    const winner = seats[story.winner];
-    const { ctx, width, height } = boardSurface;
-    const right = state === 'correct';
-    const won = state === 'winner';
-    const glow = ctx.createRadialGradient(width / 2, 250, 40, width / 2, 250, 720);
-    glow.addColorStop(0, css('raised'));
-    glow.addColorStop(1, css('void'));
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (right) {
-      ctx.fillStyle = css('success');
-      ctx.beginPath();
-      ctx.arc(width / 2, 158, 92, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = css('void');
-      ctx.lineWidth = 26;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(width / 2 - 42, 160);
-      ctx.lineTo(width / 2 - 10, 194);
-      ctx.lineTo(width / 2 + 46, 124);
-      ctx.stroke();
-      ctx.fillStyle = css('text');
-      ctx.font = `800 142px ${font}`;
-      ctx.fillText(round.answer, width / 2, 366);
-      ctx.fillStyle = css('success');
-      ctx.font = `700 50px ${font}`;
-      ctx.fillText(`Correct! ${story.points} points to ${winner.name}`, width / 2, 508);
-    } else if (won) {
-      ctx.fillStyle = css('primary');
-      ctx.beginPath();
-      ctx.roundRect(width / 2 - 160, 84, 320, 86, 43);
-      ctx.fill();
-      ctx.fillStyle = css('void');
-      ctx.font = `750 46px ${font}`;
-      ctx.fillText('Winner', width / 2, 129);
-      ctx.fillStyle = css('text');
-      ctx.font = `800 142px ${font}`;
-      ctx.fillText(winner.name, width / 2, 316);
-      ctx.fillStyle = css('primary');
-      ctx.font = `750 72px ${font}`;
-      ctx.fillText(`${winner.score} points`, width / 2, 474);
-    } else {
-      ctx.fillStyle = css(state === 'buzz' ? 'secondary' : 'primary');
-      ctx.beginPath();
-      ctx.roundRect(width / 2 - 210, 62, 420, 82, 41);
-      ctx.fill();
-      ctx.fillStyle = state === 'buzz' ? '#ffffff' : css('void');
-      ctx.font = `700 40px ${font}`;
-      ctx.fillText(
-        state === 'buzz' ? `${winner.name} buzzed` : `Question ${(story.round % 9) + 1}`,
-        width / 2,
-        105,
-      );
-      ctx.fillStyle = css('text');
-      ctx.font = `750 84px ${font}`;
-      ctx.fillText(round.lines[0], width / 2, 266);
-      ctx.fillText(round.lines[1], width / 2, 376);
-    }
-  }
-
-  function fillRound(ctx, color, x, y, w, h, r) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fill();
-  }
-
-  /** The Colosseum at dusk: three curved rows of arches and the broken outer wall. */
-  function drawColosseum(ctx, width, height) {
-    const sky = ctx.createLinearGradient(0, 0, 0, 500);
-    sky.addColorStop(0, '#2B3F86');
-    sky.addColorStop(0.6, '#E79A6B');
-    sky.addColorStop(1, '#FFD9A0');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
-
-    const middle = width / 2;
-    const radius = 440;
-    // A point on the round wall: `turn` runs round it, `up` is the height.
-    const at = (turn, up) => [
-      middle + Math.sin(turn) * radius,
-      438 + Math.cos(turn) * 48 - up * (0.9 + Math.cos(turn) * 0.1),
-    ];
-    const edge = Math.PI / 2;
-    // The outer wall stands full height on the left and has fallen on the right.
-    const topAt = (turn) => (turn < 0.12 ? 372 : turn < 0.3 ? 372 - (turn - 0.12) * 610 : 262);
-
-    // The far side of the ring, seen over the low wall.
-    ctx.fillStyle = '#8A5A3C';
-    ctx.beginPath();
-    ctx.ellipse(middle, 196, radius * 0.97, 58, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const stone = ctx.createLinearGradient(middle - radius, 0, middle + radius, 0);
-    stone.addColorStop(0, '#A8754C');
-    stone.addColorStop(0.35, '#EFC48D');
-    stone.addColorStop(0.7, '#CF9862');
-    stone.addColorStop(1, '#80543A');
-    ctx.fillStyle = stone;
-    ctx.beginPath();
-    for (let i = 0; i <= 60; i += 1) ctx.lineTo(...at(-edge + (Math.PI * i) / 60, 0));
-    for (let i = 60; i >= 0; i -= 1) {
-      const turn = -edge + (Math.PI * i) / 60;
-      ctx.lineTo(...at(turn, topAt(turn)));
-    }
-    ctx.fill();
-
-    // Arches narrow towards the sides, as they would on a round building.
-    ctx.fillStyle = '#4A2A22';
-    const count = 21;
-    for (let i = 0; i < count; i += 1) {
-      const turn = -edge + ((i + 0.5) / count) * Math.PI;
-      const half = Math.max(1.5, Math.cos(turn) * 20);
-      for (let row = 0; row < 3; row += 1) {
-        const [x, foot] = at(turn, 14 + row * 84);
-        ctx.beginPath();
-        ctx.moveTo(x - half, foot);
-        ctx.lineTo(x - half, foot - 36);
-        ctx.ellipse(x, foot - 36, half, 20, 0, Math.PI, Math.PI * 2);
-        ctx.lineTo(x + half, foot);
-        ctx.fill();
-      }
-      // Small windows along what is left of the top storey.
-      if (turn < 0.05) {
-        const [x, foot] = at(turn, 300);
-        ctx.fillRect(x - half * 0.4, foot - 24, half * 0.8, 24);
-      }
-    }
-    // Ledges between the storeys.
-    ctx.strokeStyle = '#FFE2B4';
-    ctx.lineWidth = 6;
-    for (const up of [84, 168, 256]) {
-      ctx.beginPath();
-      for (let i = 0; i <= 60; i += 1) ctx.lineTo(...at(-edge + (Math.PI * i) / 60, up));
-      ctx.stroke();
-    }
-  }
-
-  /** The kinds of item a quiz can hold, one per scroll step. */
-  function drawSlide() {
-    const { ctx, width, height, texture } = boardSurface;
-    const middle = width / 2;
-    ctx.fillStyle = css(slide === 3 ? 'secondary' : 'panel');
-    ctx.fillRect(0, 0, width, height);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (slide === 0) {
-      fillRound(ctx, css('primary'), middle - 190, 74, 380, 78, 39);
-      ctx.fillStyle = css('void');
-      ctx.font = `700 38px ${font}`;
-      ctx.fillText('Question 1', middle, 115);
-      ctx.fillStyle = css('text');
-      ctx.font = `750 86px ${font}`;
-      ctx.fillText(ROUNDS[0].lines[0], middle, 300);
-      ctx.fillText(ROUNDS[0].lines[1], middle, 412);
-    } else if (slide === 1) {
-      drawColosseum(ctx, width, height);
-      fillRound(ctx, 'rgba(8,6,24,0.88)', 0, 504, width, 116, 0);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `700 58px ${font}`;
-      ctx.fillText('Which monument ?', middle, 564);
-    } else if (slide === 2) {
-      const sky = ctx.createLinearGradient(0, 0, 0, height);
-      sky.addColorStop(0, css('void'));
-      sky.addColorStop(1, css('secondary'));
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = css('primary');
-      ctx.beginPath();
-      ctx.arc(middle, 420, 190, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = css('void');
-      ctx.beginPath();
-      ctx.moveTo(0, 470);
-      for (let x = 0; x <= width; x += 40)
-        ctx.lineTo(x, 440 + Math.sin(x * 0.011) * 46 + Math.sin(x * 0.031) * 16);
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(middle, 262, 104, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = css('void');
-      ctx.beginPath();
-      ctx.moveTo(middle - 32, 206);
-      ctx.lineTo(middle + 62, 262);
-      ctx.lineTo(middle - 32, 318);
-      ctx.fill();
-      fillRound(ctx, 'rgba(255,255,255,0.3)', 80, 552, width - 160, 20, 10);
-      fillRound(ctx, css('primary'), 80, 552, (width - 160) * 0.42, 20, 10);
-    } else if (slide === 4) {
-      ctx.fillStyle = css('text');
-      ctx.font = `800 80px ${font}`;
-      ctx.fillText('Who am I?', middle, 92);
-      const hints = [
-        ['I sleep standing up', 30],
-        ['I have a very long neck', 20],
-        ['', 10],
-      ];
-      hints.forEach(([hint, points], i) => {
-        const y = 172 + i * 142;
-        const isNow = i === 1;
-        fillRound(ctx, css(isNow ? 'primary' : 'raised'), 90, y, width - 180, 118, 30);
-        ctx.fillStyle = css(isNow ? 'void' : 'text');
-        ctx.textAlign = 'left';
-        ctx.font = `700 46px ${font}`;
-        ctx.fillText(hint || 'Next hint', 136, y + 61);
-        ctx.textAlign = 'right';
-        ctx.font = `800 56px ${font}`;
-        ctx.fillText(String(points), width - 136, y + 62);
-      });
-    } else {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `700 56px ${font}`;
-      ctx.fillText('Round 3', middle, 176);
-      ctx.font = `850 172px ${font}`;
-      ctx.fillText('Quick fire', middle, 326);
-      ctx.font = `600 46px ${font}`;
-      ctx.fillText('9 seconds each', middle, 474);
-    }
-    texture.needsUpdate = true;
-  }
-
-  function drawDesk() {
-    const { ctx, width, height, texture } = deskSurface;
-    ctx.fillStyle = css('void');
-    ctx.fillRect(0, 0, width, height);
-    fillRound(ctx, css('panel'), 24, 24, 470, 266, 20);
-    fillRound(ctx, css('panel'), 24, 312, 470, 144, 20);
-    fillRound(ctx, css('panel'), 516, 24, 228, 432, 20);
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = css('text');
-    ctx.font = `650 27px ${brandFont}`;
-    ctx.fillText(ROUNDS[0].lines[0], 50, 66);
-    ctx.fillText(ROUNDS[0].lines[1], 50, 102);
-    ctx.fillStyle = css('primary');
-    ctx.font = `800 76px ${brandFont}`;
-    ctx.fillText('0:21', 48, 172);
-    [
-      ['Pause', 'primary', 'void', 50],
-      ['Answer', 'raised', 'text', 192],
-      ['Next', 'raised', 'text', 334],
-    ].forEach(([label, fill, text, x]) => {
-      fillRound(ctx, css(fill), x, 226, 128, 46, 13);
-      ctx.fillStyle = css(text);
-      ctx.textAlign = 'center';
-      ctx.font = `650 21px ${brandFont}`;
-      ctx.fillText(label, x + 64, 250);
-    });
-    seats.slice(0, 2).forEach((seat, i) => {
-      const y = 330 + i * 60;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = css('text');
-      ctx.font = `600 24px ${brandFont}`;
-      ctx.fillText(seat.name, 50, y + 25);
-      fillRound(ctx, css('success'), 236, y, 108, 48, 13);
-      fillRound(ctx, css('secondary'), 360, y, 108, 48, 13);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = css('void');
-      ctx.fillText('+10', 290, y + 25);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('-5', 414, y + 25);
-    });
-    seats.forEach((seat, i) => {
-      const y = 44 + i * 66;
-      fillRound(ctx, css('raised'), 534, y, 192, 52, 13);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = css('text');
-      ctx.font = `600 23px ${brandFont}`;
-      ctx.fillText(seat.name, 552, y + 27);
-      ctx.fillStyle = css('success');
-      ctx.beginPath();
-      ctx.arc(700, y + 26, 8, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    texture.needsUpdate = true;
-  }
-
-  /** Standings before and after the last answer, with the winner climbing between them. */
-  function drawScores() {
-    const amount = Math.round(grown * 90) / 90;
-    const key = `scores${amount}${story.round}${story.winner}`;
-    if (drawnBoard === key) return;
-    drawnBoard = key;
-    const winner = seats[story.winner];
-    const before = (seat) => seat.score - (seat === winner ? story.points : 0);
-    const old = [...seats].sort((a, b) => before(b) - before(a));
-    const now = [...seats].sort((a, b) => b.score - a.score);
-    const top = now[0].score;
-    const { ctx, width, height, texture } = boardSurface;
-    ctx.fillStyle = css('panel');
-    ctx.fillRect(0, 0, width, height);
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = css('primary');
-    ctx.font = `750 52px ${font}`;
-    ctx.fillText('Leaderboard', 64, 60);
-    // The climbing row is drawn last, so it passes over the others.
-    [...now]
-      .reverse()
-      .sort((a, b) => (a === winner) - (b === winner))
-      .forEach((seat) => {
-        const place = old.indexOf(seat) + (now.indexOf(seat) - old.indexOf(seat)) * amount;
-        const y = 112 + place * 82;
-        const score = before(seat) + (seat.score - before(seat)) * amount;
-        const mine = seat === winner;
-        fillRound(ctx, css('void'), 56, y, width - 112, 70, 20);
-        fillRound(
-          ctx,
-          css(mine ? 'secondary' : 'raised'),
-          56,
-          y,
-          (width - 112) * (0.36 + 0.64 * (score / top)),
-          70,
-          20,
-        );
-        ctx.fillStyle = mine ? '#ffffff' : css('text');
-        ctx.textAlign = 'left';
-        ctx.font = `700 40px ${font}`;
-        ctx.fillText(`${Math.round(place) + 1}`, 88, y + 37);
-        ctx.fillText(seat.name, 152, y + 37);
-        ctx.textAlign = 'right';
-        ctx.font = `800 44px ${font}`;
-        ctx.fillText(String(Math.round(score)), width - 88, y + 37);
-      });
-    texture.needsUpdate = true;
-  }
-
-  function drawSeat(seat, state) {
-    const { ctx, width, height, texture } = seat.surface;
-    const colors = {
-      idle: ['raised', 'text'],
-      buzz: ['secondary', null],
-      win: ['success', 'void'],
-      empty: ['raised', 'text'],
-      arriving: ['success', 'void'],
-      seated: ['raised', 'text'],
-    };
-    const [fill, text] = colors[state];
-    ctx.fillStyle = css(fill);
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = text ? css(text) : '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 92px ${font}`;
-    // Points only appear once the quiz has started.
-    const isWaiting = state === 'arriving' || state === 'seated';
-    if (state !== 'empty') ctx.fillText(seat.name, width / 2, isWaiting ? 134 : 98);
-    ctx.fillStyle = state === 'idle' ? css('primary') : ctx.fillStyle;
-    ctx.font = `700 56px ${font}`;
-    if (!isWaiting && state !== 'empty') ctx.fillText(`${seat.score} points`, width / 2, 192);
-    texture.needsUpdate = true;
-    seat.state = state;
-  }
+  const bubble = createBubble(arena);
+  scene.add(bubble.group);
 
   /* ---- The round ---- */
+
   const story = { time: 0, round: 0, winner: FIRST_WINNER, phase: 'question', points: 0 };
+  const events = {};
   let mode = 'round';
   let modeTime = 0;
   let slide = 0;
   let grown = 1;
-  const events = { onBuzz: null, onCorrect: null };
   let asked = null;
-  // Set during the intro: { time, themes, chosen, slide }. A slide number shows that
-  // kind of question instead, null the scene that belongs to the time.
+  // Before the round: { time, themes, chosen, slide, leave }. A `slide` number shows that
+  // kind of question instead, null the scene that belongs to the time. `leave` runs from
+  // 0, the opening with everybody on stage, to 1, the empty stage the story starts on.
   let prelude = null;
   // Which of PARTS the scrolling is at, or null when the round plays through.
   let part = null;
+  // Whether the desks rise on pillars once the winner is known, and how far they have.
+  let hasPillars = false;
+  let raised = 0;
+  // When everybody was last asked to cheer, by the clock.
+  let cheerAt = -99;
+  let clock = 0;
+  // The round a visitor plays along with (see `setLive`), or null, and when its step began.
+  let live = null;
+  let liveAt = 0;
+
+  const isOpening = () => story.round === 0 && story.winner === FIRST_WINNER;
+  const winnerOf = () => seats[story.winner];
 
   function nextRound(winner) {
-    story.time = 0;
-    story.round += 1;
-    story.winner = winner;
-    story.phase = 'question';
+    Object.assign(story, { time: 0, round: story.round + 1, winner, phase: 'question' });
     asked = null;
   }
 
-  const isOpening = () => story.round === 0 && story.winner === FIRST_WINNER;
-
   function givePoints() {
     story.points = isOpening() ? OPENING_POINTS : POINTS;
-    seats[story.winner].score += story.points;
+    winnerOf().score += story.points;
   }
 
   function enter(phase) {
     story.phase = phase;
-    const winner = seats[story.winner];
-    if (phase === 'buzz') events.onBuzz?.(winner.group.position, asked);
+    if (phase === 'buzz') events.onBuzz?.(winnerOf(), asked);
     if (phase === 'correct') {
       givePoints();
-      events.onCorrect?.(winner.group.position, asked);
+      events.onCorrect?.(winnerOf(), asked);
     }
+  }
+
+  /* ---- The big screen ---- */
+
+  let drawnBoard = '';
+  function show(key, name, ...details) {
+    if (drawnBoard === key) return;
+    drawnBoard = key;
+    pictures.show(screen.picture, name, ...details);
+  }
+
+  /** Standings before and after the last answer, with the winner climbing between them. */
+  function showScores() {
+    const amount = Math.round(grown * 90) / 90;
+    const winner = winnerOf();
+    const before = (seat) => seat.score - (seat === winner ? story.points : 0);
+    const old = [...seats].sort((a, b) => before(b) - before(a));
+    const now = [...seats].sort((a, b) => b.score - a.score);
+    const top = now[0].score;
+    const rows = seats.map((seat) => {
+      const y = old.indexOf(seat) + (now.indexOf(seat) - old.indexOf(seat)) * amount;
+      const score = before(seat) + (seat.score - before(seat)) * amount;
+      return {
+        name: seat.name,
+        place: Math.round(y) + 1,
+        score: String(Math.round(score)),
+        part: 0.34 + 0.66 * (score / top),
+        y,
+        isMine: seat === winner,
+      };
+    });
+    show(`scores${amount}${story.round}${story.winner}`, 'scores', rows);
+  }
+
+  function showPrelude() {
+    const { time, themes, chosen, leave = 1 } = prelude;
+    const [round] = ROUNDS;
+    if (prelude.slide !== null) {
+      slide = prelude.slide;
+      show(`slide${slide}`, 'slide', slide, round);
+    } else if (leave < 0.45 || time < 0) show('title', 'title');
+    else if (time < PRELUDE.theme) {
+      // Drawn anew only when there is another letter, or the next piece of the sweep.
+      const step = Math.floor(Math.min(time, PRELUDE.design + 0.85) * 24) / 24;
+      show(`draft${step}`, 'draft', step, round);
+    } else if (time < PRELUDE.join) show(`themes${chosen}`, 'themes', themes, chosen);
+    else {
+      const count = seats.filter((_, i) => time >= joinedAt(i)).length;
+      show(`join${count}`, 'joining', names, count);
+    }
+  }
+
+  function showRound(phase) {
+    const round = ROUNDS[story.round % ROUNDS.length];
+    const winner = winnerOf();
+    const key = `${phase}${story.round}${story.winner}`;
+    if (phase === 'scores') showScores();
+    else if (phase === 'slide') show(`slide${slide}`, 'slide', slide, ROUNDS[0]);
+    else if (phase === 'question') show(key, 'question', round, (story.round % 9) + 1);
+    else if (phase === 'buzz') show(key, 'buzzed', round, winner.name);
+    else if (phase === 'correct')
+      show(key, 'correct', round, `${story.points} points to ${winner.name}`);
+    else show(key, 'winner', winner.name, `${winner.score} points`);
+  }
+
+  /** The board while a visitor plays along. */
+  function showLive() {
+    const { step, number, round, press, scores, seconds } = live;
+    const by = press?.team >= 0 ? seats[press.team].name : 'You';
+    const key = `live${step}${number}`;
+    if (step === 'idle') show(key, 'invite');
+    else if (step === 'ready') show(key, 'number', number);
+    else if (step === 'open') show(key, 'question', round, number);
+    else if (step === 'first') show(key, 'buzzed', round, by, number, press.seconds);
+    else if (step === 'answer') {
+      let note = 'Did you have it?';
+      if (press.team >= 0) note = press.isRight ? `10 points to ${by}` : `${by} got it wrong`;
+      show(key, press.team >= 0 && press.isRight ? 'correct' : 'answer', round, note);
+    } else if (step === 'cheer') show(key, 'correct', round, '10 points to you');
+    else {
+      const best = Math.max(scores.you, ...scores.teams);
+      const top = names.filter((_, i) => scores.teams[i] === best);
+      if (scores.you === best) top.unshift('You');
+      if (!best) show(key, 'answer', { answer: 'No points!' }, 'Tough crowd tonight');
+      else show(key, 'winner', top.length > 1 ? 'A tie!' : top[0], `${best} points`);
+    }
+    screen.setClock(step === 'open' && !still ? clamp01(1 - (clock - liveAt) / seconds) : 1);
+  }
+
+  /* ---- Who is on stage ---- */
+
+  /**
+   * How far up a team's desk is, 0 to 1, how long ago its players came, and how far they
+   * have ducked behind it to leave.
+   */
+  function presence(i) {
+    if (!prelude) return { desk: 1, since: 99, isHere: true };
+    const { time, leave = 1 } = prelude;
+    // First the players duck behind their desk, and only then it goes down.
+    const start = 0.03 + fromMiddle(i) * 0.06;
+    const gone = rise(leave, start + 0.15, start + 0.45);
+    const desk = Math.max(1 - gone, rise(time, deskAt(i), deskAt(i) + 0.55));
+    if (gone < 1)
+      return {
+        desk,
+        since: 99,
+        isHere: true,
+        isOpening: true,
+        duck: rise(leave, start, start + 0.2),
+      };
+    const since = time - joinedAt(i);
+    return { desk, since, isHere: since >= 0 };
+  }
+
+  const way = new THREE.Vector3();
+  /** The team's phone flies from the audience onto the desk and becomes its buzzer. */
+  function flyPhone(seat, i) {
+    const isDue = prelude && !live;
+    const along = isDue ? ramp(prelude.time, joinedAt(i) - 0.85, joinedAt(i)) : 0;
+    const { phone, buzzer } = seat;
+    phone.visible = along > 0 && along < 1;
+    if (!phone.visible) return;
+    const t = along * along * (2 - along);
+    way.set(buzzer.x * 1.15, 1.9, 10.5).lerp(buzzer, t);
+    way.y += Math.sin(t * Math.PI) * 2.1;
+    phone.position.copy(way);
+    phone.rotation.set(-t * 1.35, t * Math.PI * 4, (1 - t) * 0.4);
+    phone.scale.setScalar(1.35 - t * t * 0.95);
+  }
+
+  /**
+   * What a team does right now: how its players `act`, the colour its desk is `lit` in,
+   * the `tone` and `gain` on its front (or nothing at all, if `isBlank`), and how the
+   * desk and its players come and go.
+   */
+  function momentOf(seat, i, now) {
+    if (live) return liveMoment(seat, i);
+    const { t, phase, buzzed, correct } = now;
+    if (prelude) {
+      const here = presence(i);
+      const { since, isHere, isOpening: isTitle } = here;
+      const cheers = clock - cheerAt;
+      const isNew = !isTitle && since >= 0 && since < 0.8;
+      let act = !isTitle && since < 1.7 ? { mood: 'cheer', since, jumps: 1.6 } : {};
+      if (isTitle && cheers < 5) act = { mood: 'cheer', since: cheers, jumps: 4.4 };
+      const tone = isNew ? 'win' : isHere ? 'idle' : 'away';
+      return {
+        ...here,
+        act,
+        tone,
+        lit: isNew ? palette.success : null,
+        hideScore: true,
+        // The letters of the show's name stand in front, and half a name reads badly.
+        isBlank: isTitle,
+      };
+    }
+    const winner = winnerOf();
+    const mine = seat === winner;
+    const toward = Math.sign(winner.spot.x - seat.spot.x);
+    if (mine && correct)
+      return {
+        act: { mood: 'cheer', since: phase === 'scores' ? 9 : t - CORRECT, jumps: 2.6 },
+        lit: palette.success,
+        tone: 'win',
+        gain: phase === 'correct' && t < CORRECT + 1.5 ? `+${story.points}` : '',
+      };
+    if (mine && buzzed)
+      return {
+        act: {
+          mood: 'buzz',
+          since: Math.max(0, t - BUZZ),
+          talk: t > ANSWER && t < ANSWER + 1.1 ? 1 : 0,
+        },
+        lit: palette.secondary,
+        tone: 'buzz',
+        thud: Math.exp(-(t - BUZZ) * 5),
+      };
+    if (correct) return { act: { mood: t < HOLD - 0.4 ? 'clap' : 'idle', toward } };
+    return { act: buzzed ? { toward } : {} };
+  }
+
+  /** The same in the round that a visitor plays along with. */
+  function liveMoment(seat, i) {
+    const { step, press, scores } = live;
+    const since = clock - liveAt;
+    const isIt = press?.team === i;
+    const toward = press?.team >= 0 ? Math.sign(seats[press.team].spot.x - seat.spot.x) : 0;
+    if (step === 'done') {
+      const best = Math.max(...scores.teams, scores.you);
+      const won = best > 0 && scores.teams[i] === best;
+      return won
+        ? { act: { mood: 'cheer', since, jumps: 4 }, lit: palette.success, tone: 'win' }
+        : { act: { mood: since < 4 ? 'clap' : 'idle' } };
+    }
+    if (step === 'first' && isIt)
+      return {
+        act: { mood: 'buzz', since, talk: since > 0.9 && since < 1.9 ? 1 : 0 },
+        lit: palette.secondary,
+        tone: 'buzz',
+        thud: Math.exp(-since * 5),
+      };
+    if (step === 'answer' && isIt)
+      return press.isRight
+        ? {
+            act: { mood: 'cheer', since, jumps: 2.2 },
+            lit: palette.success,
+            tone: 'win',
+            gain: since < 1.4 ? '+10' : '',
+          }
+        : { act: { mood: 'sad', since } };
+    if (step === 'cheer' || (step === 'answer' && press.isRight && press.team >= 0))
+      return { act: { mood: 'clap', toward } };
+    return { act: press ? { toward } : {} };
+  }
+
+  function moveTeams(delta, now) {
+    const ease = (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
+    const scoreOf = (seat, i) => (live ? live.scores.teams[i] : seat.score);
+    const all = seats.map(scoreOf);
+    const best = Math.max(...all);
+    const least = Math.min(...all);
+    seats.forEach((seat, i) => {
+      const {
+        act,
+        lit = null,
+        tone = 'idle',
+        gain = '',
+        thud = 0,
+        hideScore = false,
+        isBlank = false,
+        desk = 1,
+        since = 99,
+        isHere = true,
+        duck = 0,
+      } = momentOf(seat, i, now);
+      const score = all[i];
+      const share = best > least ? (score - least) / (best - least) : 0;
+      seat.lift = raised * (0.12 + share * 1.45);
+      const jolt = still ? 0 : thud * 0.09;
+      seat.group.position.y = STAGE.height + seat.lift + jolt - (1 - desk) * SUNK;
+      seat.group.visible = desk > 0.03;
+      const leads = score === best;
+      seat.desk.raise(seat.lift, leads ? palette.primary : palette.raised, leads ? 0.8 : 1.5);
+      flyPhone(seat, i);
+      players.act(seat, delta, clock, act);
+      // Players spring up from behind their table, one just after the other.
+      seat.members.forEach((person, m) => {
+        const arrived = isHere ? pop(clamp01((since - m * 0.12) / 0.5)) * (1 - duck) : 0;
+        person.group.visible = arrived > 0;
+        person.group.position.y = 0.05 - (1 - arrived) * 1.9;
+      });
+      if (lit) seat.tint = lit;
+      seat.on += ((lit ? 1 : 0) - seat.on) * ease(14);
+      seat.desk.light(seat.on, seat.tint || palette.secondary, isHere ? 1 : 0.5, seat.own);
+      players.drawFront(seat, { name: isBlank ? '' : seat.name, score, hideScore }, { tone, gain });
+    });
+  }
+
+  function moveHost(delta, { t, buzzed, correct }) {
+    if (live) {
+      moveLiveHost(delta);
+      return;
+    }
+    const winner = winnerOf();
+    const cheering = (correct && mode === 'round') || clock - cheerAt < 4.4;
+    const isTitle = prelude && (prelude.leave ?? 1) < 0.45;
+    const isTyping = prelude && !isTitle && prelude.time < PRELUDE.design;
+    const isShowing = prelude && !isTitle && !isTyping;
+    let pose = POSES.hostTalk;
+    if (cheering) pose = POSES.hostCheer;
+    else if (mode === 'master' || isTyping) pose = POSES.hostDesk;
+    else if (isShowing || mode === 'board' || mode === 'scores') pose = POSES.hostPoint;
+    else if (!prelude && buzzed) pose = POSES.hostListen;
+    else if (!prelude && t < 2.4) pose = POSES.hostPoint;
+    host.target = pose;
+    const towards = Math.sign(winner.spot.x);
+    host.lookTarget = Math.sin(clock * 0.7) * 0.25;
+    if (!prelude && buzzed) host.lookTarget = towards * 0.6;
+    else if (!prelude && cheering) host.lookTarget = towards * 0.35;
+    else if (mode === 'master' || isTyping) host.lookTarget = 0.5;
+    const speaks = !prelude && mode === 'round' && t > 0 && (t < 2.6 || correct);
+    const since = prelude ? clock - cheerAt : t - CORRECT;
+    figures.movePerson(host, delta, clock, {
+      talk: speaks && t < CORRECT + 1.3 ? 1 : 0,
+      happy: cheering ? 0.7 : 0,
+      bounce: cheering ? Math.abs(Math.sin(since * 6)) * 0.08 * clamp01((2.2 - since) * 2) : 0,
+      speed: 7,
+    });
+  }
+
+  /** The quiz master asks, points at whoever was first and is glad about a right answer. */
+  function moveLiveHost(delta) {
+    const { step, press } = live;
+    const since = clock - liveAt;
+    const isGlad = step === 'cheer' || step === 'done' || (step === 'answer' && press.isRight);
+    const asks = step === 'open' && since < 2.2;
+    host.target = POSES.hostTalk;
+    if (isGlad && since < 3.4) host.target = POSES.hostCheer;
+    else if (step === 'first') host.target = POSES.hostListen;
+    else if (asks || step === 'idle') host.target = POSES.hostPoint;
+    const at = press?.team >= 0 ? Math.sign(seats[press.team].spot.x) * 0.6 : 0;
+    host.lookTarget = press ? at : Math.sin(clock * 0.7) * 0.2;
+    figures.movePerson(host, delta, clock, {
+      talk: asks || (step === 'ready' && since < 1) ? 1 : 0,
+      happy: isGlad ? 0.7 : 0,
+      bounce: isGlad ? Math.abs(Math.sin(since * 6)) * 0.08 * clamp01((2.2 - since) * 2) : 0,
+      speed: 7,
+    });
   }
 
   let bubbles = 1;
-  function fadeBubbles(delta) {
-    bubbles += ((mode === 'round' ? 1 : 0) - bubbles) * (1 - Math.exp(-delta * 10));
-    return bubbles;
+  function moveBubble(delta, at) {
+    const isTold = mode === 'round' && !live;
+    bubbles += ((isTold ? 1 : 0) - bubbles) * (1 - Math.exp(-delta * 10));
+    const winner = winnerOf();
+    const said = prelude ? 0 : pop(ramp(story.time, ANSWER, ANSWER + 0.32));
+    // It has been read once the board names the winner.
+    const over = ramp(story.time, CORRECT + WINNER_AFTER + 0.2, CORRECT + WINNER_AFTER + 0.45);
+    bubble.show(said * (1 - over) * clamp01(bubbles));
+    const { x, z } = winner.spot;
+    bubble.group.position.set(x, STAGE.height + 2.72 + Math.sin(clock * 1.7) * 0.025, z + 0.3);
+    bubble.group.lookAt(at.x, bubble.group.position.y + 0.2, at.z);
   }
 
-  function update(delta, clock) {
-    if (mode === 'round' && !prelude) {
+  /* ---- Together ---- */
+
+  function update(delta, now, eye) {
+    clock = now;
+    figures.clock.value = now;
+    modeTime += delta;
+    if (mode === 'round' && !prelude && !live) {
       story.time = Math.min(part ? PARTS[part].until : HOLD, story.time + delta);
     }
-    modeTime += delta;
     if (story.phase === 'question' && story.time >= BUZZ) enter('buzz');
     if (story.phase === 'buzz' && story.time >= CORRECT) enter('correct');
     // Close-ups borrow a moment of the round; the round itself is untouched.
     const t = mode === 'buzzer' ? Math.min(BUZZ - 0.8 + modeTime, BUZZ + 0.7) : story.time;
-    const phase =
-      mode === 'buzzer'
-        ? t < BUZZ
-          ? 'question'
-          : 'buzz'
-        : mode === 'board'
-          ? 'slide'
-          : mode === 'scores'
-            ? 'scores'
-            : story.phase;
-    const correct = phase === 'correct' || phase === 'scores';
-    const buzzed = phase === 'buzz';
+    let { phase } = story;
+    if (mode === 'buzzer') phase = t < BUZZ ? 'question' : 'buzz';
+    else if (mode === 'board') phase = 'slide';
+    else if (mode === 'scores') phase = 'scores';
+    const correct = !prelude && (phase === 'correct' || phase === 'scores');
+    const buzzed = !prelude && phase === 'buzz';
+    const past = story.time - CORRECT;
     // Waits for the camera to arrive before the scores move.
     grown = smooth(clamp01((modeTime - 0.8) / 1.3));
-    const isNamed = phase === 'correct' && isOpening() && story.time > CORRECT + WINNER_AFTER;
-    if (prelude) drawPrelude();
-    else drawBoard(isNamed ? 'winner' : phase);
-    bar.visible = !prelude && !correct && (phase !== 'slide' || slide === 0);
-    bar.scale.x = 5.2 * (1 - (Math.min(Math.max(t, 0), BUZZ) / BUZZ) * 0.45);
 
-    const winner = seats[story.winner];
-    seats.forEach((seat, i) => {
-      const mine = i === story.winner;
-      const since = prelude ? prelude.time - joinedAt(i) : 99;
-      const waiting = since < 0 ? 'empty' : since < 0.7 ? 'arriving' : 'seated';
-      const state = prelude ? waiting : mine && correct ? 'win' : mine && buzzed ? 'buzz' : 'idle';
-      if (seat.state !== state) drawSeat(seat, state);
-      seat.members.forEach((person, m) => {
-        // Teams pop up from behind their table, one player just after the other.
-        const arrived = pop(clamp01((since - m * 0.12) / 0.5));
-        person.group.visible = arrived > 0;
-        person.group.scale.setScalar(0.85 * Math.max(0.001, arrived));
-        person.group.position.y = 0.92 - (1 - arrived) * 0.7;
-        const toWinner = (winner.group.position.x - seat.group.position.x) * 0.22;
-        let bounce = 0;
-        let happy = 0;
-        let talk = 0;
-        let speed = 8;
-        if (prelude) {
-          person.lookTarget = Math.sin(clock * 0.6 + i * 2 + m * 3) * 0.28;
-          person.target = since < 1.3 ? POSES.cheer : POSES.rest;
-          happy = since < 1.3 ? 1 : 0.2;
-        } else if (mine && (m === 0 || correct)) {
-          person.lookTarget = buzzed || correct ? 0 : Math.sin(clock * 0.8) * 0.2;
-          if (t < BUZZ - 0.42) person.target = POSES.think;
-          else if (t < BUZZ - 0.05) {
-            person.target = POSES.windup;
-            speed = 13;
-          } else if (!correct) {
-            person.target = t < ANSWER + 0.2 ? POSES.slam : POSES.rest;
-            speed = 26;
-            talk = t > ANSWER && t < ANSWER + 1.1 ? 1 : 0;
-            bounce = t < BUZZ + 0.5 ? 0.1 * Math.exp(-(t - BUZZ) * 6) : 0;
-          } else {
-            // Two jumps, then a held pose.
-            const out = clamp01((CORRECT + 1.9 - t) * 2);
-            person.target = POSES.cheer;
-            bounce = Math.abs(Math.sin((t - CORRECT) * 7 + m * 0.7)) * 0.24 * out;
-            happy = 1;
-          }
-        } else {
-          person.lookTarget =
-            mine && buzzed
-              ? -0.6
-              : buzzed || correct
-                ? toWinner
-                : Math.sin(clock * 0.6 + i * 2 + m * 3) * 0.28;
-          if (correct) {
-            const beat = t < HOLD - 0.4 ? Math.sin(clock * 15 + i + m * 2) * 0.17 : 0;
-            person.target = POSES.holdClap.map((value, k) => (k % 3 === 1 ? value + beat : value));
-            speed = 24;
-            happy = 0.45;
-          } else {
-            person.target = !buzzed && !correct && (i + m) % 3 === 0 ? POSES.think : POSES.rest;
-          }
-        }
-        movePerson(person, delta, clock, { talk, bounce, happy, speed });
-      });
-      const pressed = mine && t > BUZZ - 0.05 && t < ANSWER;
-      seat.button.scale.y = pressed ? 0.45 : 1;
-      seat.buttonMaterial.emissiveIntensity = mine && (buzzed || correct) ? 2.2 : 0.3;
-    });
+    if (live) showLive();
+    else if (prelude) showPrelude();
+    else if (phase === 'correct' && isOpening() && past > WINNER_AFTER) showRound('winner');
+    else showRound(phase);
+    const isAsking = !prelude && (phase === 'question' || phase === 'buzz') && t > 0;
+    if (!live) screen.setClock(isAsking ? 1 - (Math.min(t, BUZZ) / BUZZ) * 0.62 : 1);
 
-    const cheering = correct && mode === 'round';
-    const isTyping = prelude && prelude.time < PRELUDE.design;
-    host.target =
-      mode === 'master' || isTyping
-        ? POSES.hostDesk
-        : mode === 'board' || mode === 'scores'
-          ? POSES.hostPoint
-          : cheering
-            ? POSES.hostCheer
-            : t < 2.4
-              ? POSES.hostPoint
-              : buzzed
-                ? POSES.hostListen
-                : POSES.hostTalk;
-    const towards = Math.sign(winner.group.position.x);
-    host.lookTarget = buzzed
-      ? towards * 0.6
-      : cheering
-        ? towards * 0.25
-        : Math.sin(clock * 0.7) * 0.25;
-    movePerson(host, delta, clock, {
-      talk:
-        mode === 'round' && !isTyping && ((t > 0 && t < 2.6) || (cheering && t < CORRECT + 1.3))
-          ? 1
-          : 0,
-      happy: cheering ? 0.6 : 0,
-      bounce: cheering ? Math.abs(Math.sin(t * 6)) * 0.07 * clamp01((CORRECT + 1.9 - t) * 2) : 0,
-      speed: 7,
-    });
+    const isUp = !prelude && !live && (mode === 'scores' || (hasPillars && past > RISE_AFTER));
+    const since = mode === 'scores' ? modeTime - 0.6 : past - RISE_AFTER;
+    raised = still || !isUp ? Number(isUp) : pop(clamp01(since / 0.9));
 
-    /* Bubbles */
-    const round = ROUNDS[story.round % ROUNDS.length];
-    const fade = clamp01(fadeBubbles(delta));
-    answerBubble.draw(`${round.answer}!`, '#ffffff', '#15101C');
-    const spoken = pop(clamp01((story.time - ANSWER) / 0.32)) * fade;
-    answerBubble.mesh.scale.setScalar(Math.max(0.001, spoken));
-    answerBubble.mesh.position.set(
-      winner.spot.x,
-      STAGE + 2.42 + Math.sin(clock * 3) * 0.03,
-      winner.spot.z,
-    );
-    winnerLight.position.set(winner.group.position.x, STAGE + 3.1, winner.group.position.z + 1.6);
-    winnerLight.color.copy(correct ? palette.success : palette.secondary);
-    winnerLight.intensity += ((buzzed ? 26 : correct ? 9 : 0) - winnerLight.intensity) * delta * 9;
+    const now2 = { t, phase, buzzed, correct };
+    moveTeams(delta, now2);
+    moveHost(delta, now2);
+    moveBubble(delta, eye);
   }
 
   function redraw() {
     drawnBoard = '';
-    drawDesk();
-    answerBubble.forget();
-    seats.forEach((seat) => drawSeat(seat, seat.state || 'idle'));
+    for (const seat of seats) seat.drawn = '';
+    pictures.dashboard(laptop.picture, { round: ROUNDS[0], names });
+    bubble.say(`${ROUNDS[story.round % ROUNDS.length].answer}!`, font);
+  }
+
+  function restart(time = 0) {
+    part = null;
+    raised = 0;
+    Object.assign(story, { time, round: 0, winner: FIRST_WINNER, phase: 'question' });
+    seats.forEach((seat, i) => Object.assign(seat, { score: START_SCORES[i], drawn: '', on: 0 }));
+    asked = null;
+    drawnBoard = '';
   }
 
   return {
-    group,
     events,
-    /** The empty stage before the first round, or null once the quiz is on. */
+    seats,
+    screen,
+    laptop,
+    update,
+    redraw,
+    /** What comes before the first round, or null once the quiz is on. */
     setPrelude(next) {
+      const before = prelude;
       prelude = next;
+      if (!before || !next || still) return;
+      // Only what has just happened: not all of it at once after a jump down the page.
+      const isNow = (at) => before.time < at && next.time >= at && next.time - before.time < 1.5;
+      seats.forEach((seat, i) => isNow(joinedAt(i)) && events.onJoin?.(seat, i));
+      if (isNow(PRELUDE.design)) events.onDesign?.();
+      if (isNow(deskAt(3))) events.onDesks?.();
+    },
+    /**
+     * Plays the round that a visitor takes part in (site/PlayRound.jsx), or null to end it:
+     * { step, number, round: { lines, answer }, press: { team, seconds, isRight },
+     * scores: { you, teams }, seconds }. Team -1 is the visitor.
+     */
+    setLive(next) {
+      if (!live || !next || live.step !== next.step || live.number !== next.number) {
+        liveAt = clock;
+        drawnBoard = '';
+      }
+      if (Boolean(live) !== Boolean(next)) restart();
+      live = next;
+    },
+    /** Everybody on stage cheers now. */
+    cheer() {
+      cheerAt = clock;
+    },
+    /** Lets the desks rise by their scores after the answer. */
+    setPillars(next) {
+      hasPillars = next;
     },
     /** Back to before the round, so nothing of it is left on the empty stage. */
     rewind() {
-      if (part) this.restart();
+      if (part) restart();
     },
     /** Goes to one part of the opening round, playing it when it comes from an earlier one. */
     setPart(next) {
       if (next === part) return;
       const isForward = PART_NAMES.indexOf(next) > PART_NAMES.indexOf(part);
       const { from, until, phase, endsAs = phase } = PARTS[next];
-      this.restart(isForward ? from : until);
+      restart(isForward ? from : until);
       part = next;
       story.phase = isForward ? phase : endsAs;
       if (story.phase === 'correct') givePoints();
     },
-    update,
-    redraw,
     /** 0 to 1 while a player has the floor, so the studio can dim around them. */
     focus: () =>
-      mode === 'round' ? clamp01((story.time - BUZZ) * 5) * clamp01((CORRECT - story.time) * 6) : 0,
+      mode === 'round' && !prelude && !live
+        ? clamp01((story.time - BUZZ) * 5) * clamp01((CORRECT - story.time) * 6)
+        : 0,
     /** True while the winning team is being celebrated. */
-    celebrating: () => mode === 'round' && story.phase === 'correct',
-    /** Where the player with a hand on the buzzer sits. */
-    winnerSpot: () => seats[story.winner].spot,
+    celebrating: () => mode === 'round' && !prelude && !live && story.phase === 'correct',
+    /** The team that buzzed, or will. */
+    winner: winnerOf,
     setMode(next) {
       if (next === mode) return;
       mode = next;
@@ -1021,58 +663,50 @@ export function createQuizShow({ track, mats, palette, canvasTexture, font, css 
     },
     /** The lettering on the board, the tables and in the bubbles. */
     setFont(next) {
-      font = next;
+      font = next || FONT;
+      pictures.setFont(font);
+      players.setFont(font);
       redraw();
     },
-    recolor() {
-      themed.forEach(({ material, key, shade }) =>
-        material.color.copy(palette[key]).multiplyScalar(shade),
-      );
-      seats.forEach((seat) => {
-        seat.buttonMaterial.color.copy(palette.secondary);
-        seat.buttonMaterial.emissive.copy(palette.secondary);
+    recolor({ shirts } = {}) {
+      figures.recolor(shirts === 'team');
+      seats.forEach((seat, i) => {
+        seat.own = shirts === 'team' ? players.colorOf(i) : null;
       });
-      barMaterial.color.copy(palette.primary);
+      phones.recolor();
       redraw();
     },
     playerAt(raycaster) {
-      const [hit] = raycaster.intersectObjects(seats.map((seat) => seat.hit));
+      const [hit] = raycaster.intersectObjects(
+        seats.filter(({ group }) => group.visible).map((seat) => seat.hit),
+      );
       return hit ? hit.object.userData.seat : -1;
     },
     /** Makes a player buzz now. Returns their name, or null while a round is being settled. */
     buzz(index) {
-      const busy =
-        story.phase === 'buzz' || (story.phase === 'correct' && story.time < CORRECT + 1.4);
-      if (busy) return null;
+      const isBusy =
+        prelude ||
+        live ||
+        story.phase === 'buzz' ||
+        (story.phase === 'correct' && story.time < CORRECT + 1.4);
+      if (isBusy) return null;
       const winner = index ?? (story.winner + 1 + Math.floor(Math.random() * 5)) % seats.length;
       if (story.phase === 'correct') nextRound(winner);
       story.winner = winner;
       story.time = BUZZ - 0.4;
       asked = winner;
+      bubble.say(`${ROUNDS[story.round % ROUNDS.length].answer}!`, font);
       return seats[winner].name;
     },
-    /** Plays the opening round again, from the opening scores. */
-    restart(time = 0) {
-      part = null;
-      story.time = time;
-      story.round = 0;
-      story.winner = FIRST_WINNER;
-      story.phase = 'question';
-      seats.forEach((seat, i) => {
-        seat.score = START_SCORES[i];
-        seat.state = '';
-      });
-      asked = null;
-    },
+    restart,
     /** Jumps to how the current close-up ends, for people who prefer no animation. */
-    settle() {
+    settle(eye) {
       modeTime = 99;
-      for (let i = 0; i < 30; i += 1) update(0.05, 1);
+      for (let i = 0; i < 30; i += 1) update(0.05, 1, eye);
     },
     /** The finished moment, for people who prefer no animation. */
     freeze() {
       story.time = CORRECT;
-      for (let i = 0; i < 140; i += 1) update(0.02, 1);
     },
   };
 }

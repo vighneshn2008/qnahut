@@ -18,14 +18,13 @@ function Tape({ x, y, turn, length = 190, order }) {
 }
 
 /**
- * How quiz nights are usually run: slides, a whiteboard and a buzzer held
- * together with tape, until the tape gives way. In the intro the studio decides how
- * long it stays; the times in landing.css match that. When `scrubbed`, scrolling
- * pulls it apart through --tear (0 to 1).
+ * How quiz nights are usually run: slides, a whiteboard and a buzzer held together with
+ * tape, until the tape gives way. This is the flat picture of it, for devices without 3D;
+ * all others see it built from real things (mess.js).
  */
-export default function TapedMess({ scrubbed = false }) {
+export default function TapedMess() {
   return (
-    <div className={`mess ${scrubbed ? 'is-scrubbed' : ''}`}>
+    <div className="mess">
       <svg viewBox="0 0 1000 520" aria-hidden="true">
         <g transform="translate(690 190) rotate(5)">
           <g className="mess-item" style={{ '--order': 1, '--spin': '24deg' }}>

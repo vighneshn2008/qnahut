@@ -21,8 +21,8 @@ export default function TeamStage({
   const { theme } = useTheme();
   const { colors, effects } = theme;
   const calm = effects.motion === 'calm';
-  const colorsRef = useRef(colors);
-  colorsRef.current = colors;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const onStageRef = useRef(onStage);
   onStageRef.current = onStage;
   const previousRef = useRef(new Map());
@@ -37,7 +37,8 @@ export default function TeamStage({
       .then(({ createTeamStage }) => {
         if (!active) return;
         created = createTeamStage(canvas, {
-          colors: colorsRef.current,
+          colors: themeRef.current.colors,
+          effects: themeRef.current.effects,
           compact: window.innerWidth < 760,
           still: calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         });
@@ -72,7 +73,7 @@ export default function TeamStage({
     return () => document.removeEventListener('visibilitychange', run);
   }, [stage, paused]);
 
-  useEffect(() => stage?.setColors(colors), [stage, colors]);
+  useEffect(() => stage?.setTheme(colors, effects), [stage, colors, effects]);
   useEffect(() => stage?.setBackdrop(theme.backgroundImage), [stage, theme.backgroundImage]);
   useEffect(() => stage?.setShare(share), [stage, share]);
   useEffect(() => stage?.setFocus(focusId), [stage, focusId]);
@@ -83,9 +84,10 @@ export default function TeamStage({
     for (const team of teams) {
       const before = previousRef.current.get(team.id);
       if (before) {
+        const points = team.hideScore ? 0 : team.score - before.score;
         if (team.buzzed && !before.buzzed) stage.buzz(team.id);
-        if (team.score > before.score) stage.cheer(team.id);
-        if (team.score < before.score) stage.sigh(team.id);
+        if (team.score > before.score) stage.cheer(team.id, points);
+        if (team.score < before.score) stage.sigh(team.id, points);
       }
     }
     previousRef.current = new Map(teams.map((team) => [team.id, team]));

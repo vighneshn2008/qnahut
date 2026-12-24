@@ -1,0 +1,847 @@
+/* The wall behind the terminal, which shows at its sides. */
+.code-room {
+  padding: 0 clamp(0px, 1.2vw, 22px);
+  background: var(--color-bg-void);
+}
+
+/* The part for people who write code: one big terminal, always dark, whatever the theme. */
+.code-zone {
+  --paper: #06080c;
+  --pane: #0b1016;
+  --bar: #121924;
+  --ink: #d5dee9;
+  --dim: #8694a6;
+  --go: #3ff08a;
+  --blue: #7cc7ff;
+  --gold: #ffd166;
+  /* What buttons are made of, so they belong to the terminal too. */
+  --color-bg-void: #06080c;
+  --color-bg-raised: #1a2330;
+  --color-border: #2a3646;
+  --color-text-primary: #d5dee9;
+  --color-text-muted: #8694a6;
+  --color-accent-primary: #3ff08a;
+  --code: 'JetBrains Mono', 'Cascadia Code', Consolas, Menlo, monospace;
+  position: relative;
+  /* Not `hidden`: the bar at its foot sticks to the window. */
+  overflow: clip;
+  border-radius: 22px 22px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--code);
+}
+
+/* Between the last question and the terminal there is the page's own colour. */
+.site-body:has(.code-zone) .site-faq {
+  padding-bottom: clamp(70px, 8vw, 120px);
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 20px;
+  background: var(--bar);
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.code-bar i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.code-bar i:nth-child(2) {
+  background: #febc2e;
+}
+
+.code-bar i:nth-child(3) {
+  background: #28c840;
+}
+
+.code-bar span {
+  flex: 1;
+  margin-right: 66px;
+  text-align: center;
+}
+
+.landing .code-zone h2 {
+  max-width: none;
+  color: var(--ink);
+  font-family: var(--code);
+  font-size: clamp(27px, 3.3vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.16;
+  text-shadow: 0 0 34px color-mix(in srgb, var(--go) 40%, transparent);
+}
+
+.code-zone h2::before,
+.code-line::before {
+  content: '> ';
+  color: var(--go);
+}
+
+.code-line {
+  color: var(--dim);
+  font-size: clamp(15px, 1.2vw, 18px);
+}
+
+.code-line::before {
+  content: '$ ';
+}
+
+.code-zone p {
+  max-width: 68ch;
+  font-size: clamp(15px, 1.15vw, 18px);
+  line-height: 1.6;
+}
+
+/* Said out loud, not shown: the same words are typed beside it, letter by letter. */
+.code-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.code-later {
+  visibility: hidden;
+}
+
+/* It takes no room, so the words after it stay where they are. */
+.cursor {
+  display: inline-block;
+  width: 0.56em;
+  height: 1.08em;
+  margin-right: -0.56em;
+  background: var(--go);
+  vertical-align: -0.18em;
+  animation: cursor-blink 1.1s steps(1) infinite;
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.code-zone .btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-bg-raised);
+  box-shadow: none;
+  color: var(--ink);
+  font: 700 15px var(--code);
+}
+
+.code-zone .btn:hover {
+  background: #263346;
+}
+
+.code-zone .btn-primary,
+.code-zone .btn-primary:hover {
+  background: var(--go);
+  color: var(--paper);
+}
+
+.code-zone .btn-ghost {
+  background: none;
+  color: var(--dim);
+}
+
+.code-zone :is(a, button, input, textarea):focus-visible {
+  outline: 2px solid var(--go);
+  outline-offset: 3px;
+}
+
+/* ---- The beginning ---- */
+.code-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 3vw;
+  padding: clamp(40px, 5vw, 76px) clamp(20px, 5vw, 84px) 0;
+}
+
+.landing .code-intro h2 {
+  margin: 10px 0 18px;
+  font-size: clamp(34px, 5vw, 80px);
+  line-height: 1.08;
+}
+
+.code-clone {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bar);
+  font-size: clamp(13px, 1.05vw, 16px);
+}
+
+.code-clone code {
+  padding: 14px 18px;
+  overflow-x: auto;
+  color: var(--go);
+  font-family: var(--code);
+  white-space: nowrap;
+}
+
+.code-clone button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: #1f2a39;
+  color: var(--ink);
+  font: 700 14px var(--code);
+  cursor: pointer;
+}
+
+/* ---- Pictures made of characters: a layer for each colour ---- */
+.ascii {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: calc(var(--columns) * 0.6) / var(--rows);
+}
+
+.ascii pre {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  font: 700 calc(100cqi / var(--columns) / 0.6) / 1 var(--code);
+  letter-spacing: 0;
+  pointer-events: none;
+}
+
+.ink-gold {
+  color: #ffd23f;
+  text-shadow: 0 0 0.8em #ffd23f88;
+}
+
+.ink-red {
+  color: #ff5a4c;
+  text-shadow: 0 0 0.8em #ff4a3d99;
+}
+
+.ink-steel {
+  color: #5a6b82;
+}
+
+.ink-white {
+  color: #fffbe8;
+  text-shadow: 0 0 0.9em #ffe38a;
+}
+
+/* ---- The three parts ---- */
+.code-part {
+  padding: clamp(64px, 8vw, 124px) clamp(20px, 5vw, 84px) 0;
+  scroll-margin-top: 0;
+}
+
+.code-part header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px 40px;
+}
+
+.code-part header h2 {
+  grid-column: 1 / -1;
+}
+
+.code-part header .btn {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.code-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: clamp(24px, 2.6vw, 38px);
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--pane);
+  box-shadow: inset 0 0 0 1px #1a2430;
+}
+
+.pane-bar {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  min-height: 44px;
+  overflow-x: auto;
+  background: var(--bar);
+  color: var(--dim);
+  font-size: 14px;
+  scrollbar-width: none;
+}
+
+.pane-bar > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 14px var(--code);
+}
+
+.pane-bar > button {
+  cursor: pointer;
+}
+
+.pane-bar > button:hover {
+  color: var(--ink);
+}
+
+.pane-bar > button[aria-pressed='true'] {
+  background: var(--pane);
+  box-shadow: inset 0 2px 0 var(--go);
+  color: var(--ink);
+}
+
+.pane-undo {
+  margin-left: auto;
+}
+
+.pane-live {
+  margin-left: auto;
+  color: var(--go);
+}
+
+.pane-live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---- The editor ---- */
+.editor {
+  --type: 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  flex: 1;
+  max-height: 560px;
+  overflow: auto;
+  font: 500 var(--type) / 1.62 var(--code);
+}
+
+.editor pre,
+.editor textarea {
+  margin: 0;
+  padding: 18px 18px 18px 0;
+  border: 0;
+  font: inherit;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.editor .editor-numbers {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 18px 16px 18px 18px;
+  background: var(--pane);
+  color: #4c5a6c;
+  text-align: right;
+  user-select: none;
+}
+
+.editor-text {
+  position: relative;
+  display: grid;
+  min-width: max-content;
+}
+
+.editor-text pre {
+  color: var(--ink);
+}
+
+.editor textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+  background: none;
+  caret-color: var(--go);
+  color: transparent;
+  resize: none;
+}
+
+.editor:focus-within {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--go) 60%, transparent);
+}
+
+.editor textarea::selection {
+  background: #2c4a63;
+}
+
+.t-tag {
+  color: var(--go);
+}
+
+.t-word,
+.t-name {
+  color: var(--blue);
+}
+
+.t-text,
+.t-number {
+  color: var(--gold);
+}
+
+.t-note {
+  color: var(--dim);
+  font-style: italic;
+}
+
+/* ---- What the room sees ---- */
+.pane-screen .try-it {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin: 0;
+  padding: 18px;
+  border-radius: 0;
+  background: none;
+}
+
+.pane-screen > .try-screen {
+  margin: 18px;
+}
+
+/* In the colours of the page's theme, like the screen on the stage. */
+.pane-screen .try-screen {
+  width: auto;
+  border: 4px solid color-mix(in srgb, var(--screen-frame) 78%, #fff);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 30%, var(--screen-from), var(--screen-to) 85%);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--screen-frame) 34%, transparent);
+}
+
+.pane-screen .try-desk {
+  flex: 1;
+  display: grid;
+  align-content: center;
+}
+
+/* ---- The theme, as a file ---- */
+.json {
+  flex: 1;
+  padding: 18px;
+  overflow-x: auto;
+  font: 500 15px / 2.05 var(--code);
+}
+
+.json pre {
+  margin: 0;
+  font: inherit;
+}
+
+.json-line {
+  --indent: 4ch;
+  display: flex;
+  align-items: center;
+  padding-left: var(--indent);
+  white-space: pre;
+}
+
+.json-line > * {
+  flex: none;
+}
+
+.json-line input[type='color'] {
+  width: 28px;
+  height: 28px;
+  margin: 1px 8px 1px 0;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+
+.json-line input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.json-line input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
+.json-line input::-moz-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
+.json-line input[type='text'] {
+  width: 7ch;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.code-zone .landing-fonts {
+  gap: 6px;
+  margin: 8px 0 8px 4ch;
+}
+
+.code-zone .landing-fonts button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #141c27;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.code-zone .landing-fonts button:hover {
+  background: #263346;
+}
+
+.code-zone .landing-fonts button[aria-pressed='true'] {
+  background: var(--go);
+  color: var(--paper);
+}
+
+.own-look {
+  position: relative;
+  flex: 1;
+  display: grid;
+  align-content: center;
+  padding: 26px 26px 34px;
+  container-type: inline-size;
+}
+
+.code-zone .own-look p {
+  max-width: none;
+  color: var(--color-text-primary);
+  font-family: var(--look-title);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.look-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqi;
+  width: 92%;
+  aspect-ratio: 16 / 10;
+  padding: 4cqi 13cqi 4cqi 9cqi;
+  border: 1.1cqi solid color-mix(in srgb, var(--color-accent-primary) 78%, #fff);
+  border-radius: 3cqi;
+  background: radial-gradient(circle at 50% 30%, var(--color-bg-raised), var(--color-bg-void));
+  box-shadow: 0 0 7cqi color-mix(in srgb, var(--color-accent-primary) 40%, transparent);
+  text-align: center;
+}
+
+.code-zone .look-screen p {
+  font-size: 6cqi;
+}
+
+.look-screen span {
+  padding: 1.2cqi 3.4cqi;
+  border-radius: 99px;
+  background: var(--color-accent-primary);
+  color: var(--color-bg-void);
+  font-family: var(--look-text);
+  font-size: 3cqi;
+  font-weight: 700;
+}
+
+.look-screen i {
+  width: 70%;
+  height: 1.6cqi;
+  border-radius: 99px;
+  background: var(--color-accent-primary);
+}
+
+.look-phone {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqi;
+  width: 27cqi;
+  aspect-ratio: 10 / 18;
+  padding: 5.4cqi 2cqi 0;
+  border: 1.3cqi solid #05060c;
+  border-radius: 5cqi;
+  background: linear-gradient(var(--color-bg-raised), var(--color-bg-void) 70%);
+  box-shadow: 0 2cqi 5cqi #000a;
+  text-align: center;
+  rotate: 5deg;
+}
+
+.code-zone .look-phone p {
+  font-size: 3.5cqi;
+  white-space: nowrap;
+}
+
+.look-phone span {
+  color: var(--color-text-primary);
+  font-family: var(--look-text);
+  font-size: 2.2cqi;
+  text-wrap: balance;
+}
+
+.look-phone b {
+  display: grid;
+  place-items: center;
+  width: 18.5cqi;
+  height: 18.5cqi;
+  margin-top: auto;
+  margin-bottom: 4.6cqi;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 22%,
+    color-mix(in srgb, var(--color-accent-secondary) 55%, #fff),
+    var(--color-accent-secondary) 45%
+  );
+  box-shadow:
+    0 0 0 1cqi var(--color-bg-void),
+    0 0 0 1.7cqi var(--color-accent-primary);
+  color: #fff;
+  font-family: var(--look-title);
+  font-size: 3.6cqi;
+}
+
+/* ---- The buzzer, and what it says ---- */
+.pane-buzzer {
+  position: relative;
+  padding: 0 0 14px;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.pane-buzzer .ascii {
+  width: min(100%, 620px);
+  margin: 0 auto;
+}
+
+.pane-hint {
+  position: relative;
+  color: var(--dim);
+  font: 700 16px var(--code);
+}
+
+.pane-buzzer:hover .pane-hint,
+.pane-buzzer.is-hit .pane-hint {
+  color: var(--go);
+}
+
+.wire {
+  flex: 1;
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  height: 0;
+  min-height: 430px;
+  margin: 0;
+  padding: 20px;
+  overflow: hidden;
+  font: 500 clamp(13px, 1vw, 15px) / 1.5 var(--code);
+  list-style: none;
+}
+
+.wire li {
+  display: grid;
+  grid-template-columns: 2.6ch minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.wire .is-in::before {
+  content: '$';
+  color: var(--go);
+}
+
+.wire .is-out::before {
+  content: '→';
+  color: var(--gold);
+}
+
+.wire .is-back::before {
+  content: '←';
+  color: var(--blue);
+}
+
+.wire .is-note {
+  color: var(--go);
+  font-weight: 700;
+}
+
+.wire .is-note::before {
+  content: '';
+}
+
+/* ---- The end, and the bar that stays at the foot of the window ---- */
+.code-exit {
+  padding: clamp(56px, 6vw, 96px) clamp(20px, 5vw, 84px) clamp(36px, 4vw, 60px);
+}
+
+.tmux {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px;
+  background: var(--go);
+  color: #04110a;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.site .tmux a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  text-decoration: none;
+}
+
+.tmux a:hover,
+.tmux a[aria-current] {
+  background: #04110a;
+  color: var(--go);
+}
+
+.code-zone .tmux a:focus-visible {
+  outline-color: #04110a;
+  outline-offset: -3px;
+}
+
+.tmux a span {
+  white-space: pre;
+}
+
+.tmux-name {
+  margin-right: 8px;
+}
+
+.tmux-clock {
+  margin-left: auto;
+}
+
+@media (max-width: 860px) {
+  .code-zone {
+    border-radius: 18px 18px 0 0;
+  }
+
+  .code-intro,
+  .code-panes,
+  .code-part header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .code-intro .ascii {
+    width: 78%;
+    margin: 0 auto;
+  }
+
+  .code-clone {
+    display: flex;
+  }
+
+  .code-clone code {
+    flex: 1;
+  }
+
+  .code-part header .btn {
+    justify-self: start;
+  }
+
+  /* A phone zooms in on a text box with smaller type. */
+  .editor {
+    --type: 16px;
+  }
+
+  .json {
+    padding: 14px;
+    font-size: 12px;
+  }
+
+  .json-line {
+    --indent: 1ch;
+  }
+
+  /* The square beside it opens the colour picker, which is easier with a finger. */
+  .json-line input[type='text'] {
+    pointer-events: none;
+  }
+
+  .code-zone .landing-fonts {
+    margin-left: 0;
+  }
+
+  .wire {
+    min-height: 400px;
+    padding: 16px;
+  }
+
+  .tmux {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .tmux-name,
+  .tmux-clock {
+    display: none;
+  }
+
+  .site .tmux a {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}

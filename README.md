@@ -21,6 +21,10 @@ One app, on your own Wi-Fi, with no accounts and no internet.
 QNAHUT replaces the slides, the scoreboard, the buzzers and the remote with one
 app that keeps every screen in step. It is made for clubs, colleges, schools and events.
 
+**Watch a whole quiz in 4 minutes:**
+
+[![Play the film: QNAHUT, run your quiz night from one laptop](docs/screenshots/film.jpg)](https://vighneshn2008.github.io/qnahut/#watch)
+
 ## Get it
 
 **Windows:** download the installer from the

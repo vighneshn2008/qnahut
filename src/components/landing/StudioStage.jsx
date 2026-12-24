@@ -1,18 +1,28 @@
 import { useEffect, useRef } from 'react';
 import { playBuzzerHit, playCorrect } from '../../utils/sound.js';
 
+/** Only rounds the visitor starts make a sound. */
+function soundOf(moment, asked) {
+  if (asked === null || asked === undefined) return;
+  if (moment === 'buzz') playBuzzerHit();
+  if (moment === 'correct') playCorrect();
+}
+
 /**
  * Mounts the 3D studio behind the landing page. Three.js is loaded on demand,
  * so phones that only join a quiz never download it.
  *
  * `onReady` receives the studio, or null when this device cannot run WebGL.
+ * `onMoment` hears what happens on stage (see studioScene.js).
  */
-export default function StudioStage({ theme, onReady }) {
+export default function StudioStage({ theme, onReady, onMoment = soundOf }) {
   const canvasRef = useRef(null);
   const studioRef = useRef(null);
-  const colorsRef = useRef(theme.colors);
+  const themeRef = useRef(theme);
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
+  const momentRef = useRef(onMoment);
+  momentRef.current = onMoment;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -28,11 +38,11 @@ export default function StudioStage({ theme, onReady }) {
       .then(({ createStudio }) => {
         if (!active) return;
         const studio = createStudio(canvas, {
-          colors: colorsRef.current,
+          colors: themeRef.current.colors,
+          effects: themeRef.current.effects,
           compact: window.innerWidth < 760,
           still: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          // Only rounds the visitor starts make a sound.
-          onRound: (moment) => (moment === 'buzz' ? playBuzzerHit() : playCorrect()),
+          onMoment: (...what) => momentRef.current(...what),
         });
         studioRef.current = studio;
         observer = new ResizeObserver(() => studio.resize(canvas.clientWidth, canvas.clientHeight));
@@ -57,9 +67,9 @@ export default function StudioStage({ theme, onReady }) {
   }, []);
 
   useEffect(() => {
-    colorsRef.current = theme.colors;
-    studioRef.current?.setColors(theme.colors);
-  }, [theme.colors]);
+    themeRef.current = theme;
+    studioRef.current?.setTheme(theme.colors, theme.effects);
+  }, [theme]);
 
   return <canvas ref={canvasRef} className="studio-canvas" aria-hidden="true" />;
 }

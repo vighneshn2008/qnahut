@@ -228,8 +228,8 @@
   transform: none;
 }
 
-/* The taped-together mess the intro opens with: things land, tape slaps on, and at
-   4.9 s it all comes apart. */
+/* The taped-together mess the show opens with, for devices without 3D: things land, tape
+   slaps on, and at 4.9 s it all comes apart. */
 .mess {
   position: fixed;
   inset: 10vh 0 0;
@@ -327,37 +327,71 @@
   }
 }
 
-/* On the website scrolling pulls it apart instead. */
-.mess.is-scrubbed {
+/* While the studio loads, a strip of tape is pulled out. */
+.loading-tape {
+  --long: min(320px, 64vw);
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--long) / 2);
+  display: none;
+  width: var(--long);
+  height: 36px;
+  margin-top: -18px;
+  transform: rotate(-2deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-tape {
+    display: block;
+  }
+}
+
+.loading-tape i {
   position: absolute;
   inset: 0;
-  padding: 80px 20px 90px;
-  opacity: calc((0.8 - var(--tear, 0)) * 6);
-  animation: none;
+  background:
+    repeating-linear-gradient(90deg, #0000 0 5px, #0000000d 5px 6px),
+    linear-gradient(#d3d7dd, #a4aab4 22%, #b3b9c2 60%, #878d98);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 3% 82%, 1% 66%, 3.5% 48%, 0.5% 30%, 3% 14%);
+  transform-origin: left;
+  animation: tape-pull 4.5s cubic-bezier(0.12, 0.6, 0.3, 1) both;
 }
 
-.mess.is-scrubbed p {
-  opacity: calc(1.3 - var(--tear, 0) * 5);
+.loading-tape b {
+  position: absolute;
+  top: calc(50% - 32px);
+  left: -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #0000 0 27%,
+    #a9753c 28% 37%,
+    #6f7581 38%,
+    #a4aab4 52%,
+    #7d838e 66%,
+    #0000 70%
+  );
+  animation: tape-roll 4.5s cubic-bezier(0.12, 0.6, 0.3, 1) both;
 }
 
-.is-scrubbed .mess-item {
-  --fall: max(0, var(--tear, 0) * 1.25 - var(--order) * 0.08);
-  transform: translateY(calc(var(--fall) * var(--fall) * 1300px))
-    rotate(calc(var(--fall) * var(--spin)));
-  animation: mess-land 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.25s + var(--order) * 0.42s)
-    backwards;
+@keyframes tape-pull {
+  from {
+    transform: scaleX(0.02);
+  }
 }
 
-.is-scrubbed .mess-tape {
-  opacity: calc(1.4 - var(--tear, 0) * 5);
-  transform: translateY(calc(var(--tear, 0) * -260px)) rotate(calc(var(--tear, 0) * 90deg));
-  animation: mess-slap 0.2s ease-in calc(0.5s + var(--order) * 0.42s) backwards;
+@keyframes tape-roll {
+  to {
+    transform: translateX(var(--long));
+  }
 }
 
 .landing-opening {
   position: relative;
   z-index: 2;
-  height: 260vh;
+  height: 160vh;
 }
 
 .landing-poster {
@@ -384,6 +418,11 @@
     color-mix(in srgb, var(--color-bg-void) 82%, transparent) 38%,
     var(--color-bg-void)
   );
+  transition: opacity 0.5s ease;
+}
+
+.landing-poster.is-messy::before {
+  opacity: 0;
 }
 
 .landing-poster .landing-copy {
@@ -412,6 +451,17 @@
 .landing-logo img {
   width: 0.95em;
   height: 0.95em;
+}
+
+/* The name stands on the stage in solid letters; the page only says it aloud. */
+.landing-aloud,
+.landing:not(.no-3d) .landing-logo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .landing-poster .landing-actions {
@@ -467,8 +517,19 @@
   }
 }
 
+.story-step .landing-copy,
+.story-step .landing-view::before {
+  opacity: var(--here, 1);
+  transition: none;
+}
+
 .no-3d .story-step {
   min-height: 100vh;
+}
+
+.no-3d .story-step .landing-copy,
+.no-3d .story-step .landing-view::before {
+  opacity: 1;
 }
 
 .story-step .landing-swatches {
@@ -840,6 +901,15 @@
 }
 
 @media (max-width: 860px) {
+  .landing-poster::before {
+    top: 40%;
+    background: linear-gradient(
+      transparent,
+      color-mix(in srgb, var(--color-bg-void) 90%, transparent) 24%,
+      var(--color-bg-void)
+    );
+  }
+
   .landing-view {
     align-items: flex-end;
     padding: 84px 20px 34px;

@@ -1066,6 +1066,13 @@
   }
 }
 
+/* A phone held sideways has the words at the bottom, and room at the top. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .landing-skip {
+    inset: 12px 16px auto auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-copy,
   .landing-swatches button {

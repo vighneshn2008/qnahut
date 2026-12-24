@@ -57,16 +57,18 @@ export function paintTape(ctx, width, height, seed = 0) {
   }
 }
 
-/**
- * Writes a line around `x`, `y` with a marker pen: no two letters sit quite the same.
- * It gets smaller where it would be wider than `room`.
- */
-export function writeWithMarker(ctx, text, { x, y, size, room, font, seed = 0 }) {
-  ctx.font = `${size}px ${font}`;
+/** The size, up to `size`, at which the widest of these lines fits into `room`. */
+export function sizeForAll(ctx, texts, { size, room, pen }) {
+  ctx.font = `${pen.weight} ${size}px ${pen.family}`;
+  const widest = Math.max(...texts.map((text) => ctx.measureText(text).width));
+  return size * Math.min(1, room / widest);
+}
+
+/** Writes a line around `x`, `y` with a marker pen: no two letters sit quite the same. */
+export function writeWithMarker(ctx, text, { x, y, size, pen, seed = 0 }) {
+  ctx.font = `${pen.weight} ${size}px ${pen.family}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const wide = ctx.measureText(text).width;
-  if (wide > room) ctx.font = `${(size * room) / wide}px ${font}`;
   const ends = Array.from(text, (_, i) => ctx.measureText(text.slice(0, i + 1)).width);
   const start = x - ends.at(-1) / 2;
   [...text].forEach((letter, i) => {

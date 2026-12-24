@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { APART } from '../stage/floor.js';
 import { clamp01, line, ramp, smooth } from '../stage/shapes.js';
-import { MESS } from './story.js';
-import { chance, createTapes, paintTape, writeWithMarker } from './tape.js';
+import { MESS, SPARE_PEN, TAPED_WORDS, loadMarker } from './story.js';
+import { chance, createTapes, paintTape, sizeForAll, writeWithMarker } from './tape.js';
 
 /**
  * How quiz nights are usually run: a dull room, and a laptop, a whiteboard and a buzzer held
@@ -17,35 +17,8 @@ import { chance, createTapes, paintTape, writeWithMarker } from './tape.js';
 const WALL = -1.02;
 const TOP = 0.86;
 const FACE = "'Onest Variable', sans-serif";
-const MARKER = "'Permanent Marker', 'Unbounded Variable', sans-serif";
-// The line on the tape, broken for wide, square and tall windows. `longest` is how wide the
-// longest one is in the marker's letters, in parts of their size.
-const WORDS = [
-  {
-    texts: [
-      'Hosting a quiz shouldn’t mean duct-taping',
-      'a PPT, a whiteboard and a buzzer together',
-    ],
-    longest: 21.3,
-  },
-  {
-    texts: [
-      'Hosting a quiz shouldn’t mean',
-      'duct-taping a PPT, a whiteboard',
-      'and a buzzer together',
-    ],
-    longest: 16.1,
-  },
-  {
-    texts: [
-      'Hosting a quiz shouldn’t',
-      'mean duct-taping a PPT,',
-      'a whiteboard and',
-      'a buzzer together',
-    ],
-    longest: 12.1,
-  },
-];
+// How wide the longest line on the tape is, in parts of the size of the marker's letters.
+const LONGEST = [21.3, 16.1];
 // How far in front of the camera the words are stuck.
 const NEAR = 2;
 
@@ -697,13 +670,23 @@ export function createMess(arena) {
   let bigRoll = null;
   let layout = '';
   let disposeWords = () => {};
-  // The lines that still have to be written, one after another.
+  // What writes each line, and what still has to be written, one after another.
+  let writers = [];
   let toWrite = [];
-  let hasPen = false;
+  let now = 0;
+  let pen = null;
+  loadMarker().then((found) => {
+    pen = found;
+    // Written with another one so far? Then all of it is done again, unless it is finished
+    // and can be seen by now.
+    if (toWrite.length || now < MESS.words) toWrite = [...writers];
+  });
 
   /** Cuts the strips for a window of this shape. Its half height is 1, and `aspect` its half width. */
   function layOut(aspect) {
-    const { texts, longest } = WORDS[aspect > 1.15 ? 0 : aspect > 0.72 ? 1 : 2];
+    const shape = aspect > 1.15 ? 0 : 1;
+    const texts = TAPED_WORDS[shape];
+    const isPhone = aspect < 0.72;
     disposeWords();
     // All of this is thrown away again when the window changes its shape.
     const made = [];
@@ -730,37 +713,43 @@ export function createMess(arena) {
       },
     };
     const own = createTapes(kit);
-    const letter = Math.min(Math.min(aspect * 1.8, 3.35) / longest, 0.17);
-    const tall = letter * 1.72;
+    const room = Math.min(aspect * (isPhone ? 1.9 : 1.8), 3.35);
+    const letter = Math.min(room / LONGEST[shape], 0.17);
+    const tall = letter * (isPhone ? 2 : 1.72);
     const long = aspect * 2 + tall * 4;
     const wide = aspect > 1.15 ? 4096 : 2048;
     const high = Math.round((wide * tall) / long / 4) * 4;
     const pitch = tall * 1.04;
-    // On a phone the button to skip the intro stands below them.
-    const lowest = aspect < 0.72 ? -0.86 + (texts.length * pitch) / 2 : -1;
-    const middle = Math.max(-0.64, lowest);
+    // The button to skip the intro stands below them: in the middle on a phone, else aside.
+    const middle = isPhone ? Math.max(-0.64, -0.86 + (texts.length * pitch) / 2) : -0.6;
     const each = MESS.wordsFor / texts.length;
-    toWrite = [];
-    lines = texts.map((text, i) => {
+    const most = { size: (letter * wide) / long, room: (room * wide) / long };
+    writers = [];
+    lines = texts.map((_, i) => {
       const picture = kit.canvasTexture(wide, high);
-      toWrite.push(() => {
-        paintTape(picture.ctx, wide, high, i * 31 + 7);
-        writeWithMarker(picture.ctx, text, {
+      writers.push(() => {
+        const { ctx, texture } = picture;
+        const withPen = pen || SPARE_PEN;
+        // The marker's small letters are capitals too. On a phone's narrow strips all of them
+        // are written that way, so that every letter is as tall as the next.
+        const isEven = isPhone && withPen !== SPARE_PEN;
+        const words = isEven ? texts.map((text) => text.toLowerCase()) : texts;
+        paintTape(ctx, wide, high, i * 31 + 7);
+        writeWithMarker(ctx, words[i], {
           x: wide / 2,
           y: high * 0.52,
-          size: (letter * wide) / long,
-          room: (longest * letter * wide) / long,
-          font: MARKER,
+          size: sizeForAll(ctx, words, { ...most, pen: withPen }),
+          pen: withPen,
           seed: i * 17,
         });
-        picture.texture.needsUpdate = true;
+        texture.needsUpdate = true;
       });
       const look = own.material(picture.texture, long / tall, {
         emissiveMap: picture.texture,
         emissive: 0xffffff,
         emissiveIntensity: 0.24,
       });
-      const cut = 0.5 + [-0.035, 0.03, -0.02, 0.04][i];
+      const cut = 0.5 + [-0.035, 0.03, -0.02][i];
       const parts = own.halves({
         look,
         cut,
@@ -771,7 +760,7 @@ export function createMess(arena) {
       });
       const holder = new THREE.Group();
       holder.position.set(0, middle + ((texts.length - 1) / 2 - i) * pitch, i * 0.02);
-      holder.rotation.z = [-0.026, 0.02, -0.018, 0.024][i];
+      holder.rotation.z = [-0.026, 0.02, -0.018][i];
       parts.forEach(({ mesh }) => {
         mesh.castShadow = mesh.receiveShadow = false;
         holder.add(mesh);
@@ -786,6 +775,7 @@ export function createMess(arena) {
       const from = MESS.words + i * each;
       return { holder, parts, creases, cut, long, tall, from, until: from + each * 0.92, i };
     });
+    toWrite = [...writers];
     bigRoll = own.roll({ radius: tall * 1.2, width: tall * 1.02 });
     bigRoll.group.traverse((item) => {
       item.castShadow = false;
@@ -950,12 +940,6 @@ export function createMess(arena) {
   group.traverse((item) => item.layers.set(APART));
   group.visible = false;
 
-  // The marker's letters may still be on their way.
-  document.fonts
-    ?.load(`64px ${MARKER.split(',')[0]}`, WORDS[0].texts.join(''))
-    .catch(() => {})
-    .then(() => (hasPen = true));
-
   return {
     group,
     /** The only light in here: how bright it is, where it comes from and what it points at. */
@@ -969,14 +953,14 @@ export function createMess(arena) {
      * way (below 0: it still holds). `lean` moves the camera with the visitor's pointer.
      */
     update(t, since, lean = { x: 0, y: 0 }) {
+      now = t;
       const aspect = size.width / size.height;
-      const wanted = `${aspect > 1.15 ? 0 : aspect > 0.72 ? 1 : 2} ${aspect.toFixed(2)}`;
-      if (layout !== wanted) {
-        layout = wanted;
+      if (layout !== aspect.toFixed(2)) {
+        layout = aspect.toFixed(2);
         layOut(aspect);
       }
       // One line at a time, so that nothing stutters.
-      if (toWrite.length && ((hasPen && t > 0.3) || t > 2)) toWrite.shift()();
+      if (toWrite.length && t > (pen ? 0.3 : 2)) toWrite.shift()();
       const moved = flow(since);
       // The tape creaks before it gives way.
       const strain = since > 0 ? 0 : ramp(t, MESS.strain, MESS.snap) ** 1.5;

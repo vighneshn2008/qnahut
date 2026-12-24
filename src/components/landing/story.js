@@ -20,6 +20,32 @@ export const MESS = {
   dark: 1.25,
 };
 
+/** What the tape says, broken for wide windows and for all others. */
+export const TAPED_WORDS = [
+  ['Hosting a quiz shouldn’t mean duct-taping', 'a PPT, a whiteboard and a buzzer together'],
+  ['Hosting a quiz shouldn’t mean', 'duct-taping a PPT, a whiteboard', 'and a buzzer together'],
+];
+/** What the tape is written with when the marker's letters can't be had, as without internet. */
+export const SPARE_PEN = {
+  weight: 700,
+  family: "'Marker Felt', 'Segoe Print', 'Unbounded Variable', sans-serif",
+};
+/** Fetches the marker's letters, and answers what to write with. */
+export async function loadMarker() {
+  const pen = { weight: 400, family: "'Permanent Marker'" };
+  const fetchIt = () =>
+    document.fonts.load(`64px ${pen.family}`, TAPED_WORDS[0].join('')).catch(() => []);
+  let found = await fetchIt();
+  if (!found.length && document.readyState !== 'complete') {
+    // The list of fonts may itself still be on its way.
+    await new Promise((resolve) => {
+      window.addEventListener('load', resolve, { once: true });
+    });
+    found = await fetchIt();
+  }
+  return found.length ? pen : SPARE_PEN;
+}
+
 /**
  * What happens on the empty stage before the first round, in seconds: a quiz is
  * typed, it turns into a finished slide, a theme is chosen and the teams arrive.

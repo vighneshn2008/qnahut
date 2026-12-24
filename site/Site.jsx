@@ -200,8 +200,8 @@ export default function Site() {
           <a href="#customize">Customize</a>
         </nav>
         <SoundButton isOn={sound === true} onChange={changeSound} isWordy />
-        <button type="button" onClick={() => setJoining(true)}>
-          Join with a code
+        <button type="button" aria-label="Join with a code" onClick={() => setJoining(true)}>
+          Join<span> with a code</span>
         </button>
       </header>
 

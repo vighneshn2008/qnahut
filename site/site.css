@@ -915,6 +915,12 @@ html {
   }
 }
 
+@media (max-width: 380px) {
+  .site-bar button:last-child span {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   /* Star and Join share a row, so the logo screen fits a phone. */
   .site-wide {

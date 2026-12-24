@@ -14,10 +14,15 @@ export const rise = (value, from, to) => smooth(ramp(value, from, to));
  */
 export function surface(columns, rows, at, wrap = true) {
   const points = [];
+  const uvs = [];
   const index = [];
   const across = wrap ? columns : columns + 1;
-  for (let j = 0; j <= rows; j += 1)
-    for (let i = 0; i < across; i += 1) points.push(...at(i / columns, j / rows));
+  for (let j = 0; j <= rows; j += 1) {
+    for (let i = 0; i < across; i += 1) {
+      points.push(...at(i / columns, j / rows));
+      uvs.push(i / columns, j / rows);
+    }
+  }
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < columns; i += 1) {
       const a = j * across + i;
@@ -27,6 +32,7 @@ export function surface(columns, rows, at, wrap = true) {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return geometry;
@@ -82,6 +88,19 @@ export function line(points, thickness, { steps = 24, sides = 8, closed = false 
   );
   return new THREE.TubeGeometry(curve, steps, thickness, sides, closed);
 }
+
+/** The bolt from the logo, `tall` high. */
+export const boltShape = (tall) =>
+  new THREE.Shape(
+    [
+      [0.144, 0.49],
+      [-0.235, -0.052],
+      [-0.026, -0.026],
+      [-0.17, -0.51],
+      [0.248, 0.105],
+      [0.039, 0.078],
+    ].map(([x, y]) => new THREE.Vector2(x * tall, y * tall)),
+  );
 
 /** Marks which part of a figure a shape is, so one material can colour them all. */
 export function markPart(geometry, part) {

@@ -1,0 +1,38 @@
+/* A live question from the guides, on a small big screen. */
+.try-it {
+  margin: -8px 0 30px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--color-bg-panel);
+}
+
+.try-it iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  /* The same as the page in it, or the browser puts a grey ground behind that. */
+  color-scheme: dark;
+}
+
+.try-it iframe[hidden] {
+  display: none;
+}
+
+.try-screen {
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 30%, var(--color-bg-raised), var(--color-bg-void) 85%);
+}
+
+.try-desk {
+  padding-top: 12px;
+}
+
+.try-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 8px;
+}

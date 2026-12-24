@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** True once the element is in view, `inset` above the bottom of the window. */
-function useSeen(ref, inset = '12%') {
+/** True once the element is `inset` percent of the window above its bottom, or below it if < 0. */
+export function useSeen(ref, inset = 12) {
   const [isSeen, setSeen] = useState(false);
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -10,7 +10,7 @@ function useSeen(ref, inset = '12%') {
         setSeen(true);
         observer.disconnect();
       },
-      { rootMargin: `0px 0px -${inset} 0px` },
+      { rootMargin: `0px 0px ${-inset}% 0px` },
     );
     observer.observe(ref.current);
     return () => observer.disconnect();

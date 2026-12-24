@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { createBackdrop } from './backdrop.js';
 import { createBeams } from './beams.js';
 import { createConfetti, createLightning, createSparks } from './effects.js';
-import { createFloor } from './floor.js';
+import { APART, createFloor, NOT_MIRRORED } from './floor.js';
 import { createPicture } from './picture.js';
+import { createBurst, createFireworks, createFlames } from './pyro.js';
 
 /**
  * The empty arena every 3D screen is built in: camera, light, curtain, polished
@@ -47,6 +48,8 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     antialias: false,
     powerPreference: 'high-performance',
   });
+  // Asking for errors would make the page wait for the graphics chip.
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
@@ -99,16 +102,16 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
 
   /* ---- Light ---- */
   const fill = new THREE.HemisphereLight(0xffffff, 0x000000, 0.55);
-  const key = new THREE.SpotLight(0xffffff, 520, 60, 0.5, 0.8, 1.7);
+  const key = new THREE.SpotLight(0xffffff, 430, 60, 0.5, 0.8, 1.7);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(compact ? 512 : 1536);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
   key.shadow.radius = 6;
   // From behind, one on each side, so that everyone stands out from the curtain.
-  const rimA = new THREE.DirectionalLight(0xffffff, 1.5);
+  const rimA = new THREE.DirectionalLight(0xffffff, 1.1);
   rimA.position.set(-9, 7, -9);
-  const rimB = new THREE.DirectionalLight(0xffffff, 1.5);
+  const rimB = new THREE.DirectionalLight(0xffffff, 1.1);
   rimB.position.set(9, 7, -9);
   scene.add(fill, key, key.target, rimA, rimB);
 
@@ -119,7 +122,65 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   const confetti = createConfetti({ scene, track, palette, compact, groundAt });
   const sparks = createSparks({ scene, track, palette, compact });
   const lightning = createLightning({ scene, track, palette });
+  const flames = createFlames({ scene, track, palette });
+  const burst = createBurst({ scene, track, palette });
+  // Every rocket that opens lights up the wall behind it.
+  const fireworks = createFireworks({
+    scene,
+    track,
+    palette,
+    compact,
+    onBang: () => (blast = 1),
+  });
   const picture = createPicture(renderer, scene, camera);
+  // The lights shine in both scenes.
+  scene.traverse((item) => item.isLight && item.layers.enable(APART));
+
+  /** Turns the room down, from 0, all lit, to 1, when little more than the spotlight is left. */
+  function dim(amount) {
+    scene.environmentIntensity = 0.5 * (1 - 0.7 * amount);
+    fill.intensity = 0.55 * (1 - 0.7 * amount);
+    backdrop.uniforms.level.value = 1 - 0.4 * amount;
+  }
+
+  /** Shows the scene on the layer APART instead of the stage, or the stage again. */
+  let isApart = false;
+  function showApart(next) {
+    isApart = next;
+    camera.layers.set(next ? APART : 0);
+    if (!next) camera.layers.enable(NOT_MIRRORED);
+  }
+
+  /** Readies everything in both scenes for its first drawing: a little for every step. */
+  function* prepare() {
+    const waits = [];
+    for (const part of [...scene.children]) {
+      waits.push(picture.build(part));
+      yield;
+    }
+    let isBuilt = false;
+    Promise.all(waits)
+      .catch(() => {})
+      .then(() => (isBuilt = true));
+    while (!isBuilt) yield;
+    for (const program of [...renderer.info.programs]) {
+      program.getUniforms();
+      yield;
+    }
+    for (const item of disposables) {
+      if (!item.isTexture || !item.image) continue;
+      renderer.initTexture(item);
+      yield;
+    }
+  }
+
+  /* ---- Coming up from black ---- */
+  let bright = 1;
+  const fade = { left: 0, seconds: 1 };
+  function fadeIn(seconds = 0.8) {
+    if (still) return;
+    Object.assign(fade, { left: seconds, seconds });
+  }
 
   /* ---- Size and quality ---- */
   const size = { width: 1, height: 1 };
@@ -167,31 +228,45 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
   const ripple = { age: 9, x: 0.5, y: 0.5 };
   let shake = 0;
   let clock = 0;
+  let blast = 0;
 
   /** Lightning into `point`: the whole set answers it. */
-  function strike(point, color = palette.secondary) {
+  function strike(point, color = palette.primary) {
     from.set(point.x * 0.7 + 0.8, 12.5, point.z - 1.5);
     lightning.strike(from, point, color);
-    floor.wave(point.x, point.z, color, { power: 1.25, speed: 10, life: 1.7 });
+    floor.wave(point.x, point.z, color, { power: 0.8, speed: 10, life: 1.7 });
     sparks.light(point.x, point.y, point.z, { seconds: 0.14, speed: 6.4, wide: 0.75, life: 0.9 });
     seen.copy(point).project(camera);
     Object.assign(ripple, { age: 0, x: seen.x * 0.5 + 0.5, y: seen.y * 0.5 + 0.5 });
-    backdrop.uniforms.flashColor.value.copy(color).lerp(palette.text, 0.35);
+    backdrop.uniforms.flashColor.value.copy(palette.text);
     shake = 1;
   }
 
   function update(delta, glow) {
     clock += delta;
+    fade.left = Math.max(0, fade.left - delta);
+    picture.bright.value = bright * (1 - fade.left / fade.seconds) ** 2;
     confetti.clock.value += delta;
     sparks.clock.value += delta;
+    backdrop.uniforms.clock.value += delta;
     sparks.rest();
     floor.update(delta);
     lightning.update(delta, glow);
-    backdrop.uniforms.flash.value = lightning.level();
+    flames.update(delta);
+    fireworks.update(delta);
+    burst.update(delta);
+    blast *= Math.exp(-delta * 6);
+    backdrop.uniforms.flash.value = lightning.level() + blast * 0.3;
     ripple.age += delta;
     const left = Math.max(0, 1 - ripple.age / 0.6);
     picture.ripple.set(ripple.x, ripple.y, ripple.age * 1.5, 0.022 * left * left);
     shake *= Math.exp(-delta * 5.5);
+  }
+
+  /** Puts out everything that is still burning or flying, for a new scene. */
+  function clear() {
+    for (const effect of [confetti, sparks, flames, fireworks, burst]) effect.clear();
+    floor.calm();
   }
 
   const rest = new THREE.Vector3();
@@ -201,15 +276,28 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
       camera.position.x += Math.sin(clock * 61) * shake * 0.05;
       camera.position.y += Math.sin(clock * 53 + 1) * shake * 0.06;
     }
-    floor.drawMirror();
+    if (!isApart) floor.drawMirror();
     picture.draw();
     camera.position.copy(rest);
   }
 
+  // The computer may take the graphics chip away for a moment, for example to sleep.
+  // Everything is sent to it again by itself, but the room light has to be made anew.
+  const onRestored = () => {
+    scene.environment = studioLight(renderer, track);
+    applyQuality();
+  };
+  canvas.addEventListener('webglcontextrestored', onRestored);
+
   /* ---- Theme ---- */
   const css = (name) => `#${palette[name].getHexString()}`;
 
-  function setColors(next) {
+  /** The theme's colours, and what it chose for the set (see EFFECT_OPTIONS). */
+  function setTheme(next, effects = {}) {
+    backdrop.setKind(effects.background);
+    beams.setMood(effects.lights);
+    confetti.setMix(effects.confetti);
+    floor.setKind(effects.floor);
     palette.void.set(next.bgVoid);
     palette.panel.set(next.bgPanel);
     palette.raised.set(next.bgRaised);
@@ -253,13 +341,31 @@ export function createArena(canvas, { compact = false, still = false, groundAt =
     confetti,
     sparks,
     lightning,
+    flames,
+    fireworks,
+    burst,
     strike,
+    clear,
+    /** Jolts the camera, as something heavy lands. 1 is as hard as the lightning. */
+    shake(power) {
+      shake = Math.max(shake, power);
+    },
+    dim,
+    fadeIn,
+    /** How bright the whole picture is: 1 as it should be, 0 black. */
+    setBright(level) {
+      bright = level;
+    },
+    showApart,
+    build: picture.build,
+    prepare,
     update,
     draw,
-    setColors,
+    setTheme,
     resize,
     watchSpeed,
     dispose() {
+      canvas.removeEventListener('webglcontextrestored', onRestored);
       disposables.forEach((item) => item.dispose?.());
       picture.dispose();
       renderer.dispose();

@@ -1,81 +1,78 @@
-import { useState } from 'react';
-import { ArrowRight, Eye, RotateCcw } from 'lucide-react';
-import Button from '../src/components/common/Button.jsx';
-import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useSeen } from '../src/components/common/Pop.jsx';
+import CodePart from './code/CodePart.jsx';
+import Editor from './code/Editor.jsx';
+import { EXAMPLES } from './code/examples.js';
 
-// The example from docs/question-types.md.
-const HINTS = [
-  ['It sleeps standing up', 30],
-  ['It has a very long neck', 20],
-  ['It is the tallest animal alive', 10],
-];
-const ANSWER = 'Giraffe';
+// It brings the whole question engine with it, so it waits until somebody is near.
+const TryIt = lazy(() => import('./guides/TryIt.jsx'));
 
-/** A question type of your own: its HTML beside what the room sees, one hint at a time. */
-export default function OwnQuestion({ guide }) {
-  // How many hints are out. One more than there are hints is the answer.
-  const [step, setStep] = useState(1);
-  const isAnswered = step > HINTS.length;
-  const lastHint = step === HINTS.length;
+/** A question type of your own: its HTML, to change on the spot, beside what the room sees. */
+export default function OwnQuestion({ theme }) {
+  const paneRef = useRef(null);
+  const isNear = useSeen(paneRef, -40);
+  const [open, setOpen] = useState(0);
+  const [codes, setCodes] = useState(() => EXAMPLES.map(({ code }) => code));
+  const code = codes[open];
+  // The big screen follows once the typing stops for a moment.
+  const [played, setPlayed] = useState(code);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPlayed(code), 450);
+    return () => window.clearTimeout(timer);
+  }, [code]);
+  const isChanged = code !== EXAMPLES[open].code;
+
+  const write = (next) => setCodes((all) => all.map((old, i) => (i === open ? next : old)));
 
   return (
-    <section className="site-band site-own" id="customize" aria-labelledby="own-question-title">
-      <div className="own-question">
-        <div className="own-board">
-          <h3>Which animal is this?</h3>
-          <ol aria-live="polite">
-            {HINTS.map(([hint, points], index) => (
-              <li
-                key={hint}
-                className={index === step - 1 ? 'is-now' : index < step ? 'is-out' : ''}
-              >
-                <span>{index < step ? hint : 'Hint'}</span>
-                <b>{points}</b>
-              </li>
-            ))}
-          </ol>
-          <div className="own-controls">
-            {isAnswered ? (
-              <>
-                <strong>{ANSWER}</strong>
-                <Button icon={RotateCcw} onClick={() => setStep(1)}>
-                  Again
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="primary"
-                icon={lastHint ? Eye : undefined}
-                onClick={() => setStep(step + 1)}
-              >
-                {lastHint ? 'Show answer' : 'Next hint'}
-              </Button>
-            )}
-          </div>
+    <CodePart
+      id="customize"
+      title="Want a question nobody has seen?"
+      text="Build your own type in HTML, with hints, falling points and buttons only you can see. Not a coder? Fill in one of twenty ready-made games, such as a crossword or Rapid fire."
+      guide="guides/questions.html"
+      guideName="Read the question guide"
+    >
+      <div className="pane" ref={paneRef}>
+        <div className="pane-bar" role="group" aria-label="Example questions">
+          {EXAMPLES.map(({ file }, i) => (
+            <button key={file} type="button" aria-pressed={i === open} onClick={() => setOpen(i)}>
+              {file}
+              {codes[i] !== EXAMPLES[i].code && <span aria-label=", changed"> +</span>}
+            </button>
+          ))}
+          {isChanged && (
+            <button type="button" className="pane-undo" onClick={() => write(EXAMPLES[open].code)}>
+              <RotateCcw size={15} aria-hidden="true" /> Undo
+            </button>
+          )}
         </div>
-        <pre aria-label="The HTML of this question">
-          <code>
-            {HINTS.map(([hint, points], index) => (
-              <span key={hint} className={index === step - 1 ? 'is-now' : undefined}>
-                {`<p data-step="${index + 1}" data-points="${points}">\n  ${hint}</p>`}
-              </span>
-            ))}
-            <span className={isAnswered ? 'is-now' : undefined}>
-              {`<h1 data-answer>${ANSWER}</h1>`}
-            </span>
-          </code>
-        </pre>
+        <Editor
+          value={code}
+          onChange={write}
+          label={`The code of ${EXAMPLES[open].file}. Change it and the screen beside it follows.`}
+        />
       </div>
-      <div>
-        <PopTitle id="own-question-title">Want a question nobody has seen?</PopTitle>
-        <Pop turn={2}>
-          Build your own type in HTML, with hints, falling points and buttons only you can see. Not
-          a coder? Fill in one of twenty ready-made games, such as a crossword or Rapid fire.
-        </Pop>
-        <a className="btn btn-big" href={guide}>
-          Read the question guide <ArrowRight size={18} aria-hidden="true" />
-        </a>
+      <div
+        className="pane pane-screen"
+        style={{
+          '--screen-from': theme.colors.bgRaised,
+          '--screen-to': theme.colors.bgVoid,
+          '--screen-frame': theme.colors.accentPrimary,
+        }}
+      >
+        <div className="pane-bar">
+          <span>big screen</span>
+          <span className="pane-live">live</span>
+        </div>
+        <Suspense fallback={<div className="try-screen" />}>
+          {isNear ? (
+            <TryIt html={played} theme={theme} key={open} />
+          ) : (
+            <div className="try-screen" />
+          )}
+        </Suspense>
       </div>
-    </section>
+    </CodePart>
   );
 }

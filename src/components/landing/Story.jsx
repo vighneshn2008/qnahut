@@ -3,15 +3,15 @@ import { THEME_PRESETS } from '../../data/defaultTheme.js';
 import { applyPreset, themeToCssVars } from '../../utils/theme.js';
 import { Pop, PopTitle } from '../common/Pop.jsx';
 import FontChoices from './FontChoices.jsx';
+import LoadingTape from './LoadingTape.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
 import StudioStage from './StudioStage.jsx';
 import { placeIn, SCROLL_STEPS, slideAt, timeAt, trialAt } from './story.js';
 import TapedMess from './TapedMess.jsx';
 import ThemeSwatches from './ThemeSwatches.jsx';
 
-// How long the taped-together mess is shown, and how long the page then scrolls by itself.
-const MESS_FOR = 6000;
-const GLIDE_FOR = 2400;
+// When the title takes over from the flat picture of the taped-together mess.
+const FLAT_MESS_FOR = 5200;
 
 /** One part of the story: the copy stays at the side while the studio acts it out. */
 function Step({ name, title, children }) {
@@ -24,7 +24,7 @@ function Step({ name, title, children }) {
     >
       <div className="landing-view">
         <div className="landing-copy">
-          <PopTitle inset="0px">{title}</PopTitle>
+          <PopTitle inset={0}>{title}</PopTitle>
           {children}
         </div>
       </div>
@@ -37,11 +37,26 @@ function Step({ name, title, children }) {
  * from the taped-together mess to the winner. The app plays the same scenes by
  * itself (Landing.jsx).
  */
-export default function Story({ theme, setTheme, font, setFont, logo, actions, children }) {
+export default function Story({
+  theme,
+  setTheme,
+  font,
+  setFont,
+  logo,
+  actions,
+  onStudio,
+  children,
+}) {
   const pageRef = useRef(null);
   const openingRef = useRef(null);
   const studioRef = useRef(null);
-  const [isMessy, setMessy] = useState(true);
+  const tellRef = useRef(onStudio);
+  tellRef.current = onStudio;
+  // Without 3D the taped-together mess is a flat picture.
+  const [isFlat, setFlat] = useState(false);
+  const [isLoading, setLoading] = useState(true);
+  // The title comes on with the stage, once the show has opened.
+  const [isOpen, setOpen] = useState(false);
   const [slide, setSlide] = useState(0);
   // The studio tries a few themes on by itself until the visitor picks one.
   const [trial, setTrial] = useState(null);
@@ -66,27 +81,47 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
 
   const handleStudio = useCallback((studio) => {
     studioRef.current = studio;
+    tellRef.current?.(studio);
+    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isAtTop = window.scrollY < window.innerHeight * 0.3 && !window.location.hash;
     if (!studio) pageRef.current?.classList.add('no-3d');
+    if (isStill || !isAtTop) setOpen(true);
+    else if (studio) studio.playOpening();
+    else setFlat(true);
+    if (!studio) setLoading(false);
     window.dispatchEvent(new Event('scroll'));
   }, []);
 
+  const handleMoment = useCallback((name) => {
+    if (name === 'flicker') setLoading(false);
+    if (name === 'bang' || name === 'open') setOpen(true);
+  }, []);
+
   useEffect(() => {
+    if (!isFlat) return undefined;
+    const timer = window.setTimeout(() => setOpen(true), FLAT_MESS_FOR);
+    return () => window.clearTimeout(timer);
+  }, [isFlat]);
+
+  useEffect(() => {
+    const onControl = (event) => event.target.closest?.('button, a, input, [role="dialog"]');
+
     function handleScroll() {
       const height = window.innerHeight;
       const studio = studioRef.current;
-      const sections = [...pageRef.current.querySelectorAll('[data-set]')].map((section) =>
-        section.getBoundingClientRect(),
-      );
+      const sets = [...pageRef.current.querySelectorAll('[data-set]')];
+      const sections = sets.map((section) => section.getBoundingClientRect());
+      // Between two scenes the copy steps aside, so nothing is in the way of the camera.
+      sets.forEach((section, i) => {
+        const { top, bottom } = sections[i];
+        const enter = 1.35 - (2 * top) / height;
+        const exit = 1 - (2.6 * (height - bottom)) / height;
+        const here = Math.min(1, Math.max(0, Math.min(enter, exit))).toFixed(3);
+        if (i && section.style.getPropertyValue('--here') !== here)
+          section.style.setProperty('--here', here);
+      });
 
-      const through = Math.max(0, -sections[0].top / (sections[0].height - height));
-      const tear = Math.min(1, Math.max(0, (through - 0.06) / 0.54));
-      // Restyling the page costs time, so only while something is falling.
       const { style } = openingRef.current;
-      if (style.getPropertyValue('--tear') !== tear.toFixed(4)) {
-        style.setProperty('--tear', tear.toFixed(4));
-      }
-      setMessy(tear < 0.72);
-
       const place = placeIn(sections, height);
       const leave = Math.min(1, place.position).toFixed(3);
       if (style.getPropertyValue('--leave') !== leave) style.setProperty('--leave', leave);
@@ -94,28 +129,48 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
       const nextSlide = slideAt(place, QUESTION_TYPES.length);
       setSlide(nextSlide ?? 0);
       setTrial(trialAt(time, ownRef.current));
-      studio?.setCovered(tear < 0.4);
-      studio?.setStory(time, nextSlide);
-      studio?.setScroll(place.position);
-      // No need to draw the studio once the page below covers it.
-      if (sections.at(-1).bottom < 0) studio?.stop();
-      else studio?.start();
+      if (!studio) return;
+      studio.setStory(time, nextSlide);
+      studio.setScroll(place.position, place.through);
+      // Further down, some parts of the page are windows onto the same stage.
+      const act = [...pageRef.current.querySelectorAll('[data-act]')].find((part) => {
+        const { top, bottom } = part.getBoundingClientRect();
+        return top < height && bottom > 0;
+      });
+      studio.setAct(act ? act.dataset.act : 'story');
+      const button = act?.querySelector('[data-buzzer]')?.getBoundingClientRect();
+      if (button) {
+        const { left, top, width } = button;
+        studio.setSpot(left + width / 2, top + button.height / 2, width);
+      }
+      // No need to draw the studio while the page covers it.
+      if (sections.at(-1).bottom < 0 && !act) studio.stop();
+      else studio.start();
     }
     function handleMove(event) {
-      if (event.pointerType === 'touch') return;
-      studioRef.current?.setPointer(
+      const studio = studioRef.current;
+      if (!studio || event.pointerType === 'touch') return;
+      studio.setPointer(
         (event.clientX / window.innerWidth) * 2 - 1,
         (event.clientY / window.innerHeight) * 2 - 1,
       );
+      const isOver = !onControl(event) && studio.canPress(event.clientX, event.clientY);
+      pageRef.current?.classList.toggle('over-player', isOver);
+    }
+    // The letters and the teams can be pressed.
+    function handleClick(event) {
+      if (!onControl(event)) studioRef.current?.press(event.clientX, event.clientY);
     }
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll);
     window.addEventListener('pointermove', handleMove);
+    window.addEventListener('click', handleClick);
     return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
       window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('click', handleClick);
     };
   }, []);
 
@@ -128,41 +183,13 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
     studioRef.current?.setFont(display);
   }, [display]);
 
-  // The mess falls apart by itself, unless the visitor is already on the move.
-  useEffect(() => {
-    if (window.scrollY > 0 || window.location.hash) return undefined;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    let frame;
-    const timer = window.setTimeout(() => {
-      if (window.scrollY > 0) return;
-      const start = performance.now();
-      const end = (openingRef.current.offsetHeight - window.innerHeight) * 0.85;
-      function glide(now) {
-        const t = Math.min(1, Math.max(0, (now - start) / GLIDE_FOR));
-        window.scrollTo({ top: end * t * t * (3 - 2 * t), behavior: 'instant' });
-        if (t < 1) frame = requestAnimationFrame(glide);
-      }
-      frame = requestAnimationFrame(glide);
-    }, MESS_FOR);
-    function stop() {
-      window.clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    }
-    const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-    signs.forEach((sign) => window.addEventListener(sign, stop, { passive: true }));
-    return () => {
-      stop();
-      signs.forEach((sign) => window.removeEventListener(sign, stop));
-    };
-  }, []);
-
   return (
     <main ref={pageRef} className="landing">
       <div className="story" style={{ ...trialVars, '--story-title': display }}>
-        <StudioStage theme={shownTheme} onReady={handleStudio} />
+        <StudioStage theme={shownTheme} onReady={handleStudio} onMoment={handleMoment} />
 
         <section className="landing-opening" ref={openingRef} data-set>
-          <div className={`landing-poster ${isMessy ? 'is-messy' : ''}`}>
+          <div className={`landing-poster ${isOpen ? '' : 'is-messy'}`}>
             <div className="landing-copy">
               <p className="landing-logo">
                 <img src={logo} alt="" />
@@ -175,12 +202,16 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
               </Pop>
               <div className="landing-actions">{actions}</div>
             </div>
-            <TapedMess scrubbed />
+            {isLoading && !isOpen && <LoadingTape />}
+            {isFlat && <TapedMess />}
+            <p className="landing-aloud">
+              Hosting a quiz shouldn’t mean duct-taping a PPT, a whiteboard and a buzzer together.
+            </p>
           </div>
         </section>
 
         <Step name="type" title="Just type your questions">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             Write the question and the answer. QNAHUT turns them into a finished slide, so there is
             no graphic design to do.
           </Pop>
@@ -198,7 +229,7 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
         </Step>
 
         <Step name="theme" title="Choose a theme">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             One click changes your quiz, the big screen and every phone. Try it on this page.
           </Pop>
           <ThemeSwatches theme={shownTheme} setTheme={pick} />
@@ -206,28 +237,28 @@ export default function Story({ theme, setTheme, font, setFont, logo, actions, c
         </Step>
 
         <Step name="join" title="Teams join with their phones">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             They scan a code and the phone becomes their buzzer, with nothing to install. If one
             drops off the Wi-Fi, it comes back with its points.
           </Pop>
         </Step>
 
         <Step name="master" title="You are the quiz master">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             Start the timer, show the answer and move on from one desk. Prefer to walk around? Your
             phone works as a remote, locked with your password.
           </Pop>
         </Step>
 
         <Step name="buzz" title="First press wins">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             Your computer decides the order, so a wrong clock on somebody’s phone never steals a
             round.
           </Pop>
         </Step>
 
         <Step name="scores" title="Scores land while they cheer">
-          <Pop turn={2} inset="0px">
+          <Pop turn={2} inset={0}>
             One tap gives the points and the leaderboard moves. Negative marking, partial credit and
             undo are built in.
           </Pop>

@@ -3,6 +3,7 @@ import { Eye, EyeOff, RotateCcw } from 'lucide-react';
 import Button from '../../src/components/common/Button.jsx';
 import { DEFAULT_THEME } from '../../src/data/defaultTheme.js';
 import { buildFrameDocument, loadFrameFonts } from '../../src/live/frameDocument.js';
+import './try-it.css';
 
 /** Where the examples' pictures and sounds live, and where this copy of the site has them. */
 const PUBLISHED = 'https://vighneshn2008.github.io/qnahut/examples/';
@@ -19,12 +20,14 @@ const POINTS = { right: 10, wrong: -5 };
 const START = { step: 1, state: {}, revealed: false, teams: TEAMS, options: {}, points: null };
 
 /** One example from the guide, played with three made-up teams. */
-export default function TryIt({ html }) {
+export default function TryIt({ html, theme = DEFAULT_THEME }) {
   const [run, setRun] = useState(0);
-  return <Play key={run} html={html} onRestart={() => setRun(run + 1)} />;
+  // Other code or other colours make a new screen.
+  const key = [run, html, JSON.stringify(theme.colors)].join('|');
+  return <Play key={key} html={html} theme={theme} onRestart={() => setRun(run + 1)} />;
 }
 
-function Play({ html, onRestart }) {
+function Play({ html, theme, onRestart }) {
   const [quiz, setQuiz] = useState(START);
   const { step, state, revealed, teams, options } = quiz;
   const steps = options.steps || 1;
@@ -78,9 +81,16 @@ function Play({ html, onRestart }) {
 
   return (
     <div className="try-it">
-      <Screen role="screen" html={html} view={view} />
+      <Screen role="screen" html={html} theme={theme} view={view} />
       <div className="try-desk">
-        <Screen role="host" html={html} view={view} handlers={handlers} hidden={!hasButtons} />
+        <Screen
+          role="host"
+          html={html}
+          theme={theme}
+          view={view}
+          handlers={handlers}
+          hidden={!hasButtons}
+        />
         <div className="try-row">
           {steps > 1 && (
             <Button variant="primary" disabled={step >= steps || revealed} onClick={() => move(1)}>
@@ -111,7 +121,7 @@ function Play({ html, onRestart }) {
   );
 }
 
-function Screen({ role, html, view, handlers = {}, hidden = false }) {
+function Screen({ role, html, theme, view, handlers = {}, hidden = false }) {
   const frameRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [height, setHeight] = useState(60);
@@ -130,7 +140,7 @@ function Screen({ role, html, view, handlers = {}, hidden = false }) {
         pointsWrong: POINTS.wrong,
         htmlContent: role === 'host' ? local + onlyButtons : local,
       },
-      theme: DEFAULT_THEME,
+      theme,
       role,
       view,
     });

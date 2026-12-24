@@ -33,7 +33,7 @@ export default function FromSlides() {
           before the night: an AI can be wrong.
         </p>
       </div>
-      <div className="slides-prompt">
+      <div className="slides-prompt led">
         <pre tabIndex={0} aria-label="The prompt">
           {QUIZ_PROMPT}
         </pre>

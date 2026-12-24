@@ -1,6 +1,26 @@
 /** The intro's timeline, shared by the 3D studio and the page around it. */
 
 /**
+ * The taped-together mess before the show (mess.js), in seconds: the light comes on, three
+ * things land on the table, tape runs over them and then, with the words on it, over the
+ * whole picture. The whole line stays for three seconds. Then it creaks from `strain` on, and
+ * snaps. Counted from there, the light begins to `fade`, until it is `dark`.
+ */
+export const MESS = {
+  light: 0.1,
+  board: 0.5,
+  laptop: 0.84,
+  buzzer: 1.16,
+  tape: 1.5,
+  words: 2.85,
+  wordsFor: 0.8,
+  strain: 6,
+  snap: 6.7,
+  fade: 0.62,
+  dark: 1.25,
+};
+
+/**
  * What happens on the empty stage before the first round, in seconds: a quiz is
  * typed, it turns into a finished slide, a theme is chosen and the teams arrive.
  */
@@ -15,6 +35,12 @@ export const PRELUDE = {
   end: 16,
 };
 
+/**
+ * The website opens the show in seconds: three lamps go on one by one, the letters
+ * of the name light up, and then the whole stage goes off at once.
+ */
+export const OPENING = { lamps: [0.2, 0.6, 1.0], letters: 1.45, every: 0.11, bang: 2.35 };
+
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
 // The intro is one camera move over an empty stage that fills up (PRELUDE), then
@@ -25,14 +51,7 @@ export const ROUND_START = -1.7;
 export const PAYOFF_AT = 23.3;
 export const LETTERS_AT = 22.7;
 // What the caption says, and from when. The page draws it over the scene.
-// Before that, the page shows the usual mess (TapedMess.jsx) on a dark stage.
-export const MESS_SECONDS = 6.2;
-// It covers the stage until this long before the end, so the stage can rest.
-export const MESS_LIFTS = 0.8;
-// Drawn first, so that nothing is left to prepare when the stage appears.
-export const WARM_FRAMES = 3;
 export const CAPTIONS = [
-  { at: -MESS_SECONDS, text: 'mess' },
   { at: 0, text: '' },
   { at: 0.9, text: 'Just type your questions' },
   { at: PRELUDE.design, text: 'No graphic design needed' },
@@ -57,7 +76,7 @@ export function trialAt(time, own) {
 export const SCROLL_STEPS = [
   { name: 'opening', from: -0.4, to: -0.4 },
   { name: 'type', from: 0.9, to: 7, screens: 2.3 },
-  { name: 'types', from: 7.1, to: 7.3, screens: 2.8 },
+  { name: 'types', from: 7.1, to: 7.3, screens: 2.3 },
   { name: 'theme', from: 7.6, to: 11.5, screens: 2.3 },
   { name: 'join', from: 11.9, to: 15.9, screens: 2 },
   { name: 'master', from: 16.3, to: 18.9, screens: 1.6 },

@@ -5,7 +5,6 @@ import { Pop, PopTitle } from '../common/Pop.jsx';
 import { QUESTION_TYPES } from './questionTypes.js';
 import { placeIn } from './story.js';
 import StudioStage from './StudioStage.jsx';
-import TapedMess from './TapedMess.jsx';
 import ThemeSwatches from './ThemeSwatches.jsx';
 
 const INTRO_KEY = 'qnahut:intro-seen';
@@ -232,8 +231,7 @@ export default function Landing({ theme, setTheme, actions, finalAction }) {
         </div>
       </section>
 
-      {introPlaying && caption === 'mess' && <TapedMess />}
-      {introPlaying && caption && caption !== 'mess' && (
+      {introPlaying && caption && (
         <PopTitle as="p" key={caption} id="intro-caption">
           {caption}
         </PopTitle>

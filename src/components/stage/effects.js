@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NOT_MIRRORED } from './floor.js';
+import { APART, NOT_MIRRORED } from './floor.js';
 
 /**
  * The big moments: confetti, fountains of sparks and lightning. The graphics
@@ -25,10 +25,13 @@ function landsAt(y, speed, ground) {
   return high;
 }
 
+const RAINBOW = ['#ff4d5e', '#ffb52e', '#ffe34d', '#3ddc84', '#35b6ff', '#a06bff', '#ff6fc8'];
+const GOLD = ['#ffd45c', '#e2a11f', '#fff3c9', '#f5bd3a'];
+
 export function createConfetti({ scene, track, palette, compact, groundAt }) {
-  const count = compact ? 220 : 760;
+  const count = compact ? 240 : 900;
   const shape = track(new THREE.InstancedBufferGeometry());
-  const piece = new THREE.PlaneGeometry(0.13, 0.21).rotateX(-Math.PI / 2);
+  const piece = new THREE.PlaneGeometry(0.115, 0.18).rotateX(-Math.PI / 2);
   shape.index = piece.index;
   shape.attributes.position = piece.attributes.position;
   const attribute = (name) => {
@@ -87,9 +90,9 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
           vec3 view = normalize(cameraPosition - vSpot);
           vec3 n = normalize(vNormal);
           if (dot(n, view) < 0.0) n = -n;
-          float lit = 0.3 + 0.7 * abs(dot(n, normalize(vec3(0.25, 0.8, 0.5))));
+          float lit = 0.62 + 0.55 * abs(dot(n, normalize(vec3(0.25, 0.8, 0.5))));
           float glint = pow(max(dot(n, normalize(view + vec3(0.2, 0.9, 0.4))), 0.0), 40.0);
-          gl_FragColor = vec4(vColor * (lit + glint * vShine * 4.0), 1.0);
+          gl_FragColor = vec4(vColor * (lit + glint * vShine * 2.6), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -101,17 +104,27 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
   scene.add(cloud);
 
   let next = 0;
+  let mix = 'theme';
   const color = new THREE.Color();
+  const rainbow = RAINBOW.map((value) => new THREE.Color(value));
+  const gold = GOLD.map((value) => new THREE.Color(value));
 
   return {
     clock: uniforms.clock,
+    /** 'theme' for its colours, 'rainbow', 'gold', or 'off' for none at all. */
+    setMix(name) {
+      mix = name;
+    },
     /** Pieces stay on the floor for good, unless `keep` says for how long. */
     keep(seconds) {
       uniforms.life.value = seconds;
     },
     /** Fires a part of the confetti up from `x`, `y`, `z`, leaning towards `lean`. */
     burst(x, y, z, { power = 1, part = 0.5, lean = 0, wide = 1 } = {}) {
-      const choices = [palette.primary, palette.text, palette.primary, palette.secondary];
+      if (mix === 'off') return;
+      let choices = [palette.primary, palette.text, palette.primary, palette.secondary];
+      if (mix === 'rainbow') choices = rainbow;
+      if (mix === 'gold') choices = gold;
       const pieces = Math.round(count * part);
       const now = uniforms.clock.value;
       for (let k = 0; k < pieces; k += 1) {
@@ -149,10 +162,10 @@ export function createConfetti({ scene, track, palette, compact, groundAt }) {
 
 /* ---- Sparks ---- */
 
-const FOUNTAINS = 4;
+const FOUNTAINS = 8;
 
 export function createSparks({ scene, track, palette, compact }) {
-  const count = compact ? 160 : 640;
+  const count = compact ? 320 : 1200;
   const shape = track(new THREE.InstancedBufferGeometry());
   const streak = new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0);
   shape.index = streak.index;
@@ -163,7 +176,7 @@ export function createSparks({ scene, track, palette, compact }) {
   shape.instanceCount = count;
   const uniforms = {
     clock: { value: 0 },
-    hot: { value: new THREE.Color(1, 0.93, 0.8) },
+    hot: { value: new THREE.Color(1, 0.84, 0.5) },
     color: { value: palette.primary },
     // Per fountain: its place and how wide it sprays; then its speed, start and end.
     places: { value: Array.from({ length: FOUNTAINS }, () => new THREE.Vector4()) },
@@ -198,9 +211,9 @@ export function createSparks({ scene, track, palette, compact }) {
           vec3 pull = vec3(0.0, -8.5, 0.0);
           vec3 at = place.xyz + v * age + 0.5 * pull * age * age;
           vec3 going = v + pull * age;
-          vec3 back = at - going * 0.035;
+          vec3 back = at - going * 0.02;
           vec3 view = cameraPosition - at;
-          vec3 side = normalize(cross(going, view)) * 0.017 * (1.0 - vAge * 0.6);
+          vec3 side = normalize(cross(going, view)) * 0.026 * (1.0 - vAge * 0.6);
           vec3 spot = mix(back, at, position.y) + side * position.x;
           bool on = born > time.y && born < time.z;
           gl_Position = on ? projectionMatrix * viewMatrix * vec4(spot, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -222,6 +235,7 @@ export function createSparks({ scene, track, palette, compact }) {
   cloud.frustumCulled = false;
   cloud.visible = false;
   cloud.renderOrder = 5;
+  cloud.layers.enable(APART);
   scene.add(cloud);
   let next = 0;
   let until = -9;
@@ -382,10 +396,10 @@ export function createLightning({ scene, track, palette }) {
     light,
     /** 1 as it strikes, then 0 again. The set can flash along. */
     level: () => (age > LIFE ? 0 : (1 - age / LIFE) ** 2),
-    strike(from, to, color = palette.secondary) {
+    strike(from, to, color = palette.primary) {
       start.copy(from);
       end.copy(to);
-      uniforms.color.value.copy(color).lerp(palette.text, 0.25);
+      uniforms.color.value.copy(color);
       shapeBolt();
       age = 0;
       again = 0.1;
@@ -404,9 +418,9 @@ export function createLightning({ scene, track, palette }) {
         const left = 1 - age / LIFE;
         uniforms.reach.value = Math.min(1.1, age / 0.045);
         uniforms.level.value = left ** 2.4 * 1.15;
-        light.position.set(end.x, end.y + 1.5, end.z + 1.6);
+        light.position.set(end.x, end.y + 2.4, end.z + 1.2);
         light.color.copy(uniforms.color.value);
-        light.intensity = left ** 3 * 240;
+        light.intensity = left ** 3 * 70;
         return;
       }
       bolt.visible = false;

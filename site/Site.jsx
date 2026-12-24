@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Smartphone, Star } from 'lucide-react';
+import { Smartphone, Star } from 'lucide-react';
 import logo from '../public/logo.png';
 import Button from '../src/components/common/Button.jsx';
 import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import Story from '../src/components/landing/Story.jsx';
 import { DEFAULT_THEME, FONT_SETS } from '../src/data/defaultTheme.js';
 import { themeToCssVars } from '../src/utils/theme.js';
+import CodeZone from './code/CodeZone.jsx';
 import Downloads from './Downloads.jsx';
 import Film from './Film.jsx';
 import FromSlides from './FromSlides.jsx';
@@ -103,15 +104,38 @@ export default function Site() {
   // Someone on a phone is here to join. Someone at a computer is here to host.
   const [joinFirst] = useState(isPhone);
   const [isPastTour, setPastTour] = useState(false);
+  // The 3D stage behind the page, once it is up. Null on a device that can't show it.
+  const [studio, setStudio] = useState(null);
   const bodyRef = useRef(null);
   const cssVars = useMemo(() => themeToCssVars(theme), [theme]);
 
-  // The bar floats over the 3D studio, but needs a ground over plain text.
+  // The bar floats over the 3D stage, but needs a ground over plain text.
   useEffect(() => {
-    const check = () => setPastTour(bodyRef.current.getBoundingClientRect().top < 64);
+    const isUnderBar = (part) => {
+      const { top, bottom } = part.getBoundingClientRect();
+      return top < 32 && bottom > 64;
+    };
+    const check = () => {
+      const body = bodyRef.current;
+      setPastTour(
+        body.getBoundingClientRect().top < 64 &&
+          ![...body.querySelectorAll('[data-act]')].some(isUnderBar),
+      );
+    };
     check();
     window.addEventListener('scroll', check, { passive: true });
     return () => window.removeEventListener('scroll', check);
+  }, []);
+
+  // A link such as #watch arrives before the page is built, so the browser can't follow it.
+  useEffect(() => {
+    const go = () =>
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView({
+        behavior: 'instant',
+      });
+    go();
+    // The fonts can move everything a little.
+    document.fonts.ready.then(go);
   }, []);
 
   function changeTheme(next) {
@@ -150,7 +174,6 @@ export default function Site() {
           <span>QNAHUT</span>
         </a>
         <nav aria-label="On this page">
-          <a href="#watch">Watch</a>
           <a href="#play">Play a round</a>
           <a href="#show">The show</a>
           <a href="#start">Get started</a>
@@ -168,16 +191,19 @@ export default function Site() {
         setTheme={changeTheme}
         actions={actions}
         logo={logo}
+        onStudio={setStudio}
       >
         <div className="site-body" ref={bodyRef}>
           <Film />
-          <PlayRound />
+          <PlayRound studio={studio} />
           <Show pictures={pictures} />
           <Steps />
-          <OwnQuestion guide="guides/questions.html" />
-          <OwnTheme theme={theme} setTheme={changeTheme} font={font} setFont={setFont} />
-          <Hardware />
           <FromSlides />
+          <CodeZone>
+            <OwnQuestion theme={theme} />
+            <OwnTheme theme={theme} setTheme={changeTheme} font={font} setFont={setFont} />
+            <HardwareBuzzer />
+          </CodeZone>
           <Faq />
           <Finale>{actions}</Finale>
         </div>
@@ -187,13 +213,26 @@ export default function Site() {
   );
 }
 
+/** Leans the picture under the pointer towards it. */
+function lean({ target, clientX, clientY, pointerType }) {
+  const picture = target.closest('li');
+  if (!picture || pointerType !== 'mouse') return;
+  const { left, top, width, height } = picture.getBoundingClientRect();
+  picture.style.setProperty('--lean-x', ((clientX - left) / width - 0.5).toFixed(3));
+  picture.style.setProperty('--lean-y', ((clientY - top) / height - 0.5).toFixed(3));
+}
+function straighten({ target }) {
+  target.closest('li')?.style.removeProperty('--lean-x');
+  target.closest('li')?.style.removeProperty('--lean-y');
+}
+
 function Show({ pictures }) {
   return (
     <section className="site-band site-show" id="show" aria-labelledby="show-title">
       <PopTitle id="show-title">What it looks like on the night</PopTitle>
-      <ul className="site-pictures">
+      <ul className="site-pictures" onPointerMove={lean} onPointerOut={straighten}>
         {PICTURES.map(([name, title, alt]) => (
-          <Pop as="li" key={name} className={`is-${name}`}>
+          <Pop as="li" key={name} className={`is-${name}`} inset={28}>
             <Shot
               name={name}
               themeName={pictures}
@@ -214,7 +253,15 @@ function Steps() {
       <PopTitle id="start-title">Four steps to the first question</PopTitle>
       <ol>
         {STEPS.map(([title, text], index) => (
-          <Pop as="li" key={title} turn={index * 1.6}>
+          <Pop
+            as="li"
+            key={title}
+            turn={index * 3}
+            style={{ '--done': `${((index + 1) / STEPS.length) * 100}%` }}
+          >
+            <span className="step-button" aria-hidden="true">
+              <span>{index + 1}</span>
+            </span>
             <h3>{title}</h3>
             <p>{text}</p>
           </Pop>
@@ -224,31 +271,13 @@ function Steps() {
   );
 }
 
-function Hardware() {
-  return (
-    <section className="site-band site-hardware" aria-labelledby="hardware-title">
-      <HardwareBuzzer />
-      <div>
-        <PopTitle id="hardware-title">Want a button you can slam?</PopTitle>
-        <Pop turn={2}>
-          Connect any hardware over WebSocket. It joins on the same Wi-Fi and buzzes like any phone,
-          and the guide shows every message it needs.
-        </Pop>
-        <a className="btn btn-big" href="guides/hardware.html">
-          Read the hardware guide <ArrowRight size={18} aria-hidden="true" />
-        </a>
-      </div>
-    </section>
-  );
-}
-
 function Faq() {
   return (
     <section className="site-band site-faq" aria-labelledby="faq-title">
       <PopTitle id="faq-title">FAQ</PopTitle>
       <div>
-        {QUESTIONS.map(([title, answer], index) => (
-          <details key={title} open={index === 0}>
+        {QUESTIONS.map(([title, answer]) => (
+          <details key={title}>
             <summary>{title}</summary>
             <p>{answer}</p>
           </details>
@@ -260,8 +289,7 @@ function Faq() {
 
 function Finale({ children }) {
   return (
-    <footer className="site-finale">
-      <Spotlights />
+    <footer className="site-finale" data-act="finale">
       <PopTitle>The stage is yours</PopTitle>
       <div className="landing-actions">{children}</div>
       <p>
@@ -270,15 +298,5 @@ function Finale({ children }) {
         <a href={`${REPO}/issues`}>Report a problem</a>
       </p>
     </footer>
-  );
-}
-
-function Spotlights() {
-  return (
-    <div className="site-lights" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </div>
   );
 }

@@ -1,9 +1,20 @@
 import * as THREE from 'three';
-import { ball, clamp01, join, line, loft, markPart, rise, sculpt, surface } from './shapes.js';
+import {
+  ball,
+  boltShape,
+  clamp01,
+  join,
+  line,
+  loft,
+  markPart,
+  rise,
+  sculpt,
+  surface,
+} from './shapes.js';
 
 /**
- * The people on the set: players in team jackets and the quiz master in a
- * glittering one. Each is a handful of sculpted pieces that share one material,
+ * The people on the set: players in team T-shirts and the quiz master in a
+ * glittering jacket. Each is a handful of sculpted pieces that share one material,
  * which looks up every part's colour.
  */
 
@@ -11,8 +22,8 @@ const PART = {
   face: 0,
   skin: 1,
   hair: 2,
-  jacket: 3,
-  sleeve: 4,
+  top: 3,
+  print: 4,
   trim: 5,
   trousers: 6,
   shoes: 7,
@@ -91,11 +102,17 @@ const hairline = (front, temple, side, back) => (around) => {
 const parting = (around, at) => Math.exp(-(((around - at) / 0.09) ** 2));
 
 const HAIR = {
+  // Combed over from a parting, and cut close above the ears.
   short: () => [
     growHair({
-      reach: hairline(0.93, 1.12, 1.66, 2.25),
-      thick: (a, s) =>
-        0.05 + 0.045 * rise(s, 0.1, 0.85) * Math.exp(-((a / 1.1) ** 2)) - 0.024 * parting(a, -0.55),
+      reach: (a) => hairline(0.84, 1.08, 1.52, 2.2)(a) + 0.1 * Math.exp(-(((a - 0.45) / 0.5) ** 2)),
+      thick(a, s) {
+        const combed = Math.exp(-(((a - 0.35) / 0.95) ** 2)) * rise(s, 0.05, 0.8);
+        const shaved = rise(Math.abs(a), 1.0, 1.5) * rise(s, 0.8, 1.25);
+        return (
+          0.052 + 0.075 * combed - 0.03 * shaved - 0.03 * parting(a, -0.62) * rise(s, 0.1, 0.3)
+        );
+      },
     }),
   ],
   quiff: () => [
@@ -356,17 +373,16 @@ function mouthShape() {
 
 /* ---- The body ---- */
 
-const JACKET = [
-  [0.0, 0.25, 0.2],
-  [0.03, 0.315, 0.25],
-  [0.11, 0.318, 0.252],
-  [0.15, 0.335, 0.265],
-  [0.28, 0.362, 0.285],
-  [0.48, 0.35, 0.272],
-  [0.68, 0.362, 0.262],
-  [0.8, 0.335, 0.24],
-  [0.89, 0.235, 0.19],
-  [0.95, 0.15, 0.145],
+const SHIRT = [
+  [-0.07, 0.27, 0.212],
+  [-0.058, 0.3, 0.238],
+  [0.1, 0.3, 0.238],
+  [0.3, 0.31, 0.246],
+  [0.5, 0.32, 0.246],
+  [0.68, 0.342, 0.244],
+  [0.79, 0.322, 0.228],
+  [0.86, 0.245, 0.19],
+  [0.895, 0.178, 0.165],
 ];
 const SUIT = [
   [-0.1, 0.27, 0.21],
@@ -380,7 +396,7 @@ const SUIT = [
   [1.04, 0.14, 0.14],
 ];
 
-/** The front of a jacket: a point at `x`, `y`, a little `out` from the cloth. */
+/** The front of what somebody wears: a point at `x`, `y`, a little `out` from the cloth. */
 function chestAt(rings, x, y, out) {
   let i = 0;
   while (i < rings.length - 2 && rings[i + 1][0] < y) i += 1;
@@ -391,68 +407,44 @@ function chestAt(rings, x, y, out) {
   return [x, y, deep * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2)) + out];
 }
 
-const BOLT = [
-  [0.022, 0.075],
-  [-0.036, -0.008],
-  [-0.004, -0.004],
-  [-0.026, -0.078],
-  [0.038, 0.016],
-  [0.006, 0.012],
-];
-
-function jacketShape() {
-  const band = (from, to, wide, deep) =>
-    loft(
-      [
-        [from, wide * 0.94, deep * 0.94],
-        [from + 0.012, wide, deep],
-        [to - 0.012, wide, deep],
-        [to, wide * 0.94, deep * 0.94],
-      ],
-      { around: 40, steps: 2 },
-    );
-  const zip = surface(
-    2,
-    18,
-    (u, v) => chestAt(JACKET, (u - 0.5) * 0.028, 0.04 + v * 0.84, 0.009),
-    false,
-  );
-  // The bolt from the logo, sewn on the chest.
-  const patch = surface(
-    20,
-    6,
-    (u, v) => {
-      const angle = u * Math.PI * 2;
-      const r = v * 0.105;
-      return chestAt(JACKET, 0.165 - Math.sin(angle) * r, 0.61 + Math.cos(angle) * r, 0.012);
-    },
-    true,
-  );
-  const bolt = new THREE.ShapeGeometry(
-    new THREE.Shape(BOLT.map(([x, y]) => new THREE.Vector2(x, y))),
-  );
-  const { position } = bolt.attributes;
+/** A T-shirt with a round neck and the bolt from the logo printed on its chest. */
+function shirtShape() {
+  const cloth = loft(SHIRT, { around: 40 });
+  const { position } = cloth.attributes;
+  // The neckline dips at the front.
+  const dip = (y, z) => 0.03 * rise(y, 0.76, 0.895) * Math.max(-1, Math.min(1, z / 0.165));
   for (let i = 0; i < position.count; i += 1)
-    position.setXYZ(
-      i,
-      ...chestAt(JACKET, 0.165 + position.getX(i), 0.61 + position.getY(i), 0.021),
-    );
+    position.setY(i, position.getY(i) - dip(position.getY(i), position.getZ(i)));
+  cloth.computeVertexNormals();
+  const collar = Array.from({ length: 24 }, (_, i) => {
+    const angle = (i / 24) * Math.PI * 2;
+    return [Math.sin(angle) * 0.178, 0.893 - Math.cos(angle) * 0.03, Math.cos(angle) * 0.165];
+  });
+  const middle = 0.47;
+  const disc = surface(28, 6, (u, v) => {
+    const angle = u * Math.PI * 2;
+    const r = v * 0.15;
+    return chestAt(SHIRT, -Math.sin(angle) * r, middle + Math.cos(angle) * r, 0.006);
+  });
+  const bolt = new THREE.ShapeGeometry(boltShape(0.225));
+  const points = bolt.attributes.position;
+  for (let i = 0; i < points.count; i += 1)
+    points.setXYZ(i, ...chestAt(SHIRT, points.getX(i), middle + points.getY(i), 0.014));
   bolt.computeVertexNormals();
   return join([
-    markPart(loft(JACKET, { around: 40 }), PART.jacket),
-    markPart(band(0.0, 0.055, 0.33, 0.264), PART.trim),
-    markPart(band(0.068, 0.12, 0.33, 0.264), PART.sleeve),
-    markPart(band(0.9, 0.985, 0.17, 0.165), PART.trim),
-    markPart(zip, PART.trim),
-    markPart(patch, PART.sleeve),
+    markPart(cloth, PART.top),
+    markPart(line(collar, 0.021, { steps: 48, sides: 8, closed: true }), PART.trim),
+    markPart(disc, PART.print),
     markPart(bolt, PART.trim),
     markPart(
       loft(
         [
-          [0.9, 0.115, 0.115],
+          [0.82, 0.18, 0.165],
+          [0.88, 0.158, 0.15],
+          [0.95, 0.12, 0.12],
           [1.08, 0.108, 0.108],
         ],
-        { around: 18 },
+        { around: 20 },
       ),
       PART.skin,
     ),
@@ -499,7 +491,7 @@ function suitShape() {
     ),
   );
   return join([
-    markPart(loft(SUIT, { around: 40 }), PART.jacket),
+    markPart(loft(SUIT, { around: 40 }), PART.top),
     markPart(shirt, PART.white),
     ...lapels.map((shape) => markPart(shape, PART.accent)),
     ...bow.map((shape) => markPart(shape, PART.accent)),
@@ -592,7 +584,7 @@ function legsShape() {
 
 /* ---- The arms ---- */
 
-const upperArmShape = () =>
+const jacketSleeve = () =>
   markPart(
     loft(
       [
@@ -606,39 +598,105 @@ const upperArmShape = () =>
       ],
       { around: 20 },
     ),
-    PART.sleeve,
+    PART.top,
   );
 
-function forearmShape(side) {
-  const shapes = [
+/** The short, loose sleeve of a T-shirt and the bare arm in it. */
+const shirtSleeve = () =>
+  join([
     markPart(
       loft(
         [
-          [-0.27, 0.088, 0.086],
-          [-0.24, 0.106, 0.104],
-          [-0.12, 0.111, 0.109],
-          [0.0, 0.11, 0.108],
-          [0.06, 0.08, 0.08],
-          [0.085, 0.02, 0.02],
+          [-0.215, 0.13, 0.128],
+          [-0.12, 0.134, 0.131],
+          [0.0, 0.133, 0.13],
+          [0.07, 0.094, 0.093],
+          [0.095, 0.02, 0.02],
         ],
-        { around: 20 },
+        { around: 24 },
       ),
-      PART.sleeve,
+      PART.top,
     ),
     markPart(
       loft(
         [
-          [-0.315, 0.086, 0.084],
-          [-0.305, 0.1, 0.098],
-          [-0.27, 0.102, 0.1],
-          [-0.255, 0.092, 0.09],
+          [-0.232, 0.118, 0.116],
+          [-0.228, 0.136, 0.134],
+          [-0.2, 0.139, 0.137],
+          [-0.192, 0.128, 0.126],
         ],
-        { around: 20, steps: 2 },
+        { around: 24, steps: 2 },
       ),
       PART.trim,
     ),
-    // The palm, four fingers a little curled, and a thumb.
-    markPart(ball([0.086, 0.088, 0.062], [0, -0.375, 0.004], 18, 12), PART.skin),
+    markPart(
+      loft(
+        [
+          [-0.44, 0.02, 0.02],
+          [-0.42, 0.066, 0.066],
+          [-0.35, 0.09, 0.089],
+          [-0.22, 0.096, 0.095],
+          [-0.1, 0.1, 0.099],
+        ],
+        { around: 20 },
+      ),
+      PART.skin,
+    ),
+  ]);
+
+const jacketForearm = () => [
+  markPart(
+    loft(
+      [
+        [-0.27, 0.088, 0.086],
+        [-0.24, 0.106, 0.104],
+        [-0.12, 0.111, 0.109],
+        [0.0, 0.11, 0.108],
+        [0.06, 0.08, 0.08],
+        [0.085, 0.02, 0.02],
+      ],
+      { around: 20 },
+    ),
+    PART.top,
+  ),
+  markPart(
+    loft(
+      [
+        [-0.315, 0.086, 0.084],
+        [-0.305, 0.1, 0.098],
+        [-0.27, 0.102, 0.1],
+        [-0.255, 0.092, 0.09],
+      ],
+      { around: 20, steps: 2 },
+    ),
+    PART.trim,
+  ),
+];
+
+const bareForearm = () => [
+  markPart(
+    loft(
+      [
+        [-0.36, 0.06, 0.048],
+        [-0.32, 0.066, 0.058],
+        [-0.22, 0.079, 0.075],
+        [-0.1, 0.091, 0.089],
+        [0.0, 0.09, 0.089],
+        [0.055, 0.068, 0.068],
+        [0.08, 0.02, 0.02],
+      ],
+      { around: 20 },
+    ),
+    PART.skin,
+  ),
+];
+
+function forearmShape(side, host) {
+  const shapes = [
+    ...(host ? jacketForearm() : bareForearm()),
+    // The palm, four fingers a little curled, and a thumb. Palms face backwards on a
+    // hanging arm, so they face down on a desk and forwards in the air.
+    markPart(ball([0.086, 0.088, 0.062], [0, -0.375, -0.004], 18, 12), PART.skin),
   ];
   for (let i = 0; i < 4; i += 1) {
     const x = (i - 1.5) * 0.042;
@@ -647,22 +705,22 @@ function forearmShape(side) {
       markPart(
         line(
           [
-            [x, -0.41, 0.006],
-            [x * 1.08, -0.445 - long * 0.4, 0.016],
-            [x * 1.04, -0.455 - long, 0.042],
+            [x, -0.41, -0.006],
+            [x * 1.08, -0.445 - long * 0.4, -0.014],
+            [x * 1.04, -0.455 - long, -0.034],
           ],
           0.0255,
           { steps: 6, sides: 8 },
         ),
         PART.skin,
       ),
-      markPart(ball([0.0255, 0.0255, 0.0255], [x * 1.04, -0.455 - long, 0.042], 10, 8), PART.skin),
+      markPart(ball([0.0255, 0.0255, 0.0255], [x * 1.04, -0.455 - long, -0.034], 10, 8), PART.skin),
     );
   }
-  const thumb = [side * -0.106, -0.418, 0.052];
+  const thumb = [side * -0.112, -0.422, -0.044];
   shapes.push(
     markPart(
-      line([[side * -0.055, -0.355, 0.012], [side * -0.093, -0.385, 0.034], thumb], 0.0275, {
+      line([[side * -0.055, -0.355, -0.012], [side * -0.096, -0.385, -0.03], thumb], 0.0275, {
         steps: 6,
         sides: 8,
       }),
@@ -675,22 +733,32 @@ function forearmShape(side) {
 
 /* ---- Putting people together ---- */
 
-/** Arm poses: [shoulder x, shoulder z (outwards), elbow x] for the right, then left arm. */
+/**
+ * Arm poses, for the right arm and then the left: how far the shoulder swings
+ * forwards (negative) and outwards, how far the elbow bends and the hand turns in.
+ */
 export const POSES = {
-  rest: [-0.62, 0.12, -1.05, -0.62, 0.12, -1.05],
-  think: [-1.05, -0.2, -2.0, -0.62, 0.12, -1.05],
-  windup: [-2.7, 0.15, -0.5, -0.5, 0.15, -1.0],
-  slam: [-0.95, 0.0, -0.3, -0.6, 0.2, -1.0],
-  raise: [-3.0, 0.16, -0.12, -0.62, 0.12, -1.05],
-  cheer: [-2.85, 0.42, -0.25, -2.85, 0.42, -0.25],
-  punch: [-3.0, 0.1, -0.1, -0.9, 0.45, -1.9],
-  clap: [-1.05, -0.32, -1.05, -1.05, -0.32, -1.05],
-  hostTalk: [-0.75, 0.1, -1.75, -0.95, 0.35, -0.9],
-  hostPoint: [-0.75, 0.1, -1.75, -1.9, 1.15, -0.15],
-  hostListen: [-0.75, 0.1, -1.75, -0.1, 0.12, -0.25],
-  holdClap: [-1.05, -0.24, -1.05, -1.05, -0.24, -1.05],
-  hostDesk: [-0.75, 0.1, -1.75, -0.75, -0.12, -0.75],
-  hostCheer: [-0.75, 0.1, -1.75, -2.9, 0.3, -0.15],
+  rest: [-0.38, -0.14, -0.62, 0.4, -0.38, -0.14, -0.62, 0.4],
+  think: [-0.98, -0.24, -2.06, 2.9, -0.38, -0.16, -0.66, 0.5],
+  windup: [-2.6, 0.15, -0.6, 0, -0.38, -0.14, -0.62, 0.4],
+  slam: [-0.9, -0.2, -0.35, 0, -0.42, -0.14, -0.7, 0.4],
+  raise: [-3.0, 0.16, -0.12, 0, -0.38, -0.14, -0.62, 0.4],
+  cheer: [-2.85, 0.42, -0.25, 0, -2.85, 0.42, -0.25, 0],
+  punch: [-0.38, -0.14, -0.62, 0.4, -2.95, 0.22, -0.2, 0],
+  clap: [-0.92, -0.3, -1.15, 1.35, -0.92, -0.3, -1.15, 1.35],
+  hostTalk: [-0.72, 0.06, -1.8, 0.5, -0.85, 0.42, -0.95, 1.2],
+  hostPoint: [-0.72, 0.06, -1.8, 0.5, -1.55, 1.05, -0.2, 0.6],
+  hostListen: [-0.72, 0.06, -1.8, 0.5, -0.12, 0.14, -0.25, 1.4],
+  hostDesk: [-0.72, 0.06, -1.8, 0.5, -0.75, -0.12, -0.75, 0],
+  hostCheer: [-0.72, 0.06, -1.8, 0.5, -2.9, 0.3, -0.15, 0],
+};
+const UPPER_ARM = 0.36;
+const FOREARM = 0.4;
+
+/** Hands that meet again and again; `phase` keeps two people from clapping as one. */
+export const clapping = (clock, phase = 0) => {
+  const beat = Math.sin(clock * 13 + phase) * 0.16;
+  return POSES.clap.map((value, i) => (i % 4 === 1 ? value + beat : value));
 };
 
 export function createFigures({ track, palette }) {
@@ -748,7 +816,7 @@ export function createFigures({ track, palette }) {
           float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4);
           float above = 0.5 + 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, -0.6, 0.0)).xyz));
           outgoingLight += rim * edge * above * above * (0.25 + tone);
-          if (glitter > 0.5 && (part == ${PART.jacket} || part == ${PART.sleeve})) {
+          if (glitter > 0.5 && part == ${PART.top}) {
             // Sequins that catch the light as the wearer moves.
             vec3 cell = floor(vAt * 62.0);
             float one = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -763,23 +831,28 @@ export function createFigures({ track, palette }) {
     return { material, tones };
   }
 
-  function dress({ tones, skin, hair, host, shirt }) {
+  // Whether players wear their team's own colour, or the theme's.
+  const shirts = { own: false, color: new THREE.Color() };
+
+  function dress({ tones, skin, hair, host, light, shirt }) {
     tones[PART.face].set(skin);
     tones[PART.skin].set(skin).multiplyScalar(0.94);
     tones[PART.hair].set(hair);
-    // Two jackets from the same three colours: a pair belongs together, but isn't twins.
-    const cloth = palette.raised.clone().lerp(palette.text, 0.1).multiplyScalar(1.5);
-    const cream = palette.text.clone().multiplyScalar(0.86);
-    const [body, arms] = shirt ? [cream, cloth] : [cloth, cream];
-    tones[PART.jacket].copy(host ? palette.primary : body);
-    tones[PART.sleeve].copy(host ? palette.primary : arms);
+    // Two shirts from the same three colours: a pair belongs together, but isn't twins.
+    const cloth = shirts.own
+      ? shirts.color.set(shirt).multiplyScalar(0.85).clone()
+      : palette.raised.clone().lerp(palette.text, 0.06).multiplyScalar(1.55);
+    const cream = palette.text.clone().multiplyScalar(0.62);
+    const [top, print] = light ? [cream, cloth] : [cloth, cream];
+    tones[PART.top].copy(host ? palette.primary : top);
+    tones[PART.print].copy(print);
     tones[PART.trim].copy(palette.primary);
     if (host) tones[PART.trim].copy(palette.text);
     tones[PART.trousers].copy(palette.panel).lerp(palette.void, 0.4);
     tones[PART.shoes].copy(host ? palette.void : cream);
     tones[PART.ink].set('#0b0910');
     tones[PART.white].set('#ffffff');
-    tones[PART.accent].copy(palette.secondary);
+    tones[PART.accent].copy(palette.secondary).multiplyScalar(0.8);
     tones[PART.mouth].set('#5a0f1c');
   }
 
@@ -791,33 +864,44 @@ export function createFigures({ track, palette }) {
     return item;
   }
 
-  function makeArm(body, side, shoulderY, material) {
+  function makeArm(body, side, shoulderY, material, host) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.385, shoulderY, 0);
     body.add(shoulder);
-    add(shoulder, geometry('upperArm', upperArmShape), material);
+    const sleeve = host
+      ? geometry('jacketSleeve', jacketSleeve)
+      : geometry('shirtSleeve', shirtSleeve);
+    add(shoulder, sleeve, material);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.36;
+    elbow.position.y = -UPPER_ARM;
     shoulder.add(elbow);
-    add(
-      elbow,
-      geometry(`forearm${side}`, () => forearmShape(side)),
-      material,
-    );
+    const forearm = geometry(`forearm${side}${host}`, () => forearmShape(side, host));
+    add(elbow, forearm, material);
     return { shoulder, elbow, side };
   }
 
-  /** `shirt` swaps the colours of a player's jacket. */
-  function makePerson({ skin, hair, style, glasses = false, host = false, shirt = false }) {
+  /**
+   * `light` gives a player the light shirt with the dark print instead of the dark one.
+   * `shirt` is their team's own colour, for themes that show it.
+   */
+  function makePerson({
+    skin,
+    hair,
+    style,
+    glasses = false,
+    host = false,
+    light = false,
+    shirt = '#ffffff',
+  }) {
     const { material, tones } = makeMaterial(host);
-    const wears = { tones, skin, hair, host, shirt };
+    const wears = { tones, skin, hair, host, light, shirt };
     dress(wears);
     const group = new THREE.Group();
     const body = new THREE.Group();
     body.position.y = 1.02;
     group.add(body);
     const shoulderY = host ? 0.86 : 0.77;
-    add(body, host ? geometry('suit', suitShape) : geometry('jacket', jacketShape), material);
+    add(body, host ? geometry('suit', suitShape) : geometry('shirt', shirtShape), material);
     const legs = add(body, geometry('legs', legsShape), material);
 
     const head = new THREE.Group();
@@ -838,8 +922,8 @@ export function createFigures({ track, palette }) {
     mouth.position.y = MOUTH + 0.012;
     mouth.visible = false;
 
-    const right = makeArm(body, -1, shoulderY, material);
-    const left = makeArm(body, 1, shoulderY, material);
+    const right = makeArm(body, -1, shoulderY, material, host);
+    const left = makeArm(body, 1, shoulderY, material, host);
     if (host) {
       const mic = new THREE.Group();
       mic.position.set(0, -0.42, 0.05);
@@ -881,6 +965,8 @@ export function createFigures({ track, palette }) {
       target: POSES[host ? 'hostTalk' : 'rest'],
       look: 0,
       lookTarget: 0,
+      lean: 0,
+      hold: 0,
       phase: Math.random() * 10,
       baseY: body.position.y,
     };
@@ -888,19 +974,39 @@ export function createFigures({ track, palette }) {
     return person;
   }
 
+  const aim = new THREE.Vector3();
+  const hand = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+
+  /** Bends the right arm so that its hand lies exactly on `target`, a point in the world. */
+  function reachFor(person, target) {
+    const { shoulder, elbow } = person.right;
+    person.body.updateWorldMatrix(true, false);
+    person.body.worldToLocal(aim.copy(target)).sub(shoulder.position);
+    const far = Math.min(UPPER_ARM + FOREARM - 0.005, Math.max(0.15, aim.length()));
+    const inner = (UPPER_ARM ** 2 + FOREARM ** 2 - far ** 2) / (2 * UPPER_ARM * FOREARM);
+    const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, inner)));
+    hand.set(0, -UPPER_ARM - FOREARM * Math.cos(bend), FOREARM * Math.sin(bend)).normalize();
+    turn.setFromUnitVectors(hand, aim.normalize());
+    shoulder.quaternion.slerp(turn, person.hold);
+    elbow.rotation.x += (-bend - elbow.rotation.x) * person.hold;
+  }
+
   function movePerson(
     person,
     delta,
     now,
-    { talk = 0, bounce = 0, happy = 0, sad = 0, speed = 9 } = {},
+    { talk = 0, bounce = 0, happy = 0, sad = 0, speed = 9, lean = 0, reach = null } = {},
   ) {
     const ease = 1 - Math.exp(-delta * speed);
     person.pose = person.pose.map((value, i) => value + (person.target[i] - value) * ease);
     [person.right, person.left].forEach((arm, i) => {
-      const [x, z, elbow] = person.pose.slice(i * 3, i * 3 + 3);
+      const [x, z, elbow, twist] = person.pose.slice(i * 4, i * 4 + 4);
       arm.shoulder.rotation.set(x, 0, arm.side * z);
-      arm.elbow.rotation.x = elbow;
+      arm.elbow.rotation.set(elbow, arm.side * twist, 0);
     });
+    person.lean += (lean - person.lean) * ease;
+    person.hold += ((reach ? 1 : 0) - person.hold) * ease;
     const t = now + person.phase;
     person.look += (person.lookTarget - person.look) * (1 - Math.exp(-delta * 6));
     person.head.rotation.set(
@@ -913,6 +1019,8 @@ export function createFigures({ track, palette }) {
     person.legs.rotation.x = Math.min(0.7, bounce * 1.6);
     const breath = 1 + Math.sin(t * 1.9) * 0.006;
     person.body.scale.set(breath, 1 + bounce * 0.08, breath);
+    person.body.rotation.x = person.lean;
+    if (reach) reachFor(person, reach);
     const blink = t % 3.7 < 0.13 ? 0.08 : 1;
     person.eyes.scale.y = blink * (1 - happy * 0.3) * (1 - sad * 0.25);
     person.brows.position.y = 0.165 + happy * 0.04 + talk * 0.018 - sad * 0.012;
@@ -928,7 +1036,8 @@ export function createFigures({ track, palette }) {
     makePerson,
     movePerson,
     /** Dresses everybody in the theme's colours again. */
-    recolor() {
+    recolor(ownColors = shirts.own) {
+      shirts.own = ownColors;
       rim.value.copy(palette.raised).lerp(palette.text, 0.55).multiplyScalar(1.15);
       people.forEach(({ wears }) => dress(wears));
     },

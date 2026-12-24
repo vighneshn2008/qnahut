@@ -45,8 +45,10 @@ export function createPicture(renderer, scene, camera) {
       vec4 bright(vec2 offset) {
         vec3 c = min(texture2D(map, vUv + offset * texel).rgb, vec3(16.0));
         float most = max(c.r, max(c.g, c.b));
-        float knee = clamp(most - 0.7, 0.0, 0.6);
-        float over = max(knee * knee / 1.2, most - 1.0);
+        // One broken pixel would spread over the whole glow.
+        if (!(most >= 0.0)) return vec4(0.0, 0.0, 0.0, 0.5);
+        float knee = clamp(most - 0.95, 0.0, 0.7);
+        float over = max(knee * knee / 1.4, most - 1.3);
         float weight = 1.0 / (1.0 + most);
         return vec4(c * over / max(most, 0.0001), 1.0) * weight;
       }
@@ -101,6 +103,8 @@ export function createPicture(renderer, scene, camera) {
       // Where the air ripples (x, y), how far the ripple has come and how strong it is.
       ripple: { value: new THREE.Vector4() },
       aspect: { value: 1 },
+      // 1 is the picture, 0 is black.
+      bright: { value: 1 },
     },
     `
       uniform sampler2D map;
@@ -109,6 +113,7 @@ export function createPicture(renderer, scene, camera) {
       uniform float vignette;
       uniform vec4 ripple;
       uniform float aspect;
+      uniform float bright;
       varying vec2 vUv;
       void main() {
         vec2 at = vUv;
@@ -121,7 +126,7 @@ export function createPicture(renderer, scene, camera) {
         vec3 color = texture2D(map, at).rgb + texture2D(glow, at).rgb * glowAmount;
         vec2 corner = vUv - 0.5;
         color *= 1.0 - vignette * smoothstep(0.16, 0.62, dot(corner, corner) * 1.25);
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color * bright, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         // A little noise keeps the dark gradients free of banding.
@@ -157,6 +162,7 @@ export function createPicture(renderer, scene, camera) {
   let hasGlow = true;
   return {
     ripple: finish.uniforms.ripple.value,
+    bright: finish.uniforms.bright,
     /** `glow` and `samples` are what a slow device goes without. */
     setSize(width, height, { glow, samples }) {
       hasGlow = glow;
@@ -172,6 +178,13 @@ export function createPicture(renderer, scene, camera) {
       pick.uniforms.texel.value.set(1 / width, 1 / height);
       finish.uniforms.aspect.value = width / height;
       finish.uniforms.glowAmount.value = glow ? 0.5 : 0;
+    },
+    /** Builds what the graphics chip needs to draw `part` of the scene, in the background. */
+    build(part) {
+      renderer.setRenderTarget(target);
+      const ready = renderer.compileAsync(part, camera, scene);
+      renderer.setRenderTarget(null);
+      return ready;
     },
     draw() {
       renderer.setRenderTarget(target);

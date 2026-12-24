@@ -8,6 +8,8 @@ import * as THREE from 'three';
 /** What only the camera sees (not the mirror), and what only the mirror sees. */
 export const NOT_MIRRORED = 1;
 export const ONLY_MIRRORED = 2;
+/** A scene of its own, apart from the stage: the camera sees the one or the other. */
+export const APART = 3;
 
 const WAVES = 3;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -29,6 +31,9 @@ export function createFloor({ renderer, scene, camera, track }) {
     mirrorMatrix: { value: new THREE.Matrix4() },
     mirrorHeight: { value: 0 },
     shine: { value: 0 },
+    // How much the floor mirrors, and how blurred, by the theme's choice.
+    polish: { value: 1 },
+    haze: { value: 1.2 },
     // The tiles run in rings around `origin`; the outermost ring on stage ends at `reach`.
     origin: { value: new THREE.Vector2() },
     reach: { value: new THREE.Vector2(7.2, 7.2) },
@@ -55,7 +60,7 @@ export function createFloor({ renderer, scene, camera, track }) {
         varying vec3 vSpot;
         uniform sampler2D mirror;
         uniform mat4 mirrorMatrix;
-        uniform float mirrorHeight, shine, rings;
+        uniform float mirrorHeight, shine, rings, polish, haze;
         uniform vec2 origin, reach;
         uniform vec4 waves[${WAVES}];
         uniform vec3 tints[${WAVES}];
@@ -76,21 +81,24 @@ export function createFloor({ renderer, scene, camera, track }) {
         float size = min(reach.x, reach.y);
         vec2 gap = min(cell, 1.0 - cell) * vec2(size / rings, 6.2832 * out01 * size / count);
         float blur = 0.7 * (fwidth(vSpot.x) + fwidth(vSpot.z));
-        float tile = smoothstep(0.0, 0.03 + blur, min(gap.x, gap.y) - 0.006);
+        float tile = smoothstep(0.0, 0.022 + blur, min(gap.x, gap.y) - 0.003);
+        // The joints melt away beyond the stage, so the hall stays calm.
+        float drawn = 1.0 - 0.8 * smoothstep(0.98, 1.25, out01);
+        float joint = mix(1.0, tile, drawn);
         float kind = fract(sin(dot(vec2(ring, mod(seat, count)), vec2(41.3, 289.1))) * 43758.5453);
 
         // The reflection, smeared a little towards the viewer as on real polish.
         vec4 shot = mirrorMatrix * vec4(vSpot.x, mirrorHeight, vSpot.z, 1.0);
         vec2 at = shot.xy / shot.w;
-        float soft = 1.2 + kind * 1.4;
+        float soft = haze * (1.0 + mix(0.5, kind, drawn * drawn) * 1.2);
         vec3 seen = textureLod(mirror, at, soft).rgb * 0.4;
         seen += textureLod(mirror, at + vec2(0.0, 0.012), soft + 0.6).rgb * 0.24;
         seen += textureLod(mirror, at - vec2(0.0, 0.012), soft + 0.6).rgb * 0.24;
         seen += textureLod(mirror, at + vec2(0.0, 0.03), soft + 1.4).rgb * 0.12;
         float facing = saturate(dot(normal, normalize(vViewPosition)));
-        float polish = (0.16 + 0.84 * pow(1.0 - facing, 2.5)) * shine * (0.8 + 0.4 * kind);
-        outgoingLight *= (0.88 + 0.24 * kind) * (0.62 + 0.38 * tile);
-        outgoingLight += seen * polish * (0.45 + 0.55 * tile);
+        float sheen = (0.3 + 0.7 * pow(1.0 - facing, 2.2)) * shine * polish * (0.85 + 0.3 * kind * drawn);
+        outgoingLight *= (1.0 + (kind - 0.5) * 0.12 * drawn) * (0.95 + 0.05 * joint);
+        outgoingLight += seen * sheen * (0.92 + 0.08 * joint);
 
         // Every tile lights up as a whole.
         float middle = ((seat + 0.5) / count - 0.5 - slide) * 6.2831853;
@@ -99,7 +107,7 @@ export function createFloor({ renderer, scene, camera, track }) {
           if (waves[i].w < 0.002) continue;
           float behind = waves[i].z - distance(heart, waves[i].xy);
           float lit = behind < 0.0 ? exp(-behind * behind * 2.2) : exp(-behind * 0.85);
-          outgoingLight += tints[i] * lit * waves[i].w * tile * (0.45 + 0.55 * kind);
+          outgoingLight += tints[i] * lit * waves[i].w * (0.7 + 0.3 * tile) * (0.6 + 0.4 * kind);
         }
         #include <opaque_fragment>`,
       );
@@ -179,6 +187,11 @@ export function createFloor({ renderer, scene, camera, track }) {
       target.setSize(Math.max(4, Math.round(width)), Math.max(4, Math.round(height)));
     },
     drawMirror,
+    /** 'polished', a clear 'mirror', or 'matte'. */
+    setKind(name) {
+      uniforms.polish.value = { mirror: 2, matte: 0.22 }[name] ?? 1;
+      uniforms.haze.value = { mirror: 0.35, matte: 2.4 }[name] ?? 1.2;
+    },
     wave(x, z, color, { power = 1, speed = 9, life = 1.6 } = {}) {
       const wave = waves[next];
       next = (next + 1) % WAVES;

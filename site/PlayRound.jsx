@@ -1,52 +1,69 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../src/components/common/Button.jsx';
-import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import { playBuzzerHit, playCorrect } from '../src/utils/sound.js';
 
 const ROUND = [
-  ['Which planet has the most known moons?', 'Saturn'],
-  ['How many strings does a violin have?', 'Four'],
-  ['What is the longest bone in your body?', 'The thigh bone'],
+  { lines: ['Which planet has', 'the most known moons?'], answer: 'Saturn' },
+  { lines: ['How many strings', 'does a violin have?'], answer: 'Four' },
+  { lines: ['What is the longest', 'bone in your body?'], answer: 'The thigh bone' },
 ];
-const TEAMS = ['You', 'Night Owls', 'Chai Break'];
-const YOU = 0;
+const RIVALS = ['Team 1', 'Team 2', 'Team 3', 'Team 4', 'Team 5', 'Team 6'];
+const YOU = -1;
+const NO_POINTS = { you: 0, teams: RIVALS.map(() => 0) };
+// The quickest rival takes this long at most, in seconds.
+const CLOCK = 5.2;
+const CHEER_FOR = 2900;
 
 const between = (from, to) => from + Math.random() * (to - from);
 
 /**
- * Three questions against two teams played by the page. It works like the app:
- * the first press wins, then the quiz master (here, you) decides on the points.
+ * Three questions against the six teams on the stage, which the page plays. It works
+ * like the app: the first press wins, then the quiz master (here, you) decides on the
+ * points. The 3D stage shows all of it, with this page's button as the giant buzzer in
+ * front; without 3D the page shows the same itself.
  */
-export default function PlayRound() {
-  // idle, ready, open, first, answer, done
+export default function PlayRound({ studio }) {
+  // idle, ready, open, first, answer, cheer, done
   const [step, setStep] = useState('idle');
   const [index, setIndex] = useState(0);
   const [press, setPress] = useState(null);
-  const [scores, setScores] = useState([0, 0, 0]);
+  const [scores, setScores] = useState(NO_POINTS);
   const openedAt = useRef(0);
-  const stageRef = useRef(null);
-  const [question, answer] = ROUND[index];
+  const round = ROUND[index];
   const isYours = press?.team === YOU;
+  const isLast = index + 1 === ROUND.length;
 
   useEffect(() => {
-    if (step === 'ready') {
-      const timer = window.setTimeout(() => setStep('open'), between(900, 1900));
+    studio?.setRound({
+      step,
+      number: index + 1,
+      round,
+      press,
+      scores,
+      seconds: CLOCK,
+    });
+  }, [studio, step, index, round, press, scores]);
+
+  useEffect(() => {
+    const later = (action, wait) => {
+      const timer = window.setTimeout(action, wait);
       return () => window.clearTimeout(timer);
-    }
+    };
+    if (step === 'ready') return later(() => setStep('open'), between(1300, 2200));
     if (step === 'open') {
       openedAt.current = performance.now();
-      const team = Math.random() < 0.5 ? 1 : 2;
-      const timer = window.setTimeout(() => buzz(team), between(2600, 5200));
-      return () => window.clearTimeout(timer);
+      const team = Math.floor(Math.random() * RIVALS.length);
+      return later(() => buzz(team), between(2700, CLOCK * 1000));
     }
     if (step === 'first' && press.team !== YOU) {
-      const timer = window.setTimeout(() => {
+      return later(() => {
         if (press.isRight) give(press.team);
         setStep('answer');
-      }, 1900);
-      return () => window.clearTimeout(timer);
+      }, 2100);
     }
+    if (step === 'cheer') return later(next, CHEER_FOR);
     return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, press]);
 
   function buzz(team) {
@@ -57,163 +74,134 @@ export default function PlayRound() {
   }
 
   function give(team) {
-    setScores((before) => before.map((score, i) => (i === team ? score + 10 : score)));
+    setScores(({ you, teams }) => ({
+      you: team === YOU ? you + 10 : you,
+      teams: teams.map((score, i) => (i === team ? score + 10 : score)),
+    }));
   }
 
   function next() {
     setPress(null);
-    if (index + 1 < ROUND.length) {
+    if (isLast) setStep('done');
+    else {
       setIndex(index + 1);
       setStep('ready');
-    } else setStep('done');
+    }
   }
 
-  function judge(isRight) {
-    if (isRight) {
-      give(YOU);
-      playCorrect();
-    }
-    next();
+  function takePoints() {
+    give(YOU);
+    playCorrect();
+    setStep('cheer');
   }
 
   function start() {
     setIndex(0);
     setPress(null);
-    setScores([0, 0, 0]);
+    setScores(NO_POINTS);
     setStep('ready');
-    // On a phone the question and the buzzer only just fit together.
-    if (window.innerWidth <= 860) stageRef.current.scrollIntoView();
   }
 
-  const best = Math.max(...scores);
-  const winners = TEAMS.filter((_, team) => scores[team] === best);
+  const isResting = step === 'idle' || step === 'done';
+  /** While a question is open, pressing down counts. Letting go is enough to start. */
+  function handleDown() {
+    studio?.pressBuzzer(true);
+    if (step === 'open') buzz(YOU);
+  }
+  function handleClick(event) {
+    if (isResting) start();
+    else if (step === 'open' && event.detail === 0) buzz(YOU);
+  }
+  const letGo = () => studio?.pressBuzzer(false);
+
+  const best = Math.max(scores.you, ...scores.teams);
+  const hasWon = best > 0 && scores.you === best;
+  const winner = RIVALS[scores.teams.indexOf(best)];
   const status = {
-    idle: 'Waiting for the quiz master',
+    idle: 'Press it to start',
     ready: 'Finger ready',
-    open: 'Tap when you know it',
-    first: isYours ? 'You’re first!' : `${TEAMS[press?.team]} got there first`,
-    answer: isYours ? 'Were you right?' : 'Next one’s yours',
-    done: scores[YOU] === best && best > 0 ? 'You won!' : 'Good game',
+    open: 'Press when you know it',
+    first: isYours ? 'You’re first! Say it out loud' : `${RIVALS[press?.team]} was first`,
+    answer: isYours ? 'Be honest!' : 'The next one is yours',
+    cheer: 'Well done!',
+    done: hasWon ? 'You win!' : best ? `${winner} wins. One more?` : 'Nobody scored. One more?',
+  }[step];
+  const label = {
+    idle: 'Start',
+    open: 'Buzz',
+    done: 'Again',
   }[step];
 
   return (
-    <section className="site-band site-play" id="play" aria-labelledby="play-title">
-      <header>
-        <PopTitle id="play-title">Go on, press it</PopTitle>
-        <Pop turn={2}>
-          Three questions against two quick teams. Buzz first, then say your answer out loud.
-        </Pop>
-      </header>
-
-      <div className="play-stage" ref={stageRef}>
-        <div className="play-board" aria-live="polite">
-          {step === 'idle' && (
-            <>
-              <p className="play-question">Ready for a round?</p>
-              <Button variant="primary" className="btn-big" onClick={start}>
-                Start the round
-              </Button>
-            </>
-          )}
-          {step === 'ready' && <p className="play-question is-waiting">Question {index + 1}</p>}
-          {['open', 'first', 'answer'].includes(step) && (
-            <>
-              <span className="play-number">Question {index + 1}</span>
-              <p className="play-question" key={question}>
-                {question.split(' ').map((word, i) => (
-                  <span key={`${word}${i}`} style={{ '--turn': i }}>
-                    {word}{' '}
-                  </span>
-                ))}
-              </p>
-              <div className="play-below">
-                {step === 'open' && <span className="play-clock" />}
-                {step === 'first' && !isYours && (
-                  <p>
-                    <strong>{TEAMS[press.team]}</strong> buzzed after {press.seconds.toFixed(2)} s
-                  </p>
-                )}
-                {step === 'first' && isYours && (
-                  <>
-                    <p>
-                      <strong>You</strong> buzzed after {press.seconds.toFixed(2)} s
-                    </p>
-                    <Button variant="primary" onClick={() => setStep('answer')}>
-                      Show the answer
-                    </Button>
-                  </>
-                )}
-                {step === 'answer' && (
-                  <>
-                    <p className="play-answer">{answer}</p>
-                    {isYours ? (
-                      <span className="play-judge">
-                        <Button variant="primary" onClick={() => judge(true)}>
-                          I had it, +10
-                        </Button>
-                        <Button onClick={() => judge(false)}>Not this time</Button>
-                      </span>
-                    ) : (
-                      <span className="play-judge">
-                        <p>{press.isRight ? '+10 for them' : 'They got it wrong'}</p>
-                        <Button variant="primary" onClick={next}>
-                          {index + 1 < ROUND.length ? 'Next question' : 'See the scores'}
-                        </Button>
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-            </>
-          )}
-          {step === 'done' && (
-            <>
-              <p className="play-question">
-                {best === 0
-                  ? 'Nobody scored. Tough crowd!'
-                  : winners.length > 1
-                    ? 'It’s a tie!'
-                    : winners[0] === 'You'
-                      ? 'You win!'
-                      : `${winners[0]} win`}
-              </p>
-              <Button variant="primary" className="btn-big" onClick={start}>
-                Play again
-              </Button>
-            </>
-          )}
+    <section className="site-play" id="play" data-act="play" aria-labelledby="play-title">
+      <div className="play-view">
+        <div className="play-told">
+          <h2 id="play-title">Go on, press it</h2>
+          <p>Three questions against six teams. Buzz first, then say your answer out loud.</p>
+          <div className="play-board" aria-live="polite">
+            {isResting && <p className="play-question">{step === 'idle' ? 'Ready?' : status}</p>}
+            {step === 'ready' && <p className="play-question">Question {index + 1}</p>}
+            {!isResting && step !== 'ready' && (
+              <p className="play-question">{round.lines.join(' ')}</p>
+            )}
+            {(step === 'answer' || step === 'cheer') && (
+              <p className="play-answer">{round.answer}</p>
+            )}
+          </div>
+          <ul className="play-teams" aria-label="Scores">
+            {RIVALS.map((name, team) => (
+              <li key={name} className={press?.team === team ? 'is-first' : undefined}>
+                <span>{name}</span>
+                <strong>{scores.teams[team]}</strong>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <ul className="play-teams" aria-label="Scores">
-          {TEAMS.map((name, team) => (
-            <li
-              key={name}
-              className={press?.team === team ? 'is-first' : ''}
-              style={{ '--rise': best ? scores[team] / 30 : 0 }}
-            >
-              <span>{name}</span>
-              <strong>{scores[team]}</strong>
-            </li>
-          ))}
-        </ul>
+        <div className="play-you">
+          <p className="play-status" role="status" key={status}>
+            {status}
+          </p>
+          <p className="play-score">
+            You <b key={scores.you}>{scores.you}</b>
+          </p>
+        </div>
 
-        <div className="play-phone">
-          <div>
-            <p>
-              <strong>Your team</strong>
-              <b>{scores[YOU]}</b>
-            </p>
-            <p role="status">{status}</p>
-            <button
-              type="button"
-              className={`buzzer ${isYours ? 'is-mine' : ''}`}
-              disabled={step !== 'open'}
-              onPointerDown={() => step === 'open' && buzz(YOU)}
-              onClick={() => step === 'open' && buzz(YOU)}
-            >
-              <span className="buzzer-cap">{isYours ? 'First!' : 'Buzz'}</span>
-            </button>
-          </div>
+        <button
+          type="button"
+          className={`buzzer play-buzzer ${isYours ? 'is-mine' : ''}`}
+          data-buzzer
+          disabled={!label}
+          onPointerDown={handleDown}
+          onPointerUp={letGo}
+          onPointerLeave={letGo}
+          onPointerCancel={letGo}
+          onClick={handleClick}
+        >
+          <span className="buzzer-cap">{label || (isYours ? 'First!' : 'Wait')}</span>
+        </button>
+
+        <div className="play-controls">
+          {step === 'first' && isYours && (
+            <Button variant="primary" className="btn-big" onClick={() => setStep('answer')}>
+              Show the answer
+            </Button>
+          )}
+          {step === 'answer' && isYours && (
+            <>
+              <Button variant="primary" className="btn-big" onClick={takePoints}>
+                I had it, +10
+              </Button>
+              <Button className="btn-big" onClick={next}>
+                Not this time
+              </Button>
+            </>
+          )}
+          {step === 'answer' && !isYours && (
+            <Button variant="primary" className="btn-big" onClick={next}>
+              {isLast ? 'See the scores' : 'Next question'}
+            </Button>
+          )}
         </div>
       </div>
     </section>

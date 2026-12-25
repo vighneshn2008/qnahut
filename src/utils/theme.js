@@ -1,4 +1,4 @@
-import { inkOn, isHex } from './colour.js';
+import { inkOn, isHex, readableOn } from './colour.js';
 import { orList } from './format.js';
 import {
   DEFAULT_EFFECTS,
@@ -115,7 +115,10 @@ export function themeToCssVars(theme) {
     const cssKey = `--color-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
     vars[cssKey] = value;
   });
-  vars['--color-on-secondary'] = inkOn(theme.colors.accentSecondary, theme.colors.bgVoid);
+  const { accentSecondary, bgPanel, bgVoid } = theme.colors;
+  vars['--color-on-secondary'] = inkOn(accentSecondary, bgVoid);
+  // For words in the second colour, such as Delete: another shade where it is too dark to read.
+  vars['--color-secondary-text'] = readableOn(accentSecondary, bgPanel, 4.8);
   // What the browser draws itself, such as an empty tick box, goes with the page.
   vars['--scheme'] = inkOn(theme.colors.bgVoid, '#000000') === '#FFFFFF' ? 'dark' : 'light';
   return vars;

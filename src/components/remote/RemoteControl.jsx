@@ -1,5 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Pause, Play, RotateCcw, Zap } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  LayoutList,
+  Pause,
+  Play,
+  RotateCcw,
+  Zap,
+} from 'lucide-react';
 import { isPouncing } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { formatTime, ordinal } from '../../utils/format.js';
@@ -15,6 +24,7 @@ import ViewButtons from '../common/ViewButtons.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 import PhonePage from '../team/PhonePage.jsx';
 import RemoteScore from './RemoteScore.jsx';
+import RemoteSlides from './RemoteSlides.jsx';
 
 // Who waits at the sign-in: the quiz master in person.
 const QUIZ_MASTER = [
@@ -64,6 +74,8 @@ export default function RemoteControl() {
   } = useQuiz();
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const [showsSlides, setShowsSlides] = useState(false);
+  const closeSlides = useCallback(() => setShowsSlides(false), []);
 
   useEffect(() => {
     enterRole('remote');
@@ -162,7 +174,13 @@ export default function RemoteControl() {
         <section className="remote-now">
           <div className="now-top">
             <span>{question?.isSlide ? 'Slide' : question?.roundName || 'Question'}</span>
-            <span>{question ? `${index + 1} of ${questions.length}` : 'No questions'}</span>
+            {question ? (
+              <Button icon={LayoutList} iconSize={18} onClick={() => setShowsSlides(true)}>
+                {index + 1} of {questions.length}, see all
+              </Button>
+            ) : (
+              <span>No questions</span>
+            )}
           </div>
           {usesFrame(question) ? (
             <LiveFrame question={question} role="host" revealed={showingAnswer} />
@@ -247,6 +265,10 @@ export default function RemoteControl() {
           </Button>
         </div>
       </div>
+
+      {showsSlides && (
+        <RemoteSlides questions={questions} currentId={question?.id} onClose={closeSlides} />
+      )}
     </main>
   );
 }

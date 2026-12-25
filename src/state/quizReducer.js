@@ -126,6 +126,7 @@ function withQuestions(state, questions, now) {
 /** What an HTML question's page is built from. */
 const FRAME_FIELDS = [
   'htmlContent',
+  'inputs',
   'preset',
   'data',
   'text',

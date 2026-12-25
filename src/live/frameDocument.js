@@ -1,3 +1,4 @@
+import { inputsData } from './inputs.js';
 import { PRESETS } from './presets.js';
 import bridge from './qnahut.js?raw';
 import baseCss from './frame.css?raw';
@@ -111,7 +112,7 @@ export function loadFrameFonts() {
 export function buildFrameDocument({ question, theme, role, view, preview = false }) {
   const { preset, text, answer, pointsCorrect, pointsWrong } = question;
   // Rows the host left empty are kept in the form but never shown.
-  const data = PRESETS[preset]?.clean(question.data) ?? question.data;
+  const data = PRESETS[preset]?.clean(question.data) ?? inputsData(question.inputs);
   const boot = JSON.stringify({
     role,
     preview,

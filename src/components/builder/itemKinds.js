@@ -27,6 +27,7 @@ import {
   Type,
   ZoomOut,
 } from 'lucide-react';
+import { inputsProblem } from '../../live/inputs.js';
 import { PRESETS, presetProblem, startPreset } from '../../live/presets.js';
 import { createQuestion } from '../../utils/quizFactory.js';
 
@@ -131,7 +132,9 @@ export function changeKind(item, key) {
 /** What is still missing, or an empty string when the item is ready to play. */
 export function itemProblem(item) {
   if (item.preset) return presetProblem(item);
-  if (item.type === 'html') return item.htmlContent.trim() ? '' : 'Write the HTML.';
+  if (item.type === 'html') {
+    return item.htmlContent.trim() ? inputsProblem(item.inputs) : 'Write the HTML.';
+  }
   if (hasSlideText(item) && !item.text.trim()) {
     return item.isSlide ? 'Write a title.' : 'Write the question.';
   }
@@ -157,4 +160,24 @@ export function itemName(item) {
     return htmlWords(item.htmlContent) || kindOf(item).name;
   }
   return item.text?.trim() || item.mediaLabel || kindOf(item).name;
+}
+
+const pairLine = ({ q, a }) => [q, a].filter(Boolean).join(/[?!.:]$/.test(q) ? ' ' : ': ');
+const clueLine = ({ text }) => text?.trim() || 'Picture';
+const CONTENTS = {
+  clues: (list) => list.map(clueLine),
+  items: (list) => list.map(clueLine),
+  pairs: (list) => list.map(pairLine),
+  columns: (list) => list.flatMap(({ name, cells }) => [name, ...cells.map(pairLine)]),
+  topics: (list) => list.flatMap(({ text, questions = [] }) => [text, ...questions.map(pairLine)]),
+};
+
+/** Everything written inside a game, line by line, for the quiz master to look up. */
+export function itemContents(item) {
+  const preset = PRESETS[item.preset];
+  if (!preset || !item.data) return [];
+  const data = preset.clean(item.data);
+  return preset.fields
+    .flatMap(({ key, kind }) => (data[key] ? CONTENTS[kind]?.(data[key]) || [] : []))
+    .filter(Boolean);
 }

@@ -284,19 +284,37 @@ export const MORE_GAMES = {
 
   wheel: {
     name: 'Spin the wheel',
-    about: 'Who goes next? Which topic? The wheel decides.',
+    about: 'Who goes next? Which topic? The wheel decides, and can ask a question about it.',
     text: 'Who goes next?',
     ownAnswer: true,
     fields: [
-      { key: 'items', kind: 'items', label: 'On the wheel. Leave empty for your teams', max: 12 },
+      { key: 'items', kind: 'topics', label: 'On the wheel. Leave empty for your teams', max: 12 },
     ],
     data: () => ({ items: texts('', '', '') }),
     example: () => ({
-      text: 'What does your team have to do?',
-      data: { items: texts('Sing it', 'Mime it', 'Double points', 'Swap seats', 'Skip a turn') },
+      text: 'Which topic will it be?',
+      data: {
+        items: [
+          ['Space', ['Which planet is red?', 'Mars'], ['What does the Moon orbit?', 'Earth']],
+          ['Animals', ['Largest land animal?', 'Elephant'], ['How many legs on a spider?', '8']],
+          ['Food', ['What is guacamole made from?', 'Avocado']],
+          ['Sport', ['How many Olympic rings are there?', 'Five']],
+        ].map(([text, ...pairs]) => ({ text, questions: pairsOf(...pairs) })),
+      },
     }),
-    clean: (data) => ({ ...data, items: written(data.items) }),
-    problem: (data) => (data.items.length === 1 ? 'Add one more, or leave it empty.' : ''),
+    clean: (data) => ({
+      ...data,
+      items: (data.items || [])
+        .map((item) => ({
+          ...item,
+          questions: (item.questions || []).filter(({ q }) => q?.trim()),
+        }))
+        .filter(({ text, questions }) => text?.trim() || questions.length),
+    }),
+    problem: (data) => {
+      if (data.items.some(({ text }) => !text?.trim())) return 'Every topic needs a name.';
+      return data.items.length === 1 ? 'Add one more, or leave it empty.' : '';
+    },
     answer: () => '',
   },
 

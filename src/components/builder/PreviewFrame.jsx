@@ -54,17 +54,17 @@ export function PreviewFrame({ item, preview }) {
   const setupRef = useRef(null);
   setupRef.current = preview.setup;
 
-  const { htmlContent, preset, data, text, answer, pointsCorrect, pointsWrong } = item;
+  const { htmlContent, inputs, preset, data, text, answer, pointsCorrect, pointsWrong } = item;
   const srcDoc = useMemo(
     () =>
       buildFrameDocument({
-        question: { htmlContent, preset, data, text, answer, pointsCorrect, pointsWrong },
+        question: { htmlContent, inputs, preset, data, text, answer, pointsCorrect, pointsWrong },
         theme,
         role: 'screen',
         view: viewRef.current,
         preview: true,
       }),
-    [htmlContent, preset, data, text, answer, pointsCorrect, pointsWrong, theme],
+    [htmlContent, inputs, preset, data, text, answer, pointsCorrect, pointsWrong, theme],
   );
 
   useEffect(() => {

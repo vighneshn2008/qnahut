@@ -425,7 +425,7 @@
 
 .home .landing-error {
   margin-top: 16px;
-  color: var(--color-accent-secondary);
+  color: var(--color-secondary-text);
 }
 
 @media (max-width: 700px) {

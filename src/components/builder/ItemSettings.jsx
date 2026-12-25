@@ -5,6 +5,7 @@ import { PRESETS } from '../../live/presets.js';
 import Button from '../common/Button.jsx';
 import MediaUpload from '../common/MediaUpload.jsx';
 import PresetFields from '../common/PresetFields.jsx';
+import HtmlInputs from './HtmlInputs.jsx';
 import { EXTRA_KINDS, KIND_GROUPS, changeKind, hasMedia, kindKey } from './itemKinds.js';
 
 const GUIDE_URL = 'https://vighneshn2008.github.io/qnahut/guides/questions.html';
@@ -90,6 +91,14 @@ export default function ItemSettings({ form, patch, modes, onUpdateAll }) {
             )}
           </div>
         </div>
+      )}
+
+      {isHtml && (
+        <HtmlInputs
+          html={form.htmlContent}
+          inputs={form.inputs || []}
+          onChange={(inputs) => patch({ inputs })}
+        />
       )}
 
       {((showsMedia && !isImageSlide) || isHtml) && (

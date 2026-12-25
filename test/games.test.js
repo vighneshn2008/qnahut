@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KIND_GROUPS } from '../src/components/builder/itemKinds.js';
+import { KIND_GROUPS, itemContents } from '../src/components/builder/itemKinds.js';
 import { layCrossword, lettersOf } from '../src/live/crossword.js';
+import { inputsData, inputsProblem, missingInputs } from '../src/live/inputs.js';
 import { PRESETS, presetProblem, startPreset } from '../src/live/presets.js';
 import { importQuizPackage } from '../src/utils/quizPackage.js';
 import { webVideo } from '../src/utils/webVideo.js';
@@ -92,4 +93,55 @@ test('a written quiz can use the new games and a video on the web', async () => 
   assert.deepEqual([closest.answer, closest.modes.requireTextAnswer], ['330 m', true]);
   assert.deepEqual(zoom.data.spot, { x: 50, y: 50 });
   assert.equal(video.mediaData, link);
+});
+
+test('the wheel can carry questions, and older wheels still work', async () => {
+  const old = { ...startPreset('wheel'), data: { items: [{ text: 'Sing' }, { text: 'Mime' }] } };
+  assert.equal(presetProblem(old), '');
+  assert.deepEqual(itemContents(old), ['Sing', 'Mime']);
+
+  const items = [
+    'Skip a turn',
+    { text: 'Space', questions: [{ q: 'Red planet?', a: 'Mars' }, { q: ' ' }] },
+  ];
+  const file = new File(
+    [JSON.stringify({ quiz: { questions: [{ game: 'wheel', text: 'Topic?', data: { items } }] } })],
+    'quiz.json',
+  );
+  const [wheel] = (await importQuizPackage(file)).quiz.questions;
+  assert.deepEqual(itemContents(wheel), ['Skip a turn', 'Space', 'Red planet? Mars']);
+  const nameless = { ...wheel, data: { items: [{ text: '', questions: [{ q: 'A?', a: 'B' }] }] } };
+  assert.match(presetProblem(nameless), /needs a name/);
+});
+
+test('the settings of an HTML question reach its script in the right shape', async () => {
+  const inputs = [
+    { name: 'times', kind: 'number', value: 5 },
+    { name: 'city', kind: 'text', value: '007' },
+    { name: 'words', kind: 'list', value: 'Red\n\n Blue ' },
+    { name: 'scores', kind: 'list', value: '10\n-5\n2.5' },
+    { name: 'codes', kind: 'list', value: '007\n8' },
+    { name: 'loud', kind: 'yesno', value: true },
+    { name: 'not a name', kind: 'number', value: 1 },
+  ];
+  assert.deepEqual(inputsData(inputs), {
+    times: 5,
+    city: '007',
+    words: ['Red', 'Blue'],
+    scores: [10, -5, 2.5],
+    codes: ['007', '8'],
+    loud: true,
+  });
+  assert.deepEqual(inputsData(undefined), {});
+  assert.match(inputsProblem(inputs), /not a name/);
+  assert.match(inputsProblem([inputs[0], inputs[0]]), /Two settings/);
+  assert.equal(inputsProblem(inputs.slice(0, 6)), '');
+
+  const code = `const { times = 3, list = ['a', 'b'] } = qnahut.data; qnahut.data.city + qnahut.data.speed`;
+  assert.deepEqual(missingInputs(code, inputs), ['speed', 'list']);
+
+  const question = { type: 'html', htmlContent: '<p>', inputs: { times: 2, words: ['A', 'B'] } };
+  const file = new File([JSON.stringify({ quiz: { questions: [question] } })], 'quiz.json');
+  const [html] = (await importQuizPackage(file)).quiz.questions;
+  assert.deepEqual(inputsData(html.inputs), { times: 2, words: ['A', 'B'] });
 });

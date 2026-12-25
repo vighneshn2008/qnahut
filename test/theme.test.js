@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_EFFECTS,
+  DEFAULT_THEME,
   EFFECT_OPTIONS,
   FONT_SETS,
   THEME_PRESETS,
@@ -47,6 +48,17 @@ test('a team name can be read on the buzz colour of every look', () => {
   assert.equal(inkOn('#FFD23F', '#080B33'), '#080B33');
   // Somebody's light theme: its background is no better than white.
   assert.equal(inkOn('#FFD23F', '#F4F4FF'), '#000000');
+});
+
+test('Delete and error messages can be read in every look', () => {
+  const words = (colors) => themeToCssVars({ ...DEFAULT_THEME, colors })['--color-secondary-text'];
+  for (const { name, colors } of THEME_PRESETS)
+    assert.ok(contrast(words(colors), colors.bgPanel) >= 4.5, name);
+  // The usual look keeps its own red, and a dark blue on plum gets lighter.
+  assert.equal(words(DEFAULT_THEME.colors), DEFAULT_THEME.colors.accentSecondary);
+  const plum = { ...DEFAULT_THEME.colors, accentSecondary: '#2069E0', bgPanel: '#2B1246' };
+  assert.ok(contrast(plum.accentSecondary, plum.bgPanel) < 4);
+  assert.ok(contrast(words(plum), plum.bgPanel) >= 4.5);
 });
 
 test('Fix it makes unreadable colours readable', () => {

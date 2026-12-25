@@ -33,16 +33,40 @@
     font-style: normal;
     line-height: 1.1;
   }
+  .wheel .used {
+    opacity: 0.35;
+  }
+  .topic {
+    margin: 0 0 5cqh;
+    font-size: min(2.3cqw, 7cqh);
+    opacity: 0.8;
+  }
+  .open {
+    max-width: 92cqw;
+  }
+  #reply {
+    margin: 6cqh 0 0;
+  }
 </style>
 <div class="stage">
   <h2 id="title"></h2>
-  <div class="stand"><div class="wheel" id="wheel"></div></div>
+  <div class="stand" id="stand"><div class="wheel" id="wheel"></div></div>
+  <div class="open" id="open" hidden>
+    <p class="topic" id="topic"></p>
+    <h1 id="line"></h1>
+    <h1 id="reply" class="answer" hidden></h1>
+  </div>
 </div>
 <div data-host id="controls"></div>
 <script>
-  const written = (qnahut.data.items || []).map(({ text }) => text);
-  const names = written.length ? written : qnahut.teams.map(({ name }) => name);
+  /* state: { spins, winner, open: a question is shown, answer: with its answer, asked: { topic: how many }, played: the last spin whose question is over } */
+  const written = qnahut.data.items || [];
+  const topics = written.length ? written : qnahut.teams.map(({ name }) => ({ text: name }));
+  const names = topics.map(({ text }) => text);
+  const questionsOf = (i) => topics[i]?.questions || [];
+  const hasQuestions = topics.some((_, i) => questionsOf(i).length);
   const SPIN_SECONDS = 4;
+  const READ_SECONDS = 1.6; // the topic stays for a moment before its question comes
   const slice = 360 / names.length;
   const wheel = document.getElementById('wheel');
   wheel.style.setProperty('--count', Math.max(4, names.length));
@@ -56,32 +80,104 @@
   wheel.style.background = `conic-gradient(${names
     .map((_, i) => `${toneOf(i)[0]} ${i * slice}deg ${(i + 1) * slice}deg`)
     .join(',')})`;
-  names.forEach((name, i) => {
+  const labels = names.map((name, i) => {
     const label = h('span', '', h('em', '', name));
     label.style.transform = `rotate(${(i + 0.5) * slice}deg)`;
     label.style.color = toneOf(i)[1];
     wheel.append(label);
+    return label;
   });
 
-  qnahut.setup({ buzzers: false, holdClock: true, showsAnswer: true });
-  document.getElementById('controls').append(
-    button(
-      'Spin',
-      () =>
-        qnahut.setState({
-          spins: (qnahut.state.spins || 0) + 1,
-          winner: Math.floor(Math.random() * names.length),
-        }),
-      'main',
-    ),
-  );
+  // Buzzers only work while a question is open, also in a copy that opens later.
+  qnahut.setup({
+    buzzers: Boolean(qnahut.state.open),
+    holdClock: true,
+    showsAnswer: true,
+    keep: hasQuestions,
+  });
+
+  /** The next question of a topic that nobody has had yet. */
+  const nextOf = (i, { asked = {} } = qnahut.state) => questionsOf(i)[asked[i] || 0];
+  const isUsed = (i) => questionsOf(i).length > 0 && !nextOf(i);
+
+  let opening;
+  function openQuestion() {
+    clearTimeout(opening);
+    if (qnahut.state.open || !nextOf(qnahut.state.winner)) return;
+    qnahut.setState({ open: true, answer: false });
+    qnahut.setup({ buzzers: true });
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+    qnahut.startTimer();
+  }
+
+  function closeQuestion() {
+    const { spins, winner, asked = {} } = qnahut.state;
+    qnahut.setState({
+      open: false,
+      answer: false,
+      played: spins,
+      asked: { ...asked, [winner]: (asked[winner] || 0) + 1 },
+    });
+    qnahut.setup({ buzzers: false });
+    qnahut.clearBuzzes();
+    qnahut.resetTimer();
+  }
+
+  function spin() {
+    const left = names.map((_, i) => i).filter((i) => !isUsed(i));
+    const winner = left[Math.floor(Math.random() * left.length)];
+    qnahut.setState({ spins: (qnahut.state.spins || 0) + 1, winner });
+    // Only the copy where Spin was pressed opens the question, for all of them.
+    clearTimeout(opening);
+    if (nextOf(winner)) opening = setTimeout(openQuestion, (SPIN_SECONDS + READ_SECONDS) * 1000);
+  }
+
+  const controls = document.getElementById('controls');
+  function drawControls(state) {
+    if (state.open) {
+      controls.replaceChildren(
+        h('p', '', 'Answer: ', h('strong', '', nextOf(state.winner, state)?.a || 'not entered')),
+        button(state.answer ? 'Hide answer' : 'Show answer', () =>
+          qnahut.setState({ answer: !state.answer }),
+        ),
+        button('Done, back to the wheel', closeQuestion, 'main'),
+      );
+      return;
+    }
+    const isOver = names.every((_, i) => isUsed(i));
+    const buttons = [
+      isOver
+        ? h('p', '', 'Every question has been played.')
+        : button(state.spins ? 'Spin again' : 'Spin', spin, 'main'),
+    ];
+    if (state.spins && state.played !== state.spins && nextOf(state.winner, state))
+      buttons.push(button('Show the question', openQuestion));
+    if (Object.keys(state.asked || {}).length)
+      buttons.push(button('Start the wheel again', () => qnahut.setState({ asked: {} })));
+    controls.replaceChildren(...buttons);
+  }
 
   const angle = ({ spins, winner }) => spins * 1800 - (winner + 0.5) * slice;
   const title = document.getElementById('title');
   let seen = null;
   let timer;
-  qnahut.onChange(({ state, question }) => {
-    const { spins = 0 } = state;
+  qnahut.onChange(({ state, question, isHost }) => {
+    const { spins = 0, winner, open = false, answer = false } = state;
+    if (isHost) drawControls(state);
+    labels.forEach((label, i) => label.classList.toggle('used', isUsed(i)));
+    title.hidden = open;
+    document.getElementById('stand').hidden = open;
+    document.getElementById('open').hidden = !open;
+    const asking = open && nextOf(winner, state);
+    if (asking) {
+      document.getElementById('topic').textContent = names[winner];
+      say(document.getElementById('line'), asking.q);
+      const reply = document.getElementById('reply');
+      reply.hidden = !answer;
+      if (answer) say(reply, asking.a, 'answer');
+    }
+
     if (spins === seen) return;
     const isFirst = seen === null;
     seen = spins;
@@ -98,7 +194,7 @@
     wheel.style.transform = `rotate(${angle(state)}deg)`;
     if (!isFirst) say(title, question.text);
     timer = setTimeout(
-      () => say(title, `${names[state.winner]}!`, 'answer'),
+      () => say(title, `${names[winner]}!`, 'answer'),
       isFirst ? 0 : SPIN_SECONDS * 1000,
     );
   });

@@ -180,7 +180,7 @@ Use one when a slide clearly fits it, instead of "type". Clues go from hardest t
 - "game": "film": a video that stops just in time. "data": { "film": "media/slide-14.mp4", "stopAt": 5 }, in seconds. "text" is what you ask then.
 - "game": "top": the most popular answers. "data": { "items": [{ "q": "answer", "a": "40" }] }, best first, "a" is its points. 2 to 8 answers
 - "game": "closest": every team types a number and the nearest wins. "data": { "number": 330, "unit": "metres" }
-- "game": "wheel": a wheel of fortune. "data": { "items": ["Sing it", "Mime it"] }, or no items for the names of the teams
+- "game": "wheel": a wheel of fortune. "data": { "items": ["Sing it", "Mime it"] }, or no items for the names of the teams. If a topic on it should bring up a question, write it as { "text": "Space", "questions": [{ "q": "", "a": "" }] }.
 - "game": "boxes": pick a box. "data": { "items": ["10", "-10", "Sing!"] }, 2 to 12. Points or words.
 
 For a map or anything else that fits none of these, use an "image" question with a picture of the slide.

@@ -2,7 +2,16 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [2.2.2] - 2026-12-24
+## [2.2.2] - 2026-12-25
+
+### Added
+
+- The remote can show every slide with its answer, to look something up. The big screen
+  stays as it is.
+- Spin the wheel can ask questions. Write them below a topic, and one comes up when the
+  wheel stops there.
+- A question of your own HTML can have settings beside its answer: numbers, texts, lists and
+  yes or no. Its script reads them as `qnahut.data`.
 
 ### Changed
 
@@ -20,6 +29,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   had won a buzz. The question stays where everyone can read it.
 - Pictures behind tiles and pictures that zoom out are shown whole, without dark edges.
 - A long text in "Pick a box" doesn't squeeze the other boxes.
+- Setting a password for the remote no longer locks your own desk now and then.
+- "Fill in an example" on an empty wheel no longer asks if it may replace what you wrote.
+- Delete and error messages can be read in every theme. Where the second colour is too dark
+  for words, they take a lighter shade of it.
 
 ## [2.2.1] - 2026-12-24
 

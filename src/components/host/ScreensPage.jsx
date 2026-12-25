@@ -111,10 +111,11 @@ function PasswordForm({ onDone, canCancel }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    // Whoever sets the password is already at the desk. Said first, because the
+    // desk looks for it as soon as the quiz has a password.
+    window.sessionStorage.setItem(`qnahut:host-auth:${quiz.id}`, 'true');
     try {
       await setHostPassword(password);
-      // Whoever sets the password is already at the desk.
-      window.sessionStorage.setItem(`qnahut:host-auth:${quiz.id}`, 'true');
       onDone();
     } catch (problem) {
       setError(problem.message);

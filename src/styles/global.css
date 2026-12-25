@@ -10,6 +10,7 @@
   --color-accent-primary: #2de2e6;
   --color-accent-secondary: #ff3d8a;
   --color-on-secondary: #fff;
+  --color-secondary-text: #ff3d8a;
   --color-accent-warn: #ffb454;
   --color-accent-success: #4ade80;
   --font-display: 'Space Grotesk', system-ui, sans-serif;
@@ -279,8 +280,8 @@ a {
 
 .btn-danger {
   background: transparent;
-  border-color: var(--color-accent-secondary);
-  color: var(--color-accent-secondary);
+  border-color: var(--color-secondary-text);
+  color: var(--color-secondary-text);
 }
 
 .btn-warn {

@@ -113,8 +113,9 @@ A team with a laptop instead of a phone can buzz with `B`.
 
 The buzzer goes off in the team's hand the moment it is pressed, with lightning, sparks and
 sound. The quiz computer decides who was first, never a phone's own clock. Phones never
-receive the questions or the answers. The remote moves the quiz on and gives points, and
-is locked with your password.
+receive the questions or the answers. The remote moves the quiz on, gives points and
+lets you look through every slide without changing the big screen. It is locked with your
+password.
 
 ## What you can ask
 
@@ -130,9 +131,9 @@ Build questions like slides: type on them, drag to reorder, drop in pictures.
   - **Pictures, films and sounds:** Blurred picture, Zoom out, Behind the tiles, Guess
     the shadow, Memory test, Stop the film, Guess the sound
   - **Party:** Top answers, Closest number, Spin the wheel, Pick a box, Rapid fire,
-    Question grid
+    Question grid. The wheel can ask a question about the topic it stops at.
 - **Slides** for rounds, information and full-screen pictures
-- **Your own HTML**, for anything else
+- **Your own HTML**, for anything else, with settings to fill in beside the answer
 
 Each question has its own rules, timer and points, with negative marking and partial
 credit if you want them. **Teams answer by** decides how a question is played:

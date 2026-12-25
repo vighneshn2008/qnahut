@@ -6,6 +6,7 @@ works, every command it can use, and examples to copy.
 - [Ready-made games](#ready-made-games)
 - [Your first question](#your-first-question)
 - [How it works](#how-it-works)
+- [Your own settings](#your-own-settings)
 - [Attributes](#attributes)
 - [Setup options](#setup-options)
 - [Values you can read](#values-you-can-read)
@@ -46,8 +47,12 @@ shows how questions like these are made.
 | Stop the film    | A film stops just in time. Show answer plays the rest.                      |
 | Top answers      | What did most people say? Turn the answers over as teams find them.         |
 | Closest number   | Every team types a number. Show answer puts the closest first.              |
-| Spin the wheel   | Who goes next? Which topic? The wheel decides.                              |
+| Spin the wheel   | Who goes next? Which topic? The wheel decides, and can ask a question.      |
 | Pick a box       | Points or a nasty surprise? Teams pick a number to find out.                |
+
+On the wheel, press **Add question** below a topic. When the wheel stops there, that
+question comes up by itself, the clock starts and teams can buzz. The next time it stops
+there, the topic's next question comes. **Done, back to the wheel** takes you back.
 
 Every question can leave things out of the big screen, a ready-made one or your own. Look
 for **Show on the big screen** below its other settings:
@@ -127,6 +132,55 @@ There are two kinds of HTML question:
 | Live   | It uses `qnahut`, `data-step`, `data-answer` or `data-host` | Steps, points, scores and the clock. It runs sealed off from the app. |
 | Simple | It uses none of them                                        | Shows anything, such as a YouTube video, but can't change the quiz.   |
 
+## Your own settings
+
+Numbers, texts and lists that change from one question to the next don't have to be in the
+code. Add them under **Settings for your code**, right above the answer, and read them as
+`qnahut.data`. Then you can copy the question and only fill in other values.
+
+| Kind      | What you fill in | What your script gets                                    |
+| --------- | ---------------- | -------------------------------------------------------- |
+| Number    | `5`              | `5`                                                      |
+| Text      | `Lisbon`         | `'Lisbon'`                                               |
+| List      | One on each line | `['Red', 'Blue']`, or `[10, 20]` if all of it is numbers |
+| Yes or no | A tick           | `true` or `false`                                        |
+
+Add as many as you like. A name has letters and numbers and no spaces. When your code uses
+one that isn't there yet, QNAHUT offers a button to add it.
+
+This one flashes a word from the list, as many times as `times` says. The values after `=`
+are used until you add the settings:
+
+```html try
+<h2>Which words did you see?</h2>
+<h1 id="word"></h1>
+<div data-host id="controls"></div>
+
+<script>
+  const { times = 4, words = ['Kite', 'Lemon', 'Tiger'] } = qnahut.data;
+
+  const start = document.createElement('button');
+  start.textContent = 'Start';
+  start.onclick = () => qnahut.setState({ round: (qnahut.state.round || 0) + 1 });
+  document.getElementById('controls').append(start);
+
+  let seen = 0;
+  let timer;
+  qnahut.onChange(({ state }) => {
+    if ((state.round || 0) === seen) return;
+    seen = state.round;
+    clearInterval(timer);
+    let shown = 0;
+    timer = setInterval(() => {
+      const isOver = shown === times;
+      document.getElementById('word').textContent = isOver ? '?' : words[shown % words.length];
+      if (isOver) clearInterval(timer);
+      shown += 1;
+    }, 700);
+  });
+</script>
+```
+
 ## Attributes
 
 Put these on any element. They need no script.
@@ -175,6 +229,7 @@ Read them as `qnahut.step`, or take them from what `onChange` hands you.
 | `seconds`  | Number        | Seconds left on the clock.                                                                 |
 | `running`  | True or false | `true` while the clock runs.                                                               |
 | `question` | Object        | What you wrote in the form: `{ id, text, answer, points, wrong }`.                         |
+| `data`     | Object        | Your own settings, by name: `data.times`. See [Your own settings](#your-own-settings).     |
 | `isHost`   | True or false | `true` on the desk and the remote, `false` on the big screen.                              |
 
 The big screen can read `question.answer` too, so don't print it until `revealed` is `true`.

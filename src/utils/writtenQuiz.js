@@ -1,4 +1,5 @@
 import { FONT_SETS } from '../data/defaultTheme.js';
+import { readInputs } from '../live/inputs.js';
 import { PRESETS, presetAnswer, startPreset } from '../live/presets.js';
 import { readingProblems } from './colour.js';
 import { createQuestion, createTeam, ITEM_TYPES, uniqueTeamCode } from './quizFactory.js';
@@ -51,6 +52,11 @@ const READ = {
       name: words(column?.name),
       cells: list(column?.cells).map(pair),
     })),
+  topics: (value) =>
+    list(value).map((topic) => ({
+      ...clue(topic),
+      questions: list(topic?.questions).map(pair),
+    })),
   drop: (value, usual) => (isNumber(value) ? Number(value) : usual),
   number: (value, usual) => (isNumber(value) ? Number(value) : usual),
   text: (value) => words(value),
@@ -90,6 +96,7 @@ function finishItem(item, place) {
     given.showAnswer = item.showAnswer;
   }
   if (item.imageFit === 'cover') given.imageFit = 'cover';
+  if (type === 'html' && !isGame) given.inputs = readInputs(item.inputs);
   if (item.mediaData) given.mediaData = item.mediaData;
   if (isGame) given.answer = presetAnswer({ ...given, answer: given.answer || '' });
   return createQuestion(given);

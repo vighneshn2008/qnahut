@@ -16,8 +16,10 @@ export default function PresetFields({ form, patch }) {
   }
 
   function useExample() {
+    const written = (data) => JSON.stringify(preset.clean(data));
     if (
       preset.problem(preset.clean(form.data), form.answer || '') === '' &&
+      written(form.data) !== written(preset.data()) &&
       !window.confirm('Replace what you have written with the example?')
     )
       return;
@@ -295,6 +297,84 @@ function ColumnsEditor({ value: columns, onChange, form }) {
   );
 }
 
+const MAX_TOPIC_QUESTIONS = 10;
+
+/** What is on the wheel. Each part may have questions of its own. */
+function TopicsEditor({ field, value: topics, onChange }) {
+  const setTopic = (index, fields) =>
+    onChange(topics.map((topic, i) => (i === index ? { ...topic, ...fields } : topic)));
+
+  return (
+    <div role="group" aria-label={field.label} className="stack gap-sm">
+      <span className="label">{field.label}</span>
+      {topics.map((topic, t) => {
+        const questions = topic.questions || [];
+        const setQuestions = (next) => setTopic(t, { questions: next });
+        return (
+          <fieldset key={t} className="preset-topic is-wheel">
+            <div className="row gap-sm">
+              <input
+                className="input"
+                placeholder={`Topic ${t + 1}`}
+                aria-label={`Name of topic ${t + 1}`}
+                value={topic.text || ''}
+                maxLength={60}
+                onChange={(event) => setTopic(t, { text: event.target.value })}
+              />
+              <Button
+                variant="ghost"
+                className="btn-icon"
+                disabled={topics.length <= 2}
+                onClick={() => onChange(topics.filter((_, i) => i !== t))}
+                aria-label={`Remove topic ${t + 1}`}
+              >
+                <X size={16} aria-hidden="true" />
+              </Button>
+            </div>
+            {questions.map((question, q) => (
+              <div key={q} className="row gap-sm">
+                <PairInputs
+                  item={question}
+                  name={`${q + 1} of topic ${t + 1}`}
+                  set={(fields) =>
+                    setQuestions(questions.map((old, i) => (i === q ? { ...old, ...fields } : old)))
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  className="btn-icon"
+                  onClick={() => setQuestions(questions.filter((_, i) => i !== q))}
+                  aria-label={`Remove question ${q + 1} of topic ${t + 1}`}
+                >
+                  <X size={16} aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+            {questions.length < MAX_TOPIC_QUESTIONS && (
+              <Button
+                variant="ghost"
+                icon={Plus}
+                onClick={() => setQuestions([...questions, { q: '', a: '' }])}
+              >
+                Add question
+              </Button>
+            )}
+          </fieldset>
+        );
+      })}
+      {topics.length < field.max && (
+        <Button
+          variant="ghost"
+          icon={Plus}
+          onClick={() => onChange([...topics, { text: '', questions: [] }])}
+        >
+          Add topic
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function PictureField({ field, value, onChange, onError }) {
   return (
     <div>
@@ -449,6 +529,7 @@ const EDITORS = {
   items: CluesEditor,
   pairs: PairsEditor,
   columns: ColumnsEditor,
+  topics: TopicsEditor,
   picture: PictureField,
   sound: SoundField,
   drop: DropField,

@@ -7,9 +7,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Provider, useDispatch, useSelector } from 'react-redux';
+import { Provider, useDispatch, useSelector, useStore } from 'react-redux';
 import { createQuizStore, selectQuiz } from '../store/quizStore.js';
 import { publishableContent } from '../state/quizReducer.js';
+import { createUnsent } from '../state/unsent.js';
+import { uid } from '../utils/id.js';
 import * as storage from '../utils/storage.js';
 import { restoreMedia, sendMedia, storeUploads, uploadsIn } from '../utils/media.js';
 import {
@@ -95,6 +97,7 @@ function createSaver(onError) {
 function QuizStateProvider({ children, deepLink, startRole }) {
   const quiz = useSelector(selectQuiz);
   const dispatch = useDispatch();
+  const store = useStore();
   const [role, setRole] = useState(startRole);
   const [teamSession, setTeamSession] = useState(loadTeamSession);
   const [remoteQuizId, setRemoteQuizId] = useState(deepLink.quizId);
@@ -120,6 +123,9 @@ function QuizStateProvider({ children, deepLink, startRole }) {
   const savedRef = useRef(null);
   const deferredRef = useRef(null);
   const socketRef = useRef(null);
+  const [unsent] = useState(createUnsent);
+  /** What the desk does with a key pressed on the big screen. */
+  const keyListenerRef = useRef(null);
   /** Uploads that could not be filed. They are sent inside the quiz instead. */
   const unfiledRef = useRef(new Set());
   const [filing, setFiling] = useState(false);
@@ -133,21 +139,31 @@ function QuizStateProvider({ children, deepLink, startRole }) {
     [dispatch],
   );
 
+  /** Takes a newer quiz over, and keeps what was done here in the meantime. */
+  const catchUp = useCallback(
+    (message) => {
+      receiveState(message);
+      unsent.redo(() => selectQuiz(store.getState()), dispatch);
+    },
+    [dispatch, receiveState, store, unsent],
+  );
+
   const publisher = useMemo(
     () =>
       createPublisher({
         getKey: (quizId) =>
           roleRef.current === 'remote' ? remoteKeyRef.current : ensureHostKey(quizId),
         sendMedia: (ids) => sendMedia(ids, quizRef.current?.id),
-        onAccepted: (quizId, { revision, buzzerEpoch }) => {
+        onAccepted: (quizId, { revision, buzzerEpoch }, mark) => {
+          unsent.sent(mark);
           setSyncError('');
           dispatch({ type: 'SYNCED', payload: { quizId, revision, buzzerEpoch } });
         },
-        // Someone else (the phone remote) changed the quiz first; take theirs.
-        onConflict: receiveState,
+        // Someone else, such as the phone remote, changed the quiz first.
+        onConflict: catchUp,
         onError: (error) => setSyncError(error.message),
       }),
-    [dispatch, receiveState],
+    [catchUp, dispatch, unsent],
   );
 
   /* ---- Which quiz, and with which key, to subscribe to ------------------ */
@@ -173,8 +189,8 @@ function QuizStateProvider({ children, deepLink, startRole }) {
     if (roleRef.current !== 'host' || !current || publisher.isBusy()) return;
     if (syncedRef.current === null) return; // not ready to be sent yet
     const { buzzer, ...rest } = current;
-    publisher.publish(rest, buzzer);
-  }, [publisher]);
+    publisher.publish(rest, buzzer, { mark: unsent.mark() });
+  }, [publisher, unsent]);
 
   const { quizId: subQuizId, key: subKey, teamId: subTeamId } = subscription || {};
 
@@ -214,10 +230,12 @@ function QuizStateProvider({ children, deepLink, startRole }) {
             if (!isController) receiveState(message);
             else if (publisher.isBusy()) deferredRef.current = message;
             else if (message.revision > known || quizRef.current?.id !== subQuizId) {
-              receiveState(message);
+              catchUp(message);
             }
           } else if (message.type === 'BUZZER') {
             dispatch({ type: 'SERVER_BUZZER', payload: message.buzzer });
+          } else if (message.type === 'KEY') {
+            keyListenerRef.current?.(message.key);
           } else if (message.type === 'PRESENCE') {
             dispatch({ type: 'SET_CONNECTIONS', payload: message.teamIds });
             setWatchers({ remotes: message.remotes || 0, screens: message.screens || 0 });
@@ -230,7 +248,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       socket.close();
       socketRef.current = null;
     };
-  }, [dispatch, offerQuiz, publisher, receiveState, subQuizId, subKey, subTeamId]);
+  }, [catchUp, dispatch, offerQuiz, publisher, receiveState, subQuizId, subKey, subTeamId]);
 
   /* ---- Saving and publishing the host's changes ------------------------- */
 
@@ -270,13 +288,15 @@ function QuizStateProvider({ children, deepLink, startRole }) {
 
   useEffect(() => {
     if (!quiz || (role !== 'host' && role !== 'remote')) return;
+    // There is a newer one already, which comes by here in a moment.
+    if (selectQuiz(store.getState()) !== quiz) return;
 
     // A change that arrived while we were sending, and is newer than ours.
     const deferred = deferredRef.current;
     if (deferred && !publisher.isBusy()) {
       deferredRef.current = null;
       if (deferred.revision > (quiz.syncRevision || 0)) {
-        receiveState(deferred);
+        catchUp(deferred);
         return;
       }
     }
@@ -290,21 +310,34 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       saver.save({ ...rest, teams: rest.teams.map((team) => ({ ...team, connected: false })) });
     }
     if (needsFiling) return;
-    if (content === syncedRef.current) return;
+    if (content === syncedRef.current) {
+      if (!publisher.isBusy()) unsent.sent(unsent.mark());
+      return;
+    }
     syncedRef.current = content;
-    publisher.publish(rest, buzzer, { fresh: freshRef.current });
+    publisher.publish(rest, buzzer, { fresh: freshRef.current, mark: unsent.mark() });
     freshRef.current = false;
-  }, [needsFiling, publisher, quiz, receiveState, role, saver]);
+  }, [catchUp, needsFiling, publisher, quiz, role, saver, store, unsent]);
 
   /* ---- Actions ----------------------------------------------------------- */
 
   const actions = useMemo(() => {
-    const dispatchNow = (type, payload) => dispatch({ type, payload, now: serverNow() });
+    /** Does something to the quiz, and remembers it until the server has it. */
+    const act = (action) => {
+      const before = selectQuiz(store.getState());
+      dispatch(action);
+      const isController = roleRef.current === 'host' || roleRef.current === 'remote';
+      if (before && isController && selectQuiz(store.getState()) !== before) {
+        unsent.note(action, before);
+      }
+    };
+    const actNow = (type, payload, more) => act({ type, payload, now: serverNow(), ...more });
 
     /** With `fresh`, this copy replaces what the server kept of an earlier opening. */
     function loadQuiz(nextQuiz, { fresh = false } = {}) {
       freshRef.current = fresh;
       publisher.reset();
+      unsent.clear();
       syncedRef.current = null;
       deferredRef.current = null;
       storage.setActiveQuizId(nextQuiz.id);
@@ -325,6 +358,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       },
       reset: () => {
         publisher.reset();
+        unsent.clear();
         syncedRef.current = null;
         storage.setActiveQuizId(null);
         setSyncError('');
@@ -336,6 +370,7 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       enterRole: (nextRole) => {
         if (nextRole === roleRef.current) return;
         roleRef.current = nextRole;
+        unsent.clear();
         setRole(nextRole);
         dispatch({ type: 'RESET' });
       },
@@ -366,55 +401,64 @@ function QuizStateProvider({ children, deepLink, startRole }) {
 
       setHostPassword: async (password) => {
         const passwordHash = password ? await hashPassword(password) : '';
-        dispatch({ type: 'UPDATE_META', payload: { passwordHash } });
+        act({ type: 'UPDATE_META', payload: { passwordHash } });
         return passwordHash;
       },
       /** Signs out every phone remote; each needs the password again. */
       disconnectRemotes: () =>
-        dispatch({
+        act({
           type: 'UPDATE_META',
           payload: { remoteEpoch: (quizRef.current?.remoteEpoch || 0) + 1 },
         }),
-      updateTeams: (payload) => dispatch({ type: 'UPDATE_TEAMS', payload }),
-      updateMeta: (payload) => dispatch({ type: 'UPDATE_META', payload }),
-      updateAllQuestions: (payload) => dispatch({ type: 'UPDATE_ALL_QUESTIONS', payload }),
+      updateTeams: (payload) => act({ type: 'UPDATE_TEAMS', payload }),
+      updateMeta: (payload) => act({ type: 'UPDATE_META', payload }),
+      updateAllQuestions: (payload) => act({ type: 'UPDATE_ALL_QUESTIONS', payload }),
       updateTheme: (payload) => {
-        if (roleRef.current === 'host') dispatch({ type: 'UPDATE_THEME', payload });
+        if (roleRef.current === 'host') act({ type: 'UPDATE_THEME', payload });
       },
-      addQuestion: (item, index) => dispatchNow('ADD_QUESTION', { item, index }),
-      updateQuestion: (id, patch) => dispatch({ type: 'UPDATE_QUESTION', payload: { id, patch } }),
-      deleteQuestion: (id) => dispatchNow('DELETE_QUESTION', id),
-      moveQuestion: (id, to) => dispatchNow('MOVE_QUESTION', { id, to }),
-      gotoQuestion: (index) => dispatchNow('GOTO_QUESTION', index),
+      addQuestion: (item, index) => actNow('ADD_QUESTION', { item, index }),
+      updateQuestion: (id, patch) => act({ type: 'UPDATE_QUESTION', payload: { id, patch } }),
+      deleteQuestion: (id) => actNow('DELETE_QUESTION', id),
+      moveQuestion: (id, to) => actNow('MOVE_QUESTION', { id, to }),
+      gotoQuestion: (index) => actNow('GOTO_QUESTION', index),
       gotoQuestionById: (id) => {
         const index = quizRef.current?.questions.findIndex((item) => item.id === id);
         // The slide already on screen keeps its timer and buzzes.
         if (index >= 0 && index !== quizRef.current.currentQuestionIndex) {
-          dispatchNow('GOTO_QUESTION', index);
+          actNow('GOTO_QUESTION', index);
         }
       },
-      nextQuestion: () => dispatchNow('NEXT_QUESTION'),
-      prevQuestion: () => dispatchNow('PREV_QUESTION'),
-      timerStart: () => dispatchNow('TIMER_START'),
-      timerStartFrom: (seconds) => dispatchNow('TIMER_START', seconds),
-      timerPause: () => dispatchNow('TIMER_PAUSE'),
-      timerReset: () => dispatchNow('TIMER_RESET'),
-      timerTick: () => dispatchNow('TIMER_TICK'),
-      setProjectorView: (payload) => dispatch({ type: 'SET_PROJECTOR_VIEW', payload }),
-      revealProjectorQuestion: () => dispatch({ type: 'REVEAL_PROJECTOR_QUESTION' }),
-      resetBuzzer: () => dispatch({ type: 'BUZZER_RESET' }),
+      nextQuestion: () => actNow('NEXT_QUESTION'),
+      prevQuestion: () => actNow('PREV_QUESTION'),
+      timerStart: () => actNow('TIMER_START'),
+      timerStartFrom: (seconds) => actNow('TIMER_START', seconds),
+      timerPause: () => actNow('TIMER_PAUSE'),
+      timerReset: () => actNow('TIMER_RESET'),
+      timerTick: () => dispatch({ type: 'TIMER_TICK', now: serverNow() }),
+      setProjectorView: (payload) => act({ type: 'SET_PROJECTOR_VIEW', payload }),
+      revealProjectorQuestion: () => act({ type: 'REVEAL_PROJECTOR_QUESTION' }),
+      resetBuzzer: () => act({ type: 'BUZZER_RESET' }),
       buzz: () => socketRef.current?.send({ type: 'BUZZ', epoch: quizRef.current?.buzzerEpoch }),
       submitTeamAnswer: (text) =>
         socketRef.current?.send({ type: 'ANSWER', epoch: quizRef.current?.buzzerEpoch, text }),
-      stepLive: (direction) => dispatchNow('LIVE_STEP', direction),
-      setupLive: (run, options) => dispatch({ type: 'LIVE_SETUP', payload: { run, options } }),
-      setLiveState: (run, patch) => dispatch({ type: 'LIVE_STATE', payload: { run, patch } }),
-      applyScore: (teamId, delta, label) => dispatchNow('SCORE_APPLY', { teamId, delta, label }),
-      passOn: (teamId) => dispatchNow('PASS_ON', teamId),
-      closePounce: () => dispatchNow('POUNCE_CLOSE'),
-      undoScore: () => dispatch({ type: 'SCORE_UNDO' }),
+      stepLive: (direction) => actNow('LIVE_STEP', direction),
+      setupLive: (run, options) => act({ type: 'LIVE_SETUP', payload: { run, options } }),
+      setLiveState: (run, patch) => act({ type: 'LIVE_STATE', payload: { run, patch } }),
+      applyScore: (teamId, delta, label) =>
+        actNow('SCORE_APPLY', { teamId, delta, label }, { eventId: uid('evt') }),
+      passOn: (teamId) => actNow('PASS_ON', teamId, { eventId: uid('evt') }),
+      closePounce: () => actNow('POUNCE_CLOSE'),
+      undoScore: () => act({ type: 'SCORE_UNDO' }),
+      /** On the big screen: hands a key to the desk. On the desk: says what they do. */
+      sendKey: (key) => socketRef.current?.tell({ type: 'KEY', key }),
+      onScreenKey: (listener) => {
+        keyListenerRef.current = listener;
+        return () => {
+          keyListenerRef.current = null;
+        };
+      },
     };
-  }, [dispatch, publisher, saver]);
+  }, [dispatch, publisher, saver, store, unsent]);
 
   const value = useMemo(
     () => ({

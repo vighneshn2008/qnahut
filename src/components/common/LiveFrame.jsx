@@ -27,6 +27,10 @@ export default function LiveFrame({ question, role, revealed = false, className 
   );
 }
 
+// The desk and the remote both run the question. The desk sets it up, and the remote only
+// if the desk hasn't by now, so that they don't get in each other's way.
+const DESK_SETS_UP_MS = 800;
+
 function useFrameView(quiz, revealed) {
   const { step, steps, state } = liveOf(quiz);
   const { teams, buzzer, timer } = quiz;
@@ -54,7 +58,7 @@ function useFrameView(quiz, revealed) {
 }
 
 function Frame({ question, role, theme, revealed, className }) {
-  const { quiz, ...actions } = useQuiz();
+  const { quiz, role: seat, ...actions } = useQuiz();
   const { run } = liveOf(quiz);
   const view = useFrameView(quiz, revealed);
   const frameRef = useRef(null);
@@ -62,10 +66,17 @@ function Frame({ question, role, theme, revealed, className }) {
   const [height, setHeight] = useState(180);
   const [srcDoc] = useState(() => buildFrameDocument({ question, theme, role, view }));
 
+  const waitRef = useRef(0);
+  useEffect(() => () => window.clearTimeout(waitRef.current), []);
+
   const handlersRef = useRef(null);
   handlersRef.current = {
     height: (value) => setHeight(Math.min(2000, Math.max(60, Math.ceil(Number(value) || 0)))),
-    setup: (options) => actions.setupLive(run, options),
+    setup: (options) => {
+      if (seat !== 'remote' || liveOf(quiz).ready) return actions.setupLive(run, options);
+      waitRef.current = window.setTimeout(() => actions.setupLive(run, options), DESK_SETS_UP_MS);
+      return undefined;
+    },
     state: (patch) => actions.setLiveState(run, patch),
     step: (direction) => actions.stepLive(direction < 0 ? -1 : 1),
     score: (teamId, points, label) =>
@@ -83,7 +94,10 @@ function Frame({ question, role, theme, revealed, className }) {
     function handleMessage({ source, data }) {
       if (source !== frameRef.current?.contentWindow || !data?.qnahut) return;
       if (data.qnahut === 'ready') setReady(true);
-      else if (role === 'host' && Object.hasOwn(handlersRef.current, data.qnahut)) {
+      else if (
+        (role === 'host' || data.qnahut === 'key') &&
+        Object.hasOwn(handlersRef.current, data.qnahut)
+      ) {
         handlersRef.current[data.qnahut](...(Array.isArray(data.args) ? data.args : []));
       }
     }

@@ -143,9 +143,11 @@
     setupFromMarkup();
     paint();
     window.parent.postMessage({ qnahut: 'ready' }, '*');
-    if (!isHost) return;
+    if (boot.preview) return;
 
-    new ResizeObserver(() => ask('height', document.body.offsetHeight)).observe(document.body);
+    if (isHost) {
+      new ResizeObserver(() => ask('height', document.body.offsetHeight)).observe(document.body);
+    }
     // Keys keep working for the desk, and the space bar only writes.
     document.addEventListener('click', (event) => event.target.closest('button')?.blur());
     ['keydown', 'keyup'].forEach((type) =>
@@ -159,7 +161,8 @@
         return;
       if (event.target.closest('input, textarea, select, button')) return;
       event.preventDefault();
-      ask('key', event.key);
+      // The desk's keys work on the big screen too.
+      window.parent.postMessage({ qnahut: 'key', args: [event.key] }, '*');
     });
   });
 })();

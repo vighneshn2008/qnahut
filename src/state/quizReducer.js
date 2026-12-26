@@ -80,9 +80,9 @@ function passOn(state, teamId, now) {
 }
 
 /** Adds a score, or a pass worth nothing, that Undo can take back whole. */
-function withEvent(before, after, { teamId, delta, label }) {
+function withEvent(before, after, { teamId, delta, label }, id = uid('evt')) {
   const event = {
-    id: uid('evt'),
+    id,
     teamId,
     delta,
     label,
@@ -343,14 +343,15 @@ export function quizReducer(state = initialQuizState, action) {
       const { teamId, delta, label } = action.payload;
       if (!Number.isFinite(delta) || !state.teams.some((team) => team.id === teamId)) return state;
       const next = label === 'wrong' ? passOn(state, teamId, action.now) : state;
-      return withEvent(state, next, action.payload);
+      return withEvent(state, next, action.payload, action.eventId);
     }
 
     // The team had no answer, so the question moves on and nobody loses points.
     case 'PASS_ON': {
       const teamId = action.payload;
       const next = passOn(state, teamId, action.now);
-      return next === state ? state : withEvent(state, next, { teamId, delta: 0, label: 'pass' });
+      if (next === state) return state;
+      return withEvent(state, next, { teamId, delta: 0, label: 'pass' }, action.eventId);
     }
 
     // Keeps the pounces, and gives everyone else the question with a full clock.

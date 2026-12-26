@@ -178,11 +178,15 @@ function createWindows({ origin }) {
       // The keyboard stays with the quiz master.
       if (display) desk?.focus();
     });
-    // A clicker or keyboard still runs the quiz when the big screen is in front.
-    bigScreen.webContents.on('before-input-event', (_event, input) => {
+    // A clicker or keyboard still runs the quiz when the big screen is in front, even
+    // while a web video in it has the focus.
+    bigScreen.webContents.on('before-input-event', (event, input) => {
       const key = DESK_KEYS[input.key.length === 1 ? input.key.toLowerCase() : input.key];
       const isPlain = !input.control && !input.alt && !input.meta && !input.isAutoRepeat;
-      if (key && input.type === 'keyDown' && isPlain) send('desk:key', key);
+      if (!key || input.type !== 'keyDown' || !isPlain) return;
+      // The page would hand it on as well.
+      event.preventDefault();
+      send('desk:key', key);
     });
     bigScreen.on('closed', () => {
       bigScreen = null;

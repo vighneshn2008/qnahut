@@ -175,7 +175,7 @@ export function createPublisher({ getKey, sendMedia, onAccepted, onConflict, onE
   async function flush() {
     if (busy || !pending) return;
     busy = true;
-    const { quiz, buzzer, allowMissing } = pending;
+    const { quiz, buzzer, allowMissing, mark } = pending;
     const { fresh } = pending;
     pending = null;
     let retryIn = 0;
@@ -196,7 +196,7 @@ export function createPublisher({ getKey, sendMedia, onAccepted, onConflict, onE
       });
       knownRevision = body.revision;
       attempts = 0;
-      onAccepted(quiz.id, body);
+      onAccepted(quiz.id, body, mark);
     } catch (error) {
       if (error.status === 409) {
         pending = null;
@@ -206,13 +206,13 @@ export function createPublisher({ getKey, sendMedia, onAccepted, onConflict, onE
         // The server was restarted and lost its pictures. Whatever this browser
         // doesn't have either can't hold up the quiz.
         await sendMedia(error.body.missing).catch(() => {});
-        pending = { ...(pending || { quiz, buzzer }), fresh };
+        pending = { ...(pending || { quiz, buzzer, mark }), fresh };
         pending.allowMissing = true;
       } else {
         // Network trouble is worth retrying; a refusal is not.
         const canRetry = !error.status || error.status >= 500;
         if (canRetry) {
-          pending = { ...(pending || { quiz, buzzer }), fresh };
+          pending = { ...(pending || { quiz, buzzer, mark }), fresh };
           retryIn = Math.min(4000, 400 * 2 ** attempts);
           attempts += 1;
         }
@@ -226,11 +226,14 @@ export function createPublisher({ getKey, sendMedia, onAccepted, onConflict, onE
   }
 
   return {
-    /** `fresh` replaces whatever the server still has from an earlier opening. */
-    publish(quiz, buzzer, { fresh = false } = {}) {
+    /**
+     * `fresh` replaces whatever the server still has from an earlier opening. `mark`
+     * comes back once the server has this quiz.
+     */
+    publish(quiz, buzzer, { fresh = false, mark = 0 } = {}) {
       // A different quiz starts its own revision history.
       if (pending?.quiz.id !== quiz.id && !busy) knownRevision = 0;
-      pending = { quiz, buzzer, fresh: fresh || pending?.fresh === true };
+      pending = { quiz, buzzer, mark, fresh: fresh || pending?.fresh === true };
       window.clearTimeout(retryTimer);
       flush();
     },
@@ -435,6 +438,10 @@ export function connectQuiz(
       const canSend = isReady && socket?.readyState === WebSocket.OPEN;
       unconfirmed = { input, at: Date.now(), sentOn: canSend ? socket : null };
       if (canSend) socket.send(JSON.stringify(input));
+    },
+    /** Sends something that only counts now, and is not worth repeating later. */
+    tell(input) {
+      if (isReady && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(input));
     },
     close: stop,
   };

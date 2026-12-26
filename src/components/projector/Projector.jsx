@@ -11,6 +11,7 @@ import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
+import { useDeskKeys } from '../../hooks/useHostShortcuts.js';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
 import { answersOf, currentPoints, liveOf } from '../../state/live.js';
@@ -72,6 +73,7 @@ const SET_FOR_VIEW = {
 export default function Projector() {
   const { quiz, ended } = useQuiz();
   useEffect(() => wakeSound(true), []);
+  useDeskKeys();
 
   if (quiz && !ended) return <Show quiz={quiz} />;
   return (

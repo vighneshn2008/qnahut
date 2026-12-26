@@ -267,6 +267,27 @@ test('another computer opens the big screen with a code', async () => {
   assert.equal((await call('POST', '/__qnahut-screen', { code: wrong })).status, 401);
 });
 
+test('keys pressed on the big screen reach the desk, and nothing else does', async () => {
+  const desk = await subscribe({ key: HOST_KEY });
+  const { screenKey } = await desk.next('STATE');
+  const screen = await subscribe({ key: screenKey });
+  const { body } = await join('1001');
+  const team = await subscribe({ key: body.teamKey, teamId: body.teamId });
+  await team.next('STATE');
+  const heard = [];
+  desk.socket.on('message', (raw) => {
+    const { type, key } = JSON.parse(raw.toString());
+    if (type === 'KEY') heard.push(key);
+  });
+  team.send({ type: 'KEY', key: 'p' });
+  team.send({ type: 'PING', id: 1 });
+  await team.next('PONG');
+  screen.send({ type: 'KEY', key: 'x' });
+  screen.send({ type: 'KEY', key: 'n' });
+  await desk.next('KEY');
+  assert.deepEqual(heard, ['n']);
+});
+
 test('pictures are sent once and asked for again after a restart', async () => {
   const upload = await fetch(`http://${base}/__qnahut-asset/`, {
     method: 'POST',

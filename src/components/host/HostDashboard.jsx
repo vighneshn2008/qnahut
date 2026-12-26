@@ -41,7 +41,7 @@ export default function HostDashboard() {
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  useHostShortcuts(isAuthenticated && !open);
+  useHostShortcuts(isAuthenticated, !open);
 
   useEffect(() => {
     if (role !== 'host') resumeHost();

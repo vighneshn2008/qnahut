@@ -5,7 +5,8 @@
  *  - host   (host key)   reads and writes the whole quiz: the desk.
  *  - remote (remote key) runs the show: next, timer, big screen and scores. It
  *                        can't edit the quiz, and never sees codes or keys.
- *  - screen (screen key) reads the quiz for the projector; cannot write.
+ *  - screen (screen key) reads the quiz for the projector; cannot write, but hands
+ *                        the desk's own few keys on to the desk.
  *  - team   (team key)   reads a trimmed view with no questions, answers, codes
  *                        or password, and may only buzz or submit an answer.
  *
@@ -45,6 +46,9 @@ const MAX_MISSED_BEATS = 2;
 /** How long a closed quiz keeps its teams and codes, in case it comes back. */
 const KEEP_ENDED_MS = 3 * 60_000;
 const EMPTY_ROOM_MS = 6 * 60 * 60_000;
+
+/** The letters of the desk, which work on the big screen as well. */
+const DESK_KEYS = ['t', 'n', 'p', 'b', 'l', 'pagedown', 'pageup'];
 
 const CLOSE_DENIED = 4003;
 const CLOSE_UNKNOWN_QUIZ = 4004;
@@ -598,6 +602,15 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
     eachClient(client.quizId, (other) => sync(room, other));
   }
 
+  /** Hands a key pressed on a big screen to the desk, and only to the newest of them. */
+  function screenKey(client, { key }) {
+    if (client.role !== 'screen' || !DESK_KEYS.includes(key)) return;
+    const desk = [...clients].findLast(
+      ({ role, quizId }) => role === 'host' && quizId === client.quizId,
+    );
+    if (desk) send(desk, { type: 'KEY', key });
+  }
+
   /** Serves the WebSocket channel on an existing HTTP server. */
   function attach(httpServer, { heartbeatMs = 10_000 } = {}) {
     if (!httpServer) return;
@@ -617,6 +630,7 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
           // Browsers can't see WebSocket pings, so they send their own.
           if (message.type === 'PING') send(client, { type: 'PONG', id: message.id });
           else if (message.type === 'SUBSCRIBE') subscribe(client, message);
+          else if (message.type === 'KEY') screenKey(client, message);
           else if (message.type === 'BUZZ' || message.type === 'ANSWER') teamInput(client, message);
         } catch {
           client.close(1003, 'Invalid message');

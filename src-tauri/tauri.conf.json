@@ -1,16 +1,30 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "QNAHUT Tauri trial",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.qnahut.tauri-trial",
-  "build": { "frontendDist": "page" },
-  "app": { "windows": [], "security": { "csp": null, "capabilities": [] } },
+  "build": {
+    "frontendDist": "page"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null,
+      "capabilities": []
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
     "icon": ["../build/icon.ico"],
     "externalBin": ["binaries/qnahut-server"],
-    "resources": { "stage/": "app/" },
-    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } }
+    "resources": {
+      "stage/": "app/"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
   }
 }

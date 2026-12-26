@@ -1,13 +1,25 @@
 [package]
 name = "qnahut-trial"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+rust-version = "1.80"
 
 [build-dependencies]
 tauri-build = "2"
 
 [dependencies]
-tauri = "2.8"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2.13"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+
+[target."cfg(windows)".dependencies]
+# The same one Tauri uses, to hear about a crashed page.
+webview2-com = "0.39"
 
 [profile.release]
 codegen-units = 1

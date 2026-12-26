@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desk",
+  "description": "Quiz files and closing, which only the desk may ask for.",
+  "windows": ["desk"],
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": [
+    "allow-files-pick-open",
+    "allow-files-pick-save",
+    "allow-files-read",
+    "allow-files-write",
+    "allow-files-modified",
+    "allow-files-show",
+    "allow-quiz-state",
+    "allow-close-now",
+    "allow-page-ready"
+  ]
+}

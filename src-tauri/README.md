@@ -1,10 +1,17 @@
-# Tauri trial
+# QNAHUT in Tauri
 
-A try-out of QNAHUT in a Tauri window instead of Electron, to compare the two. It is not a
-release, installs beside the real app as "QNAHUT Tauri trial" and uses port 3300.
+QNAHUT in a Tauri window instead of Electron. It is a trial, not a release: it installs beside
+the real app as "QNAHUT Tauri trial". Both use port 3000, so only one can be open at a time.
 
-The screens and the room server are the ones of the real app. The server runs in a Node.js
-that is packed with it, started and stopped by `src/main.rs`.
+The pages and the room server are the ones of the real app. The server runs in a Node.js that
+is packed with it.
 
-Not in it yet: quiz files, the letters on the big screen when a video has the focus, keeping
-the computer awake, updates and the Mac.
+| File             | What it does                                                        |
+| ---------------- | ------------------------------------------------------------------- |
+| `src/server.rs`  | Starts the room server, and starts it again if it ever stops        |
+| `src/windows.rs` | The desk, the big screen on the projector, closing, staying awake   |
+| `src/files.rs`   | Opening and saving quiz files                                       |
+| `src/carry.rs`   | Brings over the quizzes of the Electron version, on the first start |
+| `src/bridge.js`  | Gives the pages the same objects as `electron/preload.cjs`          |
+
+Not in it yet: updates, opening a `.qnahut` file with a double click, and the Mac.

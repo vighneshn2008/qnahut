@@ -1,9 +1,33 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <title>QNAHUT Tauri trial</title>
-  <body style="margin: 0; display: grid; place-content: center; height: 100vh; background: #080b33; color: #fff; font: 20px system-ui; text-align: center">
+  <head>
+    <meta charset="utf-8" />
+    <title>QNAHUT</title>
+    <style>
+      body {
+        display: grid;
+        place-content: center;
+        height: 100vh;
+        margin: 0;
+        padding: 0 10vw;
+        color: #fff;
+        background: #080b33;
+        font: 20px/1.5 system-ui;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
     <h1>QNAHUT could not start</h1>
-    <p>Another copy may be open already. Close it and try again.</p>
+    <p id="why">Close it and open it again.</p>
+    <script>
+      window.explain = ({ problem, port }) => {
+        document.getElementById('why').textContent =
+          {
+            EADDRINUSE: `Port ${port} is already in use. Close the other copy of QNAHUT and open this one again.`,
+            EACCES: `Your computer or antivirus blocked port ${port}. Allow QNAHUT there and open it again.`,
+          }[problem] || problem;
+      };
+    </script>
   </body>
 </html>

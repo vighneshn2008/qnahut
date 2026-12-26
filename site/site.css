@@ -12,7 +12,8 @@ html {
   text-decoration: none;
 }
 
-.site a.btn-primary {
+.site a.btn-primary,
+.site a.site-bar-join {
   color: var(--color-bg-void);
 }
 
@@ -61,8 +62,14 @@ html {
   text-underline-offset: 7px;
 }
 
-.site-bar button {
+.site-bar button,
+.site-bar-join {
+  display: grid;
   flex: none;
+  align-content: center;
+  grid-auto-flow: column;
+  text-decoration: none;
+  white-space: pre;
   min-height: 44px;
   padding: 0 20px;
   border: 0;
@@ -196,188 +203,110 @@ html {
   opacity: 0;
 }
 
-/* ---- Play a round: the page is transparent here, and the 3D stage shows behind it ---- */
-.site-play {
-  position: relative;
-  height: 150vh;
-  height: 150svh;
-  /* Its own window onto the stage reaches up under the bar. */
-  scroll-margin-top: -64px;
+/* Below the big buttons: the six screens, with a gold light running round the edge. */
+@property --round {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
 
-/* The stage comes out of the dark, and goes back into it. */
-.site-play::before,
-.site-play::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: 26vh;
-  background: linear-gradient(var(--color-bg-void), transparent);
-  pointer-events: none;
-}
-
-.site-play::after {
-  inset: auto 0 0;
-  background: linear-gradient(transparent, var(--color-bg-void));
-}
-
-.play-view {
-  position: sticky;
-  top: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-  gap: 0 clamp(90px, 10vw, 170px);
-  height: 100vh;
-  height: 100svh;
-  padding: 0 4vw 4vh;
-  overflow: clip;
-}
-
-/* As wide as the cap of the giant buzzer. */
-.play-buzzer.buzzer {
-  --size: min(64vw, 30vh);
-  margin: 0;
-}
-
-/* The stage has a buzzer of its own under this one, which only has to be there. */
-.landing:not(.no-3d) .play-buzzer {
-  background: none;
-  box-shadow: none;
-}
-
-.landing:not(.no-3d) .play-buzzer::after {
-  display: none;
-}
-
-.landing:not(.no-3d) .play-buzzer .buzzer-cap {
-  opacity: 0;
-}
-
-.landing:not(.no-3d) .play-told {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.play-you {
-  text-align: right;
-}
-
-.play-status {
-  color: var(--color-text-primary);
-  font-size: clamp(17px, 1.5vw, 22px);
-  font-weight: 650;
-  text-wrap: balance;
-  animation: play-pop 0.4s var(--spring);
-}
-
-.play-score {
-  color: var(--color-text-primary);
-  font-family: var(--brand);
-  font-size: clamp(24px, 2.6vw, 40px);
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.play-score b {
-  display: inline-block;
-  margin-left: 0.2em;
-  color: var(--color-accent-primary);
-  animation: play-pop 0.5s var(--spring);
-}
-
-.play-controls {
+.site-try-link {
+  --gold: var(--color-accent-primary);
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 18px;
+  margin-inline: auto;
+  padding: 7px 20px 7px 7px;
+  border: 3px solid transparent;
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--color-bg-raised), var(--color-bg-raised)) padding-box,
+    conic-gradient(
+        from var(--round),
+        color-mix(in srgb, var(--gold) 45%, transparent) 0 55%,
+        var(--gold) 80%,
+        #fff 92%,
+        color-mix(in srgb, var(--gold) 45%, transparent)
+      )
+      border-box;
+  box-shadow: 0 0 34px color-mix(in srgb, var(--gold) 38%, transparent);
+  color: var(--color-text-primary);
+  text-align: left;
+  text-decoration: none;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+  animation: site-try-round 3.2s linear infinite;
 }
 
-.play-controls .btn {
-  animation: play-pop 0.4s var(--spring);
+.site-try-link img {
+  width: 124px;
+  height: auto;
+  border-radius: 11px;
 }
 
-@keyframes play-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.7);
+.site-try-link strong,
+.site-try-link small {
+  display: block;
+}
+
+.site-try-link strong {
+  font-family: var(--brand);
+  font-size: 23px;
+  line-height: 1.15;
+}
+
+.site-try-link small {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.site-try-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--color-bg-void);
+}
+
+.site-try-link:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 52px color-mix(in srgb, var(--gold) 62%, transparent);
+}
+
+@keyframes site-try-round {
+  to {
+    --round: 360deg;
   }
 }
 
-/* Without 3D the page shows the round itself. */
-.no-3d .site-play {
+/* ---- Try it: a picture of the six screens that opens them ---- */
+.site-try-open {
+  position: relative;
+  display: block;
+  max-width: 1320px;
+  margin: clamp(28px, 3vw, 44px) auto 0;
+}
+
+.site-try-open img {
+  display: block;
+  width: 100%;
   height: auto;
+  border-radius: 18px;
 }
 
-.no-3d .play-view {
-  position: static;
-  height: auto;
-  min-height: 100vh;
-  row-gap: 30px;
-  padding-block: 90px 60px;
+.site-try-open .btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
-.no-3d .play-told {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 20px;
-  max-width: 1100px;
-  margin-inline: auto;
-  text-align: center;
-}
-
-.play-board {
-  display: grid;
-  align-content: center;
-  gap: 14px;
-  min-height: 250px;
-  padding: 30px;
-  border: 10px solid var(--color-accent-primary);
-  border-radius: 24px;
-  background: radial-gradient(circle at 50% 20%, var(--color-bg-raised), var(--color-bg-void));
-}
-
-.play-question,
-.play-answer {
-  font-family: var(--brand);
-  font-size: clamp(26px, 3.6vw, 52px);
-  font-weight: 800;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-.play-answer {
-  color: var(--color-accent-primary);
-}
-
-.play-teams {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.play-teams li {
-  display: grid;
-  padding: 12px 6px;
-  border-radius: 14px;
-  background: var(--color-bg-raised);
-  font-weight: 650;
-}
-
-.play-teams li.is-first {
-  background: var(--color-accent-secondary);
-  color: #fff;
-}
-
-.play-teams strong {
-  font-family: var(--brand);
-  font-size: 24px;
+.site-try-open:hover .btn {
+  transform: translate(-50%, -50%) scale(1.05);
 }
 
 /* ---- Pictures of the app ---- */
@@ -788,38 +717,6 @@ html {
   );
 }
 
-.site-scanner {
-  margin-top: 18px;
-  overflow: hidden;
-  aspect-ratio: 1;
-  max-height: 52vh;
-  margin-inline: auto;
-  border: 6px solid var(--color-accent-primary);
-  border-radius: 22px;
-  background: #000;
-}
-
-.site-scanner video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.ask .site-scanner-note {
-  min-height: 1.5em;
-}
-
-.site-join {
-  display: grid;
-  gap: 8px;
-  margin-top: 20px;
-}
-
-.site-join .label:not(:first-child) {
-  margin-top: 8px;
-}
-
 @media (max-width: 1100px) {
   .site-bar .sound-button span {
     display: none;
@@ -833,33 +730,6 @@ html {
 
   .site-bar {
     gap: 10px;
-  }
-
-  .play-view {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto minmax(128px, auto);
-    justify-items: center;
-    gap: 0;
-    padding: 0 20px 3vh;
-  }
-
-  .play-you {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: center;
-    gap: 2px 18px;
-    margin-bottom: 1.5vh;
-    text-align: center;
-  }
-
-  .play-controls {
-    align-self: end;
-    justify-content: center;
-  }
-
-  .play-teams {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .site-slides,
@@ -908,20 +778,43 @@ html {
   .shot img,
   .shot img.is-new,
   .step-button > span,
-  .play-status,
-  .play-score b,
-  .play-controls .btn {
+  .site-try-link {
     animation: none;
   }
 }
 
-@media (max-width: 380px) {
-  .site-bar button:last-child span {
+@media (max-width: 420px) {
+  .site-bar-join span {
     display: none;
   }
 }
 
 @media (max-width: 520px) {
+  .site-try-link {
+    gap: 12px;
+    width: 100%;
+    padding-right: 12px;
+  }
+
+  .site-try-link img {
+    width: 76px;
+  }
+
+  .site-try-link strong {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .site-try-link small {
+    font-size: 15px;
+  }
+
+  .site-try-go {
+    width: 38px;
+    height: 38px;
+    margin-left: auto;
+  }
+
   /* Star and Join share a row, so the logo screen fits a phone. */
   .site-wide {
     display: none;

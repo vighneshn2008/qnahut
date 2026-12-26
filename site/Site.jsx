@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Smartphone, Star } from 'lucide-react';
+import { Play, Smartphone, Star } from 'lucide-react';
 import logo from '../public/logo.png';
-import Button from '../src/components/common/Button.jsx';
 import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import SoundButton from '../src/components/common/SoundButton.jsx';
 import Story from '../src/components/landing/Story.jsx';
@@ -14,11 +13,11 @@ import Downloads from './Downloads.jsx';
 import Film from './Film.jsx';
 import FromSlides from './FromSlides.jsx';
 import HardwareBuzzer from './HardwareBuzzer.jsx';
-import JoinDialog from './JoinDialog.jsx';
 import OwnQuestion from './OwnQuestion.jsx';
 import OwnTheme, { OWN_THEME } from './OwnTheme.jsx';
-import PlayRound from './PlayRound.jsx';
 import Shot from './Shot.jsx';
+import TryIt from './TryIt.jsx';
+import screens from './try/six-screens.webp';
 
 const REPO = 'https://github.com/vighneshn2008/qnahut';
 
@@ -110,12 +109,9 @@ export default function Site() {
   // There are pictures of every ready-made theme; a visitor's own keeps the last of them.
   const [pictures, setPictures] = useState(DEFAULT_THEME.name);
   const [font, setFont] = useState(FONT_SETS[0]);
-  const [joining, setJoining] = useState(false);
   // Someone on a phone is here to join. Someone at a computer is here to host.
   const [joinFirst] = useState(isPhone);
   const [isPastTour, setPastTour] = useState(false);
-  // The 3D stage behind the page, once it is up. Null on a device that can't show it.
-  const [studio, setStudio] = useState(null);
   // Null until the visitor turns the sound on or off, or presses a buzzer.
   const [sound, setSound] = useState(null);
   const bodyRef = useRef(null);
@@ -165,16 +161,9 @@ export default function Site() {
 
   const download = <Downloads key="download" quiet={joinFirst} />;
   const join = (
-    <Button
-      key="join"
-      className="btn-big"
-      variant={joinFirst ? 'primary' : undefined}
-      icon={Smartphone}
-      iconSize={20}
-      onClick={() => setJoining(true)}
-    >
-      Join with a code
-    </Button>
+    <a key="join" className={`btn btn-big ${joinFirst ? 'btn-primary' : ''}`} href="./join.html">
+      <Smartphone size={20} aria-hidden="true" /> Join with a code
+    </a>
   );
   const star = (
     <a key="star" className="btn btn-big" href={REPO}>
@@ -184,7 +173,19 @@ export default function Site() {
       </span>
     </a>
   );
-  const actions = joinFirst ? [join, download, star] : [download, star, join];
+  const tryIt = (
+    <a key="try" className="site-try-link" href="./try.html">
+      <img src={screens} alt="" width={1600} height={900} />
+      <span>
+        <strong>Try it on the web</strong>
+        <small>without downloading anything</small>
+      </span>
+      <span className="site-try-go">
+        <Play size={22} fill="currentColor" aria-hidden="true" />
+      </span>
+    </a>
+  );
+  const actions = [...(joinFirst ? [join, download, star] : [download, star, join]), tryIt];
 
   return (
     <div className="app-root site" id="top" style={cssVars} data-motion={theme.effects.motion}>
@@ -194,15 +195,15 @@ export default function Site() {
           <span>QNAHUT</span>
         </a>
         <nav aria-label="On this page">
-          <a href="#play">Play a round</a>
+          <a href="./try.html">Try it</a>
           <a href="#show">The show</a>
           <a href="#start">Get started</a>
           <a href="#customize">Customize</a>
         </nav>
         <SoundButton isOn={sound === true} onChange={changeSound} isWordy />
-        <button type="button" aria-label="Join with a code" onClick={() => setJoining(true)}>
+        <a className="site-bar-join" href="./join.html" aria-label="Join with a code">
           Join<span> with a code</span>
-        </button>
+        </a>
       </header>
 
       <Story
@@ -212,14 +213,13 @@ export default function Site() {
         setTheme={changeTheme}
         actions={actions}
         logo={logo}
-        onStudio={setStudio}
         isLoud={sound === true}
         Picture={Shot}
         pictures={pictures}
       >
         <div className="site-body" ref={bodyRef}>
           <Film />
-          <PlayRound studio={studio} onPress={handlePress} />
+          <TryIt />
           <Show pictures={pictures} />
           <Steps />
           <FromSlides />
@@ -232,7 +232,6 @@ export default function Site() {
           <Finale>{actions}</Finale>
         </div>
       </Story>
-      {joining && <JoinDialog onClose={() => setJoining(false)} />}
     </div>
   );
 }

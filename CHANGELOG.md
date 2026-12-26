@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The website has a page to try QNAHUT on: the big screen, three team phones, the desk and
+  the remote, all playing the same quiz.
+- The website has a page to join from, which asks for the address of the quiz.
+
 ## [2.2.2] - 2026-12-25
 
 ### Added

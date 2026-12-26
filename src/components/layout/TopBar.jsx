@@ -46,7 +46,7 @@ export default function TopBar() {
         onDoubleClick={handleTitleDoubleClick}
       >
         <button onClick={handleLogoClick} className="topbar-brand">
-          <img src="/logo.png" alt="" />
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
           <span>QNAHUT</span>
         </button>
 

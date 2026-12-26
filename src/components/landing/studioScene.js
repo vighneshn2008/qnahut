@@ -7,7 +7,6 @@ import { clamp01, rise, smooth } from '../stage/shapes.js';
 import { FONT } from '../stage/type.js';
 import { createHall } from './hall.js';
 import { createMess } from './mess.js';
-import { createPlayDesk } from './playDesk.js';
 import { createQuizShow, STAGE } from './quizShow.js';
 import { createShowName } from './showName.js';
 import {
@@ -84,6 +83,8 @@ const STORY_STOPS = [
 ];
 // The end of the website, where the whole cast takes a bow.
 const FINALE = { eye: [0, 2.6, 21.2], look: [0, 3.0, 0], shift: 0 };
+// How long becoming the quiz master takes, in seconds.
+const MASTER_FOR = 4.2;
 const MODES = ['round', 'buzzer', 'board', 'master', 'scores', 'round'];
 
 const mixArray = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
@@ -148,7 +149,7 @@ const rowsOf = (count, across) =>
  * 'land', 'tape', 'strain' and 'snap' in the mess before the show, 'lamp', 'letter' and
  * 'bang' as it opens ('hello' on the home page, or just 'open' without a show), then 'type',
  * 'design', 'slide', 'theme', 'rise', 'join', 'buzz', 'correct' and 'win', and 'zap' where
- * somebody touches the stage. The round that a visitor plays is told by its page.
+ * somebody touches the stage.
  */
 export function createStudio(
   canvas,
@@ -165,7 +166,6 @@ export function createStudio(
   const name = createShowName(arena);
   const crowd = createCrowd(arena, rowsOf(2, 21));
   const hall = createHall(arena);
-  const desk = createPlayDesk(arena);
   let disposed = false;
 
   /* ---- State ---- */
@@ -185,13 +185,10 @@ export function createStudio(
   let opening = Infinity;
   let plan = OPENING;
   let isHome = false;
-  // Which part of the website is on: its 'story', the round to 'play' or the 'finale'.
+  // Which part of the website is on: its 'story', the 'finale', or the way from a seat in
+  // the hall to the quiz 'master', whose eyes it then looks through.
   let act = 'story';
-  // The round that the visitor plays along with, as the page tells it, and where on the
-  // window its button is, in pixels.
-  let round = null;
-  const spot = { x: 0, y: 0, width: 100 };
-  const lean = { x: 0, near: 0 };
+  let actAt = 0;
   // Where the page is: two steps for every stop, one at rest and one on the way.
   const scroll = { target: 0, now: 0 };
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -349,8 +346,6 @@ export function createStudio(
     show.recolor(choices);
     crowd.recolor();
     hall.recolor();
-    desk.recolor();
-    asleep.copy(palette.raised).lerp(palette.text, 0.16);
     requestStill();
   }
 
@@ -431,81 +426,24 @@ export function createStudio(
     show.setPart(time < 20.4 ? 'question' : time < 23.1 ? 'buzz' : 'correct');
   }
 
-  /* ---- The round that a visitor plays along with ---- */
-
-  const point = new THREE.Vector3();
-  const { buzzer } = desk;
-  // The colour of a buzzer that nobody may press.
-  const asleep = new THREE.Color();
-
-  /** What the stage does when the round moves on. */
-  function answerRound({ step, press, scores }) {
-    const seat = show.seats[press?.team];
-    if (step === 'ready') floor.wave(0, 0, palette.primary, { power: 0.6, speed: 9, life: 1.6 });
-    if (step === 'first') {
-      arena.strike(seat ? seat.buzzer : buzzer.topOf(point));
-      if (!seat) {
-        buzzer.hit();
-        floor.wave(0, 5, palette.secondary, { power: 0.9, speed: 11, life: 1.7 });
-      }
-    }
-    if (step === 'cheer' || (step === 'answer' && seat && press.isRight)) {
-      const { x, z } = seat ? seat.spot : { x: 0, z: 1.6 };
-      joyUntil = clock + 3;
-      arena.burst.flash(x, 2.6, z - 1.8, palette.success, seat ? 13 : 30);
-      floor.wave(x, z, palette.success, { power: 0.8, speed: 9, life: 1.8 });
-      for (const side of [-1, 1])
-        arena.confetti.burst(side * 6.1, 1.1, 2.2, {
-          power: 0.95,
-          part: seat ? 0.12 : 0.34,
-          lean: side * -0.04,
-        });
-      if (!seat) {
-        fires({ out: 6.5, z: -1.9, tall: 5.6, seconds: 1.4 });
-        fountains();
-      }
-    }
-    if (step === 'done') {
-      const isWon = scores.you > 0 && scores.you >= Math.max(...scores.teams);
-      if (isWon) explode();
-      else if (Math.max(...scores.teams) > 0) {
-        joyUntil = clock + 3;
-        rockets(3, 0.4);
-        fountains();
-      }
-    }
-  }
-
-  /** The buzzer on the visitor's desk: what it says, how it is lit and the time left. */
-  function dressBuzzer(delta) {
-    const { step = 'idle', press, seconds = 5 } = round || {};
-    const isYou = press?.team === -1;
-    const left = step === 'open' ? clamp01(1 - (clock - round.at) / seconds) : 1;
-    let look = { color: asleep, lit: 0.05, text: 'WAIT', ring: asleep };
-    if (step === 'idle') look = { color: palette.secondary, lit: 0.5, text: 'START' };
-    else if (step === 'open') look = { color: palette.secondary, lit: 0.75, text: 'BUZZ', left };
-    else if (step === 'done') look = { color: palette.secondary, lit: 0.5, text: 'AGAIN' };
-    else if (isYou)
-      look = { color: palette.success, lit: 0.9, text: 'FIRST!', ring: palette.success };
-    buzzer.set(look);
-    buzzer.update(delta);
-    desk.light(look.ring || palette.primary, step === 'open' || isYou ? 0.5 : 0.28);
-  }
-
-  /** From the visitor's desk. Leans towards the team that has the floor. */
-  function playPose(delta) {
-    const { step = 'idle', press } = round || {};
-    const seat = show.seats[press?.team];
-    const isClose = ['first', 'answer', 'cheer'].includes(step);
-    const ease = still ? 1 : 1 - Math.exp(-delta * 2.6);
-    lean.x += ((isClose && seat ? seat.spot.x : 0) - lean.x) * ease;
-    lean.near += ((isClose ? 1 : step === 'idle' ? 0 : 0.4) - lean.near) * ease;
-    const drift = still ? 0 : Math.sin(clock * 0.23) * 0.5;
+  /** From the front of the hall up to the quiz master, and round into the same view. */
+  function masterPose() {
+    const { x, y, z } = show.eyes;
+    const time = still ? MASTER_FOR : clock - actAt;
+    const near = rise(time, 0, MASTER_FOR * 0.62);
+    const turn = Math.PI * rise(time, MASTER_FOR * 0.42, MASTER_FOR);
+    const back = 13 * (1 - near);
+    const eye = [x * near, y + 0.35 * (1 - near), z + back + 0.25];
+    const calm = still ? 0 : Math.sin(clock * 0.5) * 0.05;
     return {
-      eye: [drift + lean.x * 0.35, 3.3, 16 - lean.near * 1.3],
-      look: [lean.x * 0.42, 3, -1],
-      lift: camera.aspect < 1.15 ? 0.2 : 0.065,
+      eye,
+      look: [
+        eye[0] + Math.sin(turn + calm) * 4,
+        eye[1] - 0.12 * near,
+        eye[2] - Math.cos(turn + calm) * 4,
+      ],
       close: 1,
+      near: near,
     };
   }
 
@@ -653,7 +591,7 @@ export function createStudio(
     const celebrating = show.celebrating();
     const focus = show.focus();
     const isOver = opening === Infinity;
-    const place = act === 'play' ? 1.5 : placeNow();
+    const place = act === 'master' ? 1.5 : placeNow();
     const title = isTitle();
     let want = { dim: 0.12, key: 1, rimA: 1, rimB: 1 };
     let beam = { rest: 0.34 };
@@ -674,23 +612,6 @@ export function createStudio(
         glow = { x, y: y + 0.4, z: z + 1.4, power: 14, color: palette.primary };
       }
       speed = 16;
-    } else if (act === 'play') {
-      const { step = 'idle', press } = round || {};
-      const seat = show.seats[press?.team];
-      const isGood = step === 'cheer' || (step === 'answer' && press.isRight);
-      const at = seat ? seat.spot : desk.group.position;
-      want.dim = { idle: 0.12, ready: 0.55, open: 0.3, first: 0.66, done: 0.05 }[step] ?? 0.2;
-      if (step === 'first' || (isGood && seat))
-        beam = { target: { x: at.x, y: seat ? 1.9 : at.y, z: at.z }, power: 0.7, strength: 150 };
-      else beam = { rest: step === 'ready' ? 0.7 : 0.42 };
-      if (seat && (step === 'first' || isGood))
-        glow = {
-          x: at.x,
-          y: 2.7,
-          z: at.z + 1.9,
-          power: 7,
-          color: isGood ? palette.success : palette.primary,
-        };
     } else if (title) {
       want.dim = 0.05;
       beam = { rest: 0.5, spread: 1.9 };
@@ -884,20 +805,19 @@ export function createStudio(
       }
       if (intro.time >= INTRO_SECONDS) finishIntro();
     }
-    if (story && act !== 'play') playStory(delta);
+    if (story) playStory(delta);
     playOpening(delta);
     const time = intro ? intro.time : INTRO_SECONDS;
 
     let pose = null;
     if (act === 'finale') pose = { ...FINALE, close: 0, lift: camera.aspect < 1.15 ? 0.13 : 0.2 };
-    if (act === 'play') pose = playPose(delta);
+    if (act === 'master') pose = masterPose();
     pose = pose || cameraFor();
     placeCamera(intro ? introPose(time, pose) : pose);
 
-    if (act === 'play') {
-      desk.place(camera, size, spot);
-      dressBuzzer(delta);
-    }
+    // Nobody sees the head they look out of.
+    const isHim = act === 'master' && camera.position.z < show.eyes.z + 1.25;
+    if (show.hideMaster(isHim) && isHim && !still) arena.fadeIn(0.5);
 
     if (!story) show.setMode(MODES[Math.round(placeNow())]);
     const title = isTitle() && opening === Infinity;
@@ -906,7 +826,7 @@ export function createStudio(
     // From the stage the letters fly up over the board.
     let flight = 1;
     if (intro) flight = rise(time, -1.6, 0.3);
-    else if (act !== 'story') flight = act === 'play' ? 1 : 0;
+    else if (act !== 'story') flight = act === 'master' ? 1 : 0;
     else if (story) flight = rise(placeNow(), 0.05, 0.85);
     // In a close-up of the board the name waits out of sight above it.
     let near = 0;
@@ -914,7 +834,7 @@ export function createStudio(
       near =
         rise(time, 0.8, 2) * (1 - rise(time, 7.3, 8.8)) +
         rise(time, 15.4, 17) * (1 - rise(time, 21.4, 22.8));
-    else if (act !== 'story') near = act === 'play' ? 1 : 0;
+    else if (act !== 'story') near = act === 'master' ? 1 : 0;
     else if (story) near = clamp01(1.8 - Math.abs(placeNow() - 1.5) * 1.6);
     name.move(flight, clock, smooth(near) * 2.4);
     if (title && clock - glintAt > 7) glintAt = clock;
@@ -926,8 +846,7 @@ export function createStudio(
     const inHall = camera.position.z < 5.5;
     // From behind, the board would only be a black bar across the hall.
     show.screen.group.visible = camera.position.z > -2.3;
-    // The visitor sits where the audience would be.
-    crowd.hall.visible = (isWide || inHall) && act !== 'play';
+    crowd.hall.visible = isWide || inHall;
     if (crowd.hall.visible) crowd.move(clock, mood.joy, arena.lightning.level());
     hall.update(clock, mood.joy, inHall, canvas.height);
   }
@@ -1140,40 +1059,25 @@ export function createStudio(
       return true;
     },
     /**
-     * Which part of the website is on the stage: its 'story', the round to 'play', or the
-     * 'finale', with the whole cast back for a bow.
+     * Which part of the website is on the stage: its 'story'; the 'finale', with the whole
+     * cast back for a bow; or 'master', where the visitor becomes the quiz master.
      */
     setAct(next) {
       if (next === act) return;
       act = next;
+      actAt = clock;
       arena.clear();
       cues.length = 0;
       joyUntil = -9;
       scroll.now = scroll.target;
-      desk.group.visible = act === 'play';
-      show.setLive(act === 'play' ? round : null);
       requestStill();
       if (still || act === 'story') return;
       arena.fadeIn(0.5);
       if (act === 'finale') cue(0.45, bang);
-    },
-    /** What the page says about the visitor's round. See `setLive` in quizShow.js. */
-    setRound(next) {
-      const isNew = next.step !== round?.step;
-      const isFirst = !round;
-      round = { ...next, at: isNew ? clock : round.at };
-      if (act !== 'play') return;
-      show.setLive(round);
-      if (isNew && !isFirst && !still) answerRound(round);
-      requestStill();
-    },
-    /** Where on the window the visitor's button is: its middle and its width, in pixels. */
-    setSpot(x, y, width) {
-      Object.assign(spot, { x, y, width });
-    },
-    /** The visitor's finger goes down on the buzzer, or lets go of it. */
-    pressBuzzer(isDown) {
-      buzzer.press(isDown ? 1 : 0);
+      if (act === 'master') {
+        show.cheer();
+        cue(MASTER_FOR * 0.8, () => (joyUntil = Infinity));
+      }
     },
     /** True if there is something to press at this point of the page. */
     canPress: (clientX, clientY) => Boolean(targetAt(clientX, clientY)),

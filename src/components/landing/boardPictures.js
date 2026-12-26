@@ -231,20 +231,6 @@ export function createPictures({ palette, css }) {
     chip(ctx, `${name} buzzed${after}`, 104, { color: css('secondary'), ink: '#ffffff' });
   }
 
-  /** Before the round that a visitor plays along with. */
-  function invite(ctx) {
-    ground(ctx, mix('raised', 'primary', 0.2));
-    write(ctx, 'Go on, press it', MIDDLE, 236, { size: 128, weight: 850 });
-    write(ctx, 'Three questions. Buzz first,', MIDDLE, 402, { size: 54, color: css('primary') });
-    write(ctx, 'then say your answer out loud.', MIDDLE, 474, { size: 54, color: css('primary') });
-  }
-
-  function number(ctx, count) {
-    ground(ctx, mix('raised', 'primary', 0.2));
-    write(ctx, 'Question', MIDDLE, 150, { size: 84, weight: 800 });
-    write(ctx, String(count), MIDDLE, 392, { size: 330, weight: 850, color: css('primary') });
-  }
-
   /** An answer that nobody has points for, or not yet. */
   function answer(ctx, round, note) {
     ground(ctx);
@@ -500,8 +486,6 @@ export function createPictures({ palette, css }) {
         joining,
         question,
         buzzed,
-        invite,
-        number,
         answer,
         correct,
         winner,

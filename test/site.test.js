@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinLink, scannedLink } from '../site/joinLink.js';
+import { joinLink, scannedLink } from '../site/join/joinLink.js';
 import { GUIDES, guideLink, renderGuide, slug } from '../site/markdown.js';
+import { cardLink, readCard } from '../src/utils/joinPage.js';
 import { readingProblems } from '../src/utils/colour.js';
 import { mergeTheme } from '../src/utils/theme.js';
 
@@ -26,6 +27,18 @@ test('the scanner follows codes of a quiz on the same network and nothing else',
     'hello',
   ]) {
     assert.equal(scannedLink(wrong), null, wrong);
+  }
+});
+
+test('a table card tells the join page its team, and nothing else does', () => {
+  const team = { name: 'Café & Co #1', code: '10 01', email: 'x@example.com', score: 5 };
+  const link = cardLink(team);
+  assert.deepEqual(readCard(link), { team: 'Café & Co #1', code: '10 01' });
+  // Browsers never send what comes after '#'.
+  assert.equal(new URL(link).search, '');
+  assert.ok(!link.includes('example.com'));
+  for (const wrong of ['hello', 'https://example.com/#code=1', 'https://example.com/join.html']) {
+    assert.equal(readCard(wrong), null, wrong);
   }
 });
 

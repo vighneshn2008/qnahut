@@ -47,7 +47,6 @@ export default function Story({
   setFont,
   logo,
   actions,
-  onStudio,
   isLoud,
   Picture,
   pictures,
@@ -56,8 +55,6 @@ export default function Story({
   const pageRef = useRef(null);
   const openingRef = useRef(null);
   const studioRef = useRef(null);
-  const tellRef = useRef(onStudio);
-  tellRef.current = onStudio;
   const [has3d, setHas3d] = useState(true);
   // Without 3D the taped-together mess is a flat picture.
   const [isFlat, setFlat] = useState(false);
@@ -88,7 +85,6 @@ export default function Story({
 
   const handleStudio = useCallback((studio) => {
     studioRef.current = studio;
-    tellRef.current?.(studio);
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isAtTop = window.scrollY < window.innerHeight * 0.3 && !window.location.hash;
     if (!studio) setHas3d(false);
@@ -153,11 +149,6 @@ export default function Story({
         return top < height && bottom > 0;
       });
       studio.setAct(act ? act.dataset.act : 'story');
-      const button = act?.querySelector('[data-buzzer]')?.getBoundingClientRect();
-      if (button) {
-        const { left, top, width } = button;
-        studio.setSpot(left + width / 2, top + button.height / 2, width);
-      }
       // No need to draw the studio while the page covers it.
       if (sections.at(-1).bottom < 0 && !act) studio.stop();
       else studio.start();

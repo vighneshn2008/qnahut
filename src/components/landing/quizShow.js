@@ -180,9 +180,6 @@ export function createQuizShow(arena, { still = false } = {}) {
   // When everybody was last asked to cheer, by the clock.
   let cheerAt = -99;
   let clock = 0;
-  // The round a visitor plays along with (see `setLive`), or null, and when its step began.
-  let live = null;
-  let liveAt = 0;
 
   const isOpening = () => story.round === 0 && story.winner === FIRST_WINNER;
   const winnerOf = () => seats[story.winner];
@@ -269,30 +266,6 @@ export function createQuizShow(arena, { still = false } = {}) {
     else show(key, 'winner', winner.name, `${winner.score} points`);
   }
 
-  /** The board while a visitor plays along. */
-  function showLive() {
-    const { step, number, round, press, scores, seconds } = live;
-    const by = press?.team >= 0 ? seats[press.team].name : 'You';
-    const key = `live${step}${number}`;
-    if (step === 'idle') show(key, 'invite');
-    else if (step === 'ready') show(key, 'number', number);
-    else if (step === 'open') show(key, 'question', round, number);
-    else if (step === 'first') show(key, 'buzzed', round, by, number, press.seconds);
-    else if (step === 'answer') {
-      let note = 'Did you have it?';
-      if (press.team >= 0) note = press.isRight ? `10 points to ${by}` : `${by} got it wrong`;
-      show(key, press.team >= 0 && press.isRight ? 'correct' : 'answer', round, note);
-    } else if (step === 'cheer') show(key, 'correct', round, '10 points to you');
-    else {
-      const best = Math.max(scores.you, ...scores.teams);
-      const top = names.filter((_, i) => scores.teams[i] === best);
-      if (scores.you === best) top.unshift('You');
-      if (!best) show(key, 'answer', { answer: 'No points!' }, 'Tough crowd tonight');
-      else show(key, 'winner', top.length > 1 ? 'A tie!' : top[0], `${best} points`);
-    }
-    screen.setClock(step === 'open' && !still ? clamp01(1 - (clock - liveAt) / seconds) : 1);
-  }
-
   /* ---- Who is on stage ---- */
 
   /**
@@ -321,7 +294,7 @@ export function createQuizShow(arena, { still = false } = {}) {
   const way = new THREE.Vector3();
   /** The team's phone flies from the audience onto the desk and becomes its buzzer. */
   function flyPhone(seat, i) {
-    const isDue = prelude && !live;
+    const isDue = prelude;
     const along = isDue ? ramp(prelude.time, joinedAt(i) - 0.85, joinedAt(i)) : 0;
     const { phone, buzzer } = seat;
     phone.visible = along > 0 && along < 1;
@@ -340,7 +313,6 @@ export function createQuizShow(arena, { still = false } = {}) {
    * desk and its players come and go.
    */
   function momentOf(seat, i, now) {
-    if (live) return liveMoment(seat, i);
     const { t, phase, buzzed, correct } = now;
     if (prelude) {
       const here = presence(i);
@@ -385,44 +357,9 @@ export function createQuizShow(arena, { still = false } = {}) {
     return { act: buzzed ? { toward } : {} };
   }
 
-  /** The same in the round that a visitor plays along with. */
-  function liveMoment(seat, i) {
-    const { step, press, scores } = live;
-    const since = clock - liveAt;
-    const isIt = press?.team === i;
-    const toward = press?.team >= 0 ? Math.sign(seats[press.team].spot.x - seat.spot.x) : 0;
-    if (step === 'done') {
-      const best = Math.max(...scores.teams, scores.you);
-      const won = best > 0 && scores.teams[i] === best;
-      return won
-        ? { act: { mood: 'cheer', since, jumps: 4 }, lit: palette.success, tone: 'win' }
-        : { act: { mood: since < 4 ? 'clap' : 'idle' } };
-    }
-    if (step === 'first' && isIt)
-      return {
-        act: { mood: 'buzz', since, talk: since > 0.9 && since < 1.9 ? 1 : 0 },
-        lit: palette.secondary,
-        tone: 'buzz',
-        thud: Math.exp(-since * 5),
-      };
-    if (step === 'answer' && isIt)
-      return press.isRight
-        ? {
-            act: { mood: 'cheer', since, jumps: 2.2 },
-            lit: palette.success,
-            tone: 'win',
-            gain: since < 1.4 ? '+10' : '',
-          }
-        : { act: { mood: 'sad', since } };
-    if (step === 'cheer' || (step === 'answer' && press.isRight && press.team >= 0))
-      return { act: { mood: 'clap', toward } };
-    return { act: press ? { toward } : {} };
-  }
-
   function moveTeams(delta, now) {
     const ease = (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
-    const scoreOf = (seat, i) => (live ? live.scores.teams[i] : seat.score);
-    const all = seats.map(scoreOf);
+    const all = seats.map(({ score }) => score);
     const best = Math.max(...all);
     const least = Math.min(...all);
     seats.forEach((seat, i) => {
@@ -463,10 +400,6 @@ export function createQuizShow(arena, { still = false } = {}) {
   }
 
   function moveHost(delta, { t, buzzed, correct }) {
-    if (live) {
-      moveLiveHost(delta);
-      return;
-    }
     const winner = winnerOf();
     const cheering = (correct && mode === 'round') || clock - cheerAt < 4.4;
     const isTitle = prelude && (prelude.leave ?? 1) < 0.45;
@@ -494,29 +427,9 @@ export function createQuizShow(arena, { still = false } = {}) {
     });
   }
 
-  /** The quiz master asks, points at whoever was first and is glad about a right answer. */
-  function moveLiveHost(delta) {
-    const { step, press } = live;
-    const since = clock - liveAt;
-    const isGlad = step === 'cheer' || step === 'done' || (step === 'answer' && press.isRight);
-    const asks = step === 'open' && since < 2.2;
-    host.target = POSES.hostTalk;
-    if (isGlad && since < 3.4) host.target = POSES.hostCheer;
-    else if (step === 'first') host.target = POSES.hostListen;
-    else if (asks || step === 'idle') host.target = POSES.hostPoint;
-    const at = press?.team >= 0 ? Math.sign(seats[press.team].spot.x) * 0.6 : 0;
-    host.lookTarget = press ? at : Math.sin(clock * 0.7) * 0.2;
-    figures.movePerson(host, delta, clock, {
-      talk: asks || (step === 'ready' && since < 1) ? 1 : 0,
-      happy: isGlad ? 0.7 : 0,
-      bounce: isGlad ? Math.abs(Math.sin(since * 6)) * 0.08 * clamp01((2.2 - since) * 2) : 0,
-      speed: 7,
-    });
-  }
-
   let bubbles = 1;
   function moveBubble(delta, at) {
-    const isTold = mode === 'round' && !live;
+    const isTold = mode === 'round';
     bubbles += ((isTold ? 1 : 0) - bubbles) * (1 - Math.exp(-delta * 10));
     const winner = winnerOf();
     const said = prelude ? 0 : pop(ramp(story.time, ANSWER, ANSWER + 0.32));
@@ -534,7 +447,7 @@ export function createQuizShow(arena, { still = false } = {}) {
     clock = now;
     figures.clock.value = now;
     modeTime += delta;
-    if (mode === 'round' && !prelude && !live) {
+    if (mode === 'round' && !prelude) {
       story.time = Math.min(part ? PARTS[part].until : HOLD, story.time + delta);
     }
     if (story.phase === 'question' && story.time >= BUZZ) enter('buzz');
@@ -551,14 +464,13 @@ export function createQuizShow(arena, { still = false } = {}) {
     // Waits for the camera to arrive before the scores move.
     grown = smooth(clamp01((modeTime - 0.8) / 1.3));
 
-    if (live) showLive();
-    else if (prelude) showPrelude();
+    if (prelude) showPrelude();
     else if (phase === 'correct' && isOpening() && past > WINNER_AFTER) showRound('winner');
     else showRound(phase);
     const isAsking = !prelude && (phase === 'question' || phase === 'buzz') && t > 0;
-    if (!live) screen.setClock(isAsking ? 1 - (Math.min(t, BUZZ) / BUZZ) * 0.62 : 1);
+    screen.setClock(isAsking ? 1 - (Math.min(t, BUZZ) / BUZZ) * 0.62 : 1);
 
-    const isUp = !prelude && !live && (mode === 'scores' || (hasPillars && past > RISE_AFTER));
+    const isUp = !prelude && (mode === 'scores' || (hasPillars && past > RISE_AFTER));
     const since = mode === 'scores' ? modeTime - 0.6 : past - RISE_AFTER;
     raised = still || !isUp ? Number(isUp) : pop(clamp01(since / 0.9));
 
@@ -608,18 +520,13 @@ export function createQuizShow(arena, { still = false } = {}) {
       if (isNow(PRELUDE.design)) events.onDesign?.();
       if (isNow(deskAt(3))) events.onDesks?.();
     },
-    /**
-     * Plays the round that a visitor takes part in (site/PlayRound.jsx), or null to end it:
-     * { step, number, round: { lines, answer }, press: { team, seconds, isRight },
-     * scores: { you, teams }, seconds }. Team -1 is the visitor.
-     */
-    setLive(next) {
-      if (!live || !next || live.step !== next.step || live.number !== next.number) {
-        liveAt = clock;
-        drawnBoard = '';
-      }
-      if (Boolean(live) !== Boolean(next)) restart();
-      live = next;
+    /** Where the quiz master looks from. */
+    eyes: new THREE.Vector3(-0.42, STAGE.height + PODIUM.height + 2.2, PODIUM.z),
+    /** Returns true if that changed anything. */
+    hideMaster(isHidden) {
+      const isNew = host.group.visible === isHidden;
+      host.group.visible = !isHidden;
+      return isNew;
     },
     /** Everybody on stage cheers now. */
     cheer() {
@@ -645,11 +552,11 @@ export function createQuizShow(arena, { still = false } = {}) {
     },
     /** 0 to 1 while a player has the floor, so the studio can dim around them. */
     focus: () =>
-      mode === 'round' && !prelude && !live
+      mode === 'round' && !prelude
         ? clamp01((story.time - BUZZ) * 5) * clamp01((CORRECT - story.time) * 6)
         : 0,
     /** True while the winning team is being celebrated. */
-    celebrating: () => mode === 'round' && !prelude && !live && story.phase === 'correct',
+    celebrating: () => mode === 'round' && !prelude && story.phase === 'correct',
     /** The team that buzzed, or will. */
     winner: winnerOf,
     setMode(next) {
@@ -690,7 +597,6 @@ export function createQuizShow(arena, { still = false } = {}) {
     buzz(index) {
       const isBusy =
         prelude ||
-        live ||
         story.phase === 'buzz' ||
         (story.phase === 'correct' && story.time < CORRECT + 1.4);
       if (isBusy) return null;

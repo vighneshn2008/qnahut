@@ -1,0 +1,340 @@
+/* The Try it page: six screens of the real app on one set, measured in the set's own pixels. */
+.try-page {
+  --brand: var(--font-display);
+
+  min-height: 100vh;
+  background: var(--color-bg-void);
+}
+
+.try-floor {
+  position: relative;
+  overflow: clip;
+}
+
+.try-set {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform 0.9s cubic-bezier(0.5, 0, 0.15, 1);
+}
+
+.is-flight .try-set {
+  transition: transform 1.5s cubic-bezier(0.6, 0, 0.3, 1);
+}
+
+.try-bar {
+  position: absolute;
+  inset: 0 90px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 76px;
+}
+
+.try-bar .topbar-brand {
+  font-size: 24px;
+  text-decoration: none;
+}
+
+.try-bar .sound-button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.try-words,
+.try-device {
+  position: absolute;
+  margin: 0;
+  transition: opacity 0.5s;
+}
+
+.try-page .is-away {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.try-words {
+  display: grid;
+  align-content: center;
+  gap: 22px;
+  color: var(--color-text-primary);
+}
+
+.try-words h1 {
+  font-family: var(--brand);
+  font-size: 58px;
+  font-weight: 800;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.try-words p {
+  font-size: 25px;
+  line-height: 1.4;
+}
+
+.try-words ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 23px;
+  font-weight: 650;
+}
+
+.try-words li::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 14px;
+  border-radius: 50%;
+  background: var(--color-accent-primary);
+}
+
+/* ---- A device ---- */
+.try-device figcaption {
+  position: absolute;
+  inset: auto 0 100%;
+}
+
+.try-device figcaption button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 48px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  font-size: 17px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.try-device figcaption strong {
+  font-family: var(--brand);
+  font-weight: 700;
+}
+
+.try-device figcaption span {
+  color: var(--color-text-dim);
+}
+
+.try-device figcaption svg {
+  flex: none;
+  margin-left: auto;
+}
+
+.try-device figcaption button:hover svg {
+  color: var(--color-accent-primary);
+}
+
+.try-glass {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #05071c;
+  box-shadow:
+    0 0 0 5px #161a45,
+    0 0 0 6.5px color-mix(in srgb, var(--color-text-primary) 26%, transparent),
+    0 26px 50px #0007;
+}
+
+.is-phone1 .try-glass,
+.is-phone2 .try-glass,
+.is-phone3 .try-glass,
+.is-remote .try-glass {
+  border-radius: 24px;
+}
+
+.is-big .try-glass {
+  box-shadow:
+    0 0 0 5px var(--color-accent-primary),
+    0 0 70px color-mix(in srgb, var(--color-accent-primary) 26%, transparent);
+}
+
+.try-glass iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 0.6s 0.2s;
+}
+
+.is-lit iframe {
+  opacity: 1;
+}
+
+/* ---- The ending: the visitor is the quiz master now ---- */
+.try-stage {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.45s,
+    visibility 0s 0.45s;
+}
+
+.try-stage.is-on {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.45s;
+}
+
+.try-stage .studio-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.try-yours {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  overflow: auto;
+  padding: 24px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--color-bg-void) 62%, transparent),
+    color-mix(in srgb, var(--color-bg-void) 14%, transparent)
+  );
+  color: var(--color-text-primary);
+  text-align: center;
+  outline: none;
+  animation: try-yours 0.7s var(--spring);
+}
+
+.try-yours h2 {
+  font-family: var(--brand);
+  font-size: clamp(40px, 8vw, 120px);
+  font-weight: 800;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.try-yours p {
+  color: var(--color-accent-primary);
+  font-family: var(--brand);
+  font-size: clamp(22px, 2.6vw, 38px);
+  font-weight: 700;
+}
+
+.try-yours .landing-actions {
+  justify-content: center;
+}
+
+.try-after {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+@keyframes try-yours {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+/* ---- On a phone: a set 1000 wide, so its words are bigger ---- */
+@media (max-width: 899px), (max-aspect-ratio: 21/20) {
+  .try-bar {
+    inset-inline: 40px;
+    height: 150px;
+  }
+
+  .try-bar .topbar-brand {
+    font-size: 48px;
+  }
+
+  .try-bar .topbar-brand img {
+    width: 84px;
+    height: 84px;
+  }
+
+  .try-bar .sound-button {
+    width: 120px;
+    height: 120px;
+  }
+
+  .try-bar .sound-button svg {
+    width: 50px;
+    height: 50px;
+  }
+
+  .try-words h1 {
+    font-size: 84px;
+  }
+
+  .try-words p {
+    font-size: 44px;
+  }
+
+  .try-words ul {
+    display: none;
+  }
+
+  .try-device figcaption button {
+    height: 84px;
+    font-size: 34px;
+  }
+
+  /* The three team phones are narrow here, and the longest name has to fit. */
+  .is-phone1 figcaption button,
+  .is-phone2 figcaption button,
+  .is-phone3 figcaption button {
+    font-size: 29px;
+  }
+
+  .is-phone1 figcaption svg,
+  .is-phone2 figcaption svg,
+  .is-phone3 figcaption svg {
+    display: none;
+  }
+
+  /* Nothing stands beside the remote, so its label may be wider than it is. */
+  .is-remote figcaption {
+    right: -210px;
+  }
+
+  .is-phone1 figcaption span,
+  .is-phone2 figcaption span,
+  .is-phone3 figcaption span {
+    display: none;
+  }
+
+  .try-device figcaption svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .try-set,
+  .try-yours {
+    transition: none;
+    animation: none;
+  }
+}

@@ -878,7 +878,7 @@ export function createStudio(
     // At the giant buzzer the visitor sits where the audience would be.
     crowd.hall.visible = (isWide || inHall) && act !== 'play';
     if (crowd.hall.visible) crowd.move(clock, mood.joy, arena.lightning.level());
-    hall.update(clock, mood.joy, inHall, canvas.height);
+    hall.update(clock, mood.joy, inHall);
   }
 
   /* ---- Running ---- */

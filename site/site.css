@@ -69,10 +69,6 @@ html {
 }
 
 /* The way to the Try it page. It is the only link that stays in the bar on a phone. */
-.site a.site-bar-try {
-  color: var(--color-accent-primary);
-}
-
 .site-bar button,
 .site-bar-join {
   display: grid;
@@ -212,86 +208,6 @@ html {
 .film-play.buzzer::after {
   animation: none;
   opacity: 0;
-}
-
-/* Below the last big buttons: the six screens, with a gold light running round the edge. */
-@property --round {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-.site-try-link {
-  --gold: var(--color-accent-primary);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-inline: auto;
-  padding: 7px 20px 7px 7px;
-  border: 3px solid transparent;
-  border-radius: 20px;
-  background:
-    linear-gradient(var(--color-bg-raised), var(--color-bg-raised)) padding-box,
-    conic-gradient(
-        from var(--round),
-        color-mix(in srgb, var(--gold) 45%, transparent) 0 55%,
-        var(--gold) 80%,
-        #fff 92%,
-        color-mix(in srgb, var(--gold) 45%, transparent)
-      )
-      border-box;
-  box-shadow: 0 0 34px color-mix(in srgb, var(--gold) 38%, transparent);
-  color: var(--color-text-primary);
-  text-align: left;
-  text-decoration: none;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-  animation: site-try-round 3.2s linear infinite;
-}
-
-.site-try-link img {
-  width: 124px;
-  height: auto;
-  border-radius: 11px;
-}
-
-.site-try-link strong,
-.site-try-link small {
-  display: block;
-}
-
-.site-try-link strong {
-  font-family: var(--brand);
-  font-size: 23px;
-  line-height: 1.15;
-}
-
-.site-try-link small {
-  margin-top: 4px;
-  font-size: 16px;
-}
-
-.site-try-go {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: var(--gold);
-  color: var(--color-bg-void);
-}
-
-.site-try-link:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 0 52px color-mix(in srgb, var(--gold) 62%, transparent);
-}
-
-@keyframes site-try-round {
-  to {
-    --round: 360deg;
-  }
 }
 
 /* ---- Try it: a giant buzzer that opens the page for it. This page is transparent here, and the 3D stage shows behind it ---- */
@@ -923,7 +839,6 @@ html {
   .shot img,
   .shot img.is-new,
   .step-button > span,
-  .site-try-link,
   .play-status {
     animation: none;
   }
@@ -936,31 +851,6 @@ html {
 }
 
 @media (max-width: 520px) {
-  .site-try-link {
-    gap: 12px;
-    width: 100%;
-    padding-right: 12px;
-  }
-
-  .site-try-link img {
-    width: 76px;
-  }
-
-  .site-try-link strong {
-    font-size: 16px;
-    white-space: nowrap;
-  }
-
-  .site-try-link small {
-    font-size: 15px;
-  }
-
-  .site-try-go {
-    width: 38px;
-    height: 38px;
-    margin-left: auto;
-  }
-
   /* Short words, so the logo screen fits a phone. */
   .site-wide {
     display: none;

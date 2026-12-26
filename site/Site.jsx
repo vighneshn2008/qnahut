@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Smartphone, Star } from 'lucide-react';
+import { Smartphone, Star } from 'lucide-react';
 import logo from '../public/logo.png';
 import { Pop, PopTitle } from '../src/components/common/Pop.jsx';
 import SoundButton from '../src/components/common/SoundButton.jsx';
@@ -17,7 +17,6 @@ import OwnQuestion from './OwnQuestion.jsx';
 import OwnTheme, { OWN_THEME } from './OwnTheme.jsx';
 import Shot from './Shot.jsx';
 import TryIt from './TryIt.jsx';
-import screens from './try/six-screens.webp';
 
 const REPO = 'https://github.com/vighneshn2008/qnahut';
 
@@ -175,18 +174,6 @@ export default function Site() {
       </span>
     </a>
   );
-  const tryIt = (
-    <a className="site-try-link" href="./try.html">
-      <img src={screens} alt="" width={1600} height={900} />
-      <span>
-        <strong>Try it on the web</strong>
-        <small>without downloading anything</small>
-      </span>
-      <span className="site-try-go">
-        <Play size={22} fill="currentColor" aria-hidden="true" />
-      </span>
-    </a>
-  );
   const actions = joinFirst ? [join, download, star] : [download, star, join];
 
   return (
@@ -234,10 +221,7 @@ export default function Site() {
             <HardwareBuzzer onPress={handlePress} />
           </CodeZone>
           <Faq />
-          <Finale>
-            {actions}
-            {tryIt}
-          </Finale>
+          <Finale>{actions}</Finale>
         </div>
       </Story>
     </div>

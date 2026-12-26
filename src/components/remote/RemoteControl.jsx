@@ -20,6 +20,7 @@ import QuizEnded from '../common/QuizEnded.jsx';
 import LiveFrame from '../common/LiveFrame.jsx';
 import StepControls from '../common/StepControls.jsx';
 import TimeBar from '../common/TimeBar.jsx';
+import TablesNote from '../common/TablesNote.jsx';
 import ViewButtons from '../common/ViewButtons.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
 import PhonePage from '../team/PhonePage.jsx';
@@ -251,6 +252,7 @@ export default function RemoteControl() {
 
         <div className="remote-half">
           <ViewButtons chosen={projectorView} onChoose={setProjectorView} />
+          <TablesNote />
 
           <div className="remote-pad">
             <TimeBar quiz={quiz} />

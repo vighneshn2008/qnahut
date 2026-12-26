@@ -16,6 +16,7 @@ import SettingsPanel from './SettingsPanel.jsx';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
 import Tour from '../common/Tour.jsx';
+import TablesNote from '../common/TablesNote.jsx';
 import ViewButtons from '../common/ViewButtons.jsx';
 
 // Things needed before the quiz or now and then, kept off the desk itself.
@@ -236,6 +237,7 @@ export default function HostDashboard() {
             }
           >
             <ViewButtons chosen={quiz.projectorView} onChoose={setProjectorView} />
+            <TablesNote />
             <Button
               block
               variant={isOnAir ? 'default' : 'primary'}

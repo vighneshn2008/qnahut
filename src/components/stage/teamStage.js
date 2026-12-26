@@ -23,6 +23,7 @@ import { FONT } from './type.js';
  *   lobby     the same, but players only come once their phone has joined
  *   round     a new round opens: dark, searchlights, and then its name lands
  *   intro     the camera visits one team at a time (`setFocus`)
+ *   tables    empty desks with numbers, until a team is given one of them
  *   scores    desks rise on pillars of light, best team on the left
  *   ceremony  a podium for the top three, revealed with `reveal(place)`
  */
@@ -121,6 +122,11 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
 
   /** Where a team sits, also while its desk is still on the way up out of the stage. */
   const homeOf = ({ group: { position }, sunk }) => position.clone().setY(position.y + sunk * SUNK);
+  /** Whether the players are behind their desk yet. */
+  const isHere = (team) => {
+    if (view === 'lobby') return Boolean(team.connected);
+    return view !== 'tables' || team.hasTable;
+  };
   const rankOf = (team) => 1 + teams.filter((other) => other.score > team.score).length;
   const ranked = () => [...teams].sort((a, b) => b.score - a.score);
   const easeOf = (delta) => (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
@@ -326,8 +332,8 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         leads ? 0.8 : 1.5 - near,
       );
 
-      // Players spring up from behind their desk once their phone is there.
-      const here = view !== 'lobby' || team.connected ? 1 : 0;
+      // Players spring up from behind their desk once their phone is there, or the desk is theirs.
+      const here = isHere(team) ? 1 : 0;
       seat.rising += ((here - seat.here) * 110 - seat.rising * 13) * delta;
       seat.here = still ? here : seat.here + seat.rising * delta;
       seat.people.visible = seat.here > 0.03;
@@ -344,18 +350,23 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         tint = palette.primary;
       if (tint) seat.tint = tint;
       seat.on += ((tint ? (leads ? 0.6 : 1) : 0) - seat.on) * ease(14);
-      const lit = here ? 1 : 0.45;
+      const lit = here || view === 'tables' ? 1 : 0.45;
       const dimmed = focus.seat && focus.seat !== seat ? 1 - 0.94 * near : 1;
       seat.desk.light(seat.on, seat.tint || palette.secondary, lit * dimmed);
       let tone = 'idle';
       if (won) tone = 'win';
       else if (buzzed || hurt) tone = 'buzz';
       else if (leads && (still || viewTime > waitFor(place))) tone = 'lead';
-      else if (!here) tone = 'away';
-      players.drawFront(seat, team, {
+      else if (!here && view !== 'tables') tone = 'away';
+      const table = view === 'tables' ? `Table ${i + 1}` : '';
+      if (table && !here) {
+        players.drawFront(seat, { name: table, hideScore: true }, { tone, photo: null });
+        return;
+      }
+      players.drawFront(seat, table ? { ...team, hideScore: false } : team, {
         tone,
         place: scores ? rankOf(team) : 0,
-        gain: clock - seat.gainAt < 1.6 ? seat.gain : '',
+        gain: clock - seat.gainAt < 1.6 ? seat.gain : table,
       });
     });
 
@@ -602,6 +613,8 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
         scene.remove(seat.group);
         seats.delete(id);
       }
+      const places = new Map(teams.map((team, i) => [team.id, i]));
+      const arrived = [];
       next.forEach((team, i) => {
         const look = team.look ?? i;
         let seat = seats.get(team.id);
@@ -616,16 +629,21 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
           // On a phone they spring up as soon as it has joined.
           seat.here = (view === 'lobby' && !team.connected) || (view === 'solo' && !still) ? 0 : 1;
           figures.recolor();
-        } else if (view === 'lobby' && team.connected && seat.here < 0.5) {
+        } else if (['lobby', 'tables'].includes(view) && isHere(team) && seat.here < 0.5) {
           // A phone has joined: light, a ripple through the floor, and there they are.
           seat.cameAt = clock;
           Object.assign(arrival, { seat, at: clock });
-          if (!still) moments.seated(seat.group.position);
+          arrived.push(i);
         }
+        // Empty desks change places unseen: one looks like another.
+        if (view === 'tables' && seat.here < 0.1 && places.get(team.id) !== i) seat.placed = false;
         if (seat.photoSrc !== (team.photo || '')) players.loadPhoto(seat, team.photo, requestStill);
       });
       teams = next;
       layGround();
+      if (!still)
+        for (const i of arrived)
+          (view === 'tables' ? moments.present : moments.seated)(placeFor(i));
       requestStill();
     },
     /**

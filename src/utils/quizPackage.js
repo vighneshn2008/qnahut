@@ -62,6 +62,7 @@ export function packQuiz(quiz, theme) {
     buzzer: _buzzer,
     live: _live,
     savedLive: _savedLive,
+    tables: _tables,
     ...shareable
   } = quiz;
 
@@ -171,6 +172,7 @@ export async function importQuizPackage(file) {
     logoFile: _logoFile,
     live: _live,
     savedLive: _savedLive,
+    tables: _tables,
     ...imported
   } = manifest.quiz;
   const given = finishTeams(Array.isArray(imported.teams) ? imported.teams : []);

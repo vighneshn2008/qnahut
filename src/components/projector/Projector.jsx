@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Image as ImageIcon, Maximize2, Minimize2, Video, X } from 'lucide-react';
 import { hasPounced, isPouncing, modesOf } from '../../../server/buzzer.js';
+import { canPickTables, teamsByTable } from '../../../server/tables.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useDeskKeys } from '../../hooks/useHostShortcuts.js';
@@ -31,6 +32,7 @@ import TeamStage from '../stage/TeamStage.jsx';
 import { PILLAR_GROWS, pillarStarts, ROUND_LANDS } from '../stage/timing.js';
 import { webVideo } from '../../utils/webVideo.js';
 import { WebVideoPlayer } from '../common/WebVideo.jsx';
+import TablesView from './TablesView.jsx';
 import { useBuzzMoment, useOfflineNotice, useVerdict } from './useMoments.js';
 
 /**
@@ -137,16 +139,20 @@ function Show({ quiz }) {
   const hideScore = !modesOf(quiz).projectorLeaderboard && view !== 'leaderboard';
   const order = quiz.buzzer?.order;
   const isPassedOn = wasPassedOn(quiz);
+  // After the intros the teams get their tables.
+  const tables = view === 'intro' ? quiz.tables : null;
   const teams = useMemo(() => {
     const buzzed = new Set((order || []).map((entry) => entry.teamId));
-    return quiz.teams.map((team, look) => ({
+    const looks = new Map(quiz.teams.map((team, i) => [team.id, team.look ?? i]));
+    return teamsByTable({ teams: quiz.teams, tables }).map((team) => ({
       ...team,
-      look,
+      look: looks.get(team.id),
+      hasTable: Boolean(tables && Object.hasOwn(tables.picks, team.id)),
       hideScore,
       buzzed: buzzed.has(team.id),
       isPassedOn,
     }));
-  }, [quiz.teams, order, isPassedOn, hideScore]);
+  }, [quiz.teams, tables, order, isPassedOn, hideScore]);
 
   const no3d = stage === null;
   let content;
@@ -160,7 +166,11 @@ function Show({ quiz }) {
         content = <LobbyView quiz={quiz} />;
         break;
       case 'intro':
-        content = <IntroView quiz={quiz} teamId={introId} onTeam={setIntroId} />;
+        content = tables ? (
+          <TablesView quiz={quiz} stage={stage} Board={Board} />
+        ) : (
+          <IntroView quiz={quiz} teamId={introId} onTeam={setIntroId} />
+        );
         break;
       case 'timer':
         content = <TimerView quiz={quiz} />;
@@ -185,6 +195,10 @@ function Show({ quiz }) {
     }
   }
 
+  let scene = SET_FOR_VIEW[view] || 'play';
+  if (isRound) scene = 'round';
+  else if (tables) scene = 'tables';
+
   return (
     <div
       data-view={view}
@@ -195,7 +209,7 @@ function Show({ quiz }) {
       <div className="show-shade" aria-hidden="true" />
       <TeamStage
         teams={teams}
-        view={isRound ? 'round' : SET_FOR_VIEW[view] || 'play'}
+        view={scene}
         act={isRound ? question.id : ''}
         opening={isRound ? roundsSoFar(quiz) - 1 : 0}
         share={share}
@@ -373,11 +387,19 @@ function LobbyView({ quiz }) {
 }
 
 function IntroView({ quiz, teamId, onTeam }) {
+  const { introsDone } = useQuiz();
   const stage = useContext(StageContext);
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const visitsRef = useRef(quiz.teams.map((team) => ({ id: team.id, ms: introMs(team) })));
   const [done, setDone] = useState(false);
+  // The teams that are here pick their tables next, so the show isn't over yet.
+  const goesOn = canPickTables(
+    quiz,
+    quiz.teams.filter((team) => team.connected).map((team) => team.id),
+  );
+  const goesOnRef = useRef(goesOn);
+  goesOnRef.current = goesOn;
 
   // One visit per team, then the whole line-up.
   useEffect(() => {
@@ -395,22 +417,26 @@ function IntroView({ quiz, teamId, onTeam }) {
     at(time, () => {
       onTeam(null);
       setDone(true);
+      introsDone();
+      if (goesOnRef.current) return;
       hush = playSound('salute');
+      // On the last chord.
+      at(340, () => stageRef.current?.salute());
     });
-    // On the last chord.
-    at(time + 340, () => stageRef.current?.salute());
     return () => {
       timeouts.forEach((timeout) => window.clearTimeout(timeout));
       hush();
       onTeam(null);
     };
-  }, [onTeam]);
+  }, [introsDone, onTeam]);
 
   const team = quiz.teams.find((candidate) => candidate.id === teamId);
   if (!team) {
+    const next = goesOn ? 'Find your tables' : 'Let’s play!';
+    const text = done ? next : 'Meet the teams';
     return (
       <div className="show-title" key={done ? 'done' : 'start'}>
-        <BigWords as="h1" text={done ? 'Let’s play!' : 'Meet the teams'} />
+        <BigWords as="h1" text={text} />
       </div>
     );
   }

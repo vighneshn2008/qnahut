@@ -93,9 +93,9 @@ export function createSeats(arena) {
   }
 
   /** `place` is written beside the score, unless it is 0. `gain` stands in for the score. */
-  function drawFront(seat, team, { tone, place = 0, gain = '' }) {
+  function drawFront(seat, team, { tone, place = 0, gain = '', photo = seat.photo }) {
     const score = team.hideScore ? '' : gain || String(Number(team.score) || 0);
-    const stamp = [team.name, score, tone, place, Boolean(seat.photo)].join('|');
+    const stamp = [team.name, score, tone, place, Boolean(photo)].join('|');
     if (seat.drawn === stamp) return;
     seat.drawn = stamp;
     const { ctx, width, height, texture } = seat.desk.front;
@@ -108,8 +108,8 @@ export function createSeats(arena) {
     ctx.textBaseline = 'middle';
 
     let left = 0;
-    if (seat.photo) {
-      const { width: w, height: h } = seat.photo;
+    if (photo) {
+      const { width: w, height: h } = photo;
       const edge = 380;
       const crop = Math.min(w, h);
       const y = (height - edge) / 2;
@@ -117,7 +117,7 @@ export function createSeats(arena) {
       ctx.beginPath();
       ctx.roundRect(50, y, edge, edge, 64);
       ctx.clip();
-      ctx.drawImage(seat.photo, (w - crop) / 2, (h - crop) / 2, crop, crop, 50, y, edge, edge);
+      ctx.drawImage(photo, (w - crop) / 2, (h - crop) / 2, crop, crop, 50, y, edge, edge);
       ctx.restore();
       left = 400;
     }

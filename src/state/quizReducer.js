@@ -334,7 +334,12 @@ export function quizReducer(state = initialQuizState, action) {
     }
 
     case 'SET_PROJECTOR_VIEW':
-      return { ...state, projectorView: action.payload };
+      return {
+        ...state,
+        projectorView: action.payload,
+        // The intros begin again, and so does what comes after them.
+        ...(action.payload === 'intro' && state.projectorView !== 'intro' && { tables: null }),
+      };
 
     case 'REVEAL_PROJECTOR_QUESTION':
       return { ...state, projectorQuestionRevealed: true, projectorView: 'question' };

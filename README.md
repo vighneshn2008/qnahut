@@ -61,8 +61,10 @@ in eleven rounds, with real photos and every kind of question.
 3. **Invite the teams.** **Table cards (PDF)** prints a page with a QR code for every table.
    Or show the codes: they come one team at a time, so nobody sees another
    team's. Each team scans its own and is in. Nothing to install.
-4. **Play.** Start the timer, see who buzzed first, give the points, move on.
-5. **Crown the winners** with a ceremony for the top three.
+4. **Introduce the teams.** **Team intros** shows them one by one. Then every team picks a
+   square on its phone, and its table is behind it.
+5. **Play.** Start the timer, see who buzzed first, give the points, move on.
+6. **Crown the winners** with a ceremony for the top three.
 
 ## What everyone sees
 

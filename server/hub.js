@@ -8,7 +8,8 @@
  *  - screen (screen key) reads the quiz for the projector; cannot write, but hands
  *                        the desk's own few keys on to the desk.
  *  - team   (team key)   reads a trimmed view with no questions, answers, codes
- *                        or password, and may only buzz or submit an answer.
+ *                        or password, and may only buzz, submit an answer or pick
+ *                        its table.
  *
  * The buzzer lives here, not in any browser, so arrival order and timestamps
  * come from a single clock.
@@ -32,6 +33,15 @@ import {
 } from './buzzer.js';
 import { isThisMachine, localHostAddress } from './network.js';
 import { checkPassword, hashPassword, isHashed } from './password.js';
+import {
+  allPicked,
+  canPickTables,
+  closeTables,
+  openTables,
+  pickSquare,
+  settleTables,
+  tablesFor,
+} from './tables.js';
 
 const WEBSOCKET_PATH = '/__qnahut-ws';
 const MAX_QUIZ_BYTES = 200 * 1024 * 1024;
@@ -87,6 +97,7 @@ const REMOTE_FIELDS = [
   'passed',
   'pounce',
   'projectorView',
+  'tables',
   'projectorQuestionRevealed',
   'scoreEvents',
 ];
@@ -212,15 +223,16 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       hasPounced: hasPounced(quiz, client.teamId),
       teams: quiz.teams
         .filter((team) => team.id === client.teamId)
-        .map(({ id, name, score, kind, members, photo }) => ({
+        .map(({ id, name, score, kind, members, photo, look }) => ({
           id,
           name,
           score,
           kind,
           members,
           photo,
-          look: quiz.teams.findIndex((team) => team.id === id),
+          look: look ?? quiz.teams.findIndex((team) => team.id === id),
         })),
+      tables: tablesFor(quiz, client.teamId),
     };
   }
 
@@ -305,6 +317,14 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
     });
   }
 
+  /** The server's own change to a quiz, which the desk and the remotes take over. */
+  function change(room, quiz) {
+    if (quiz === room.quiz) return;
+    room.quiz = quiz;
+    room.revision += 1;
+    eachClient(quiz.id, (client) => sync(room, client));
+  }
+
   function publish(quizId, key, address, body) {
     const { buzzer } = body;
     let { quiz } = body;
@@ -365,7 +385,10 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
       if (wasEnded) client.sentState = null;
       sync(room, client);
     });
-    return [200, { revision: room.revision, buzzerEpoch: room.buzzer.epoch }];
+    const answer = { revision: room.revision, buzzerEpoch: room.buzzer.epoch };
+    // Comes after the answer's own revision, so that the desk takes it over as well.
+    change(room, settleTables(room.quiz));
+    return [200, answer];
   }
 
   /** Whether a key may write here: the desk that started a quiz, or this computer. */
@@ -588,8 +611,29 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
     broadcastPresence(message.quizId);
   }
 
+  /** A big screen has introduced every team, so now they can pick their tables. */
+  function introsDone(client) {
+    const room = rooms.get(client.quizId);
+    if (!room || room.endedAt || client.role !== 'screen') return;
+    if (canPickTables(room.quiz, connectedTeamIds(client.quizId)))
+      change(room, openTables(room.quiz));
+  }
+
+  function pickTable(client, square) {
+    const room = rooms.get(client.quizId);
+    if (!room || room.endedAt || client.role !== 'team') return;
+    const next = pickSquare(room.quiz, client.teamId, square);
+    if (next === room.quiz) return;
+    change(room, allPicked(next, connectedTeamIds(client.quizId)) ? closeTables(next) : next);
+  }
+
   function teamInput(client, message) {
     const room = rooms.get(client.quizId);
+    // A buzzer without a screen takes any square.
+    if (message.type === 'BUZZ' && room?.quiz.tables?.isOpen) {
+      pickTable(client);
+      return;
+    }
     // `epoch` stops a press from the previous question counting for this one.
     if (!room || room.endedAt || client.role !== 'team' || message.epoch !== room.buzzer.epoch)
       return;
@@ -631,6 +675,8 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
           if (message.type === 'PING') send(client, { type: 'PONG', id: message.id });
           else if (message.type === 'SUBSCRIBE') subscribe(client, message);
           else if (message.type === 'KEY') screenKey(client, message);
+          else if (message.type === 'INTROS_DONE') introsDone(client);
+          else if (message.type === 'PICK') pickTable(client, Number(message.square));
           else if (message.type === 'BUZZ' || message.type === 'ANSWER') teamInput(client, message);
         } catch {
           client.close(1003, 'Invalid message');

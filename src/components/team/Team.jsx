@@ -4,6 +4,7 @@ import { useQuiz } from '../../context/QuizContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
 import { useLetterKeys } from '../../hooks/useLetterKeys.js';
 import Button from '../common/Button.jsx';
+import { squareName } from '../../../server/tables.js';
 import Buzzer from '../common/Buzzer.jsx';
 import QuizEnded from '../common/QuizEnded.jsx';
 import TeamStage from '../stage/TeamStage.jsx';
@@ -49,9 +50,48 @@ function Score({ value, onChange }) {
   );
 }
 
+const columnsFor = (count) => {
+  if (count === 2 || count === 4) return 2;
+  if (count < 13) return 3;
+  return count < 17 ? 4 : 5;
+};
+
+/** One of these is this team's table. A square that another team takes is gone. */
+function SquareGrid({ tables: { count, taken }, disabled, onPick }) {
+  return (
+    <div
+      className="phone-squares"
+      style={{ '--columns': columnsFor(count) }}
+      role="group"
+      aria-label="Squares"
+    >
+      {Array.from({ length: count }, (_, square) => (
+        <button
+          key={square}
+          type="button"
+          disabled={disabled || taken.includes(square)}
+          className={taken.includes(square) ? 'is-taken' : ''}
+          onClick={() => onPick(square)}
+        >
+          {squareName(square)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Team() {
-  const { quiz, teamSession, online, ended, buzz, submitTeamAnswer, enterRole, leaveTeam } =
-    useQuiz();
+  const {
+    quiz,
+    teamSession,
+    online,
+    ended,
+    buzz,
+    pickSquare,
+    submitTeamAnswer,
+    enterRole,
+    leaveTeam,
+  } = useQuiz();
   const { setView } = useNavigation();
   const confirm = useConfirm();
   const [answerDraft, setAnswerDraft] = useState('');
@@ -111,6 +151,21 @@ export default function Team() {
     navigator.vibrate?.([80, 60, 200]);
     playSound('turn');
   }, [isMyTurn]);
+
+  // A table of its own, behind the square it has just picked.
+  const tables = quiz?.tables;
+  const table = tables?.mine ? tables.mine.table + 1 : 0;
+  const isPicking = Boolean(tables?.isOpen) && !table;
+  const wasPickingRef = useRef(isPicking);
+  useEffect(() => {
+    const isNew = wasPickingRef.current && table > 0;
+    wasPickingRef.current = isPicking;
+    if (!isNew) return;
+    navigator.vibrate?.([60, 50, 60, 50, 180]);
+    playSound('points');
+    stageRef.current?.triumph();
+    effectsRef.current?.shower();
+  }, [isPicking, table]);
 
   // For a team with a laptop. A button that can't be pressed ignores this as well.
   useLetterKeys({ b: () => buzzerRef.current?.click() });
@@ -194,11 +249,13 @@ export default function Team() {
     if (await confirm(`Leave ${team.name}?`, options)) leaveTeam();
   }
 
-  const usesBuzzer = (quiz.modes.buzzer || requiresTextAnswer) && !quiz.buzzersOff;
+  const usesBuzzer = !tables && (quiz.modes.buzzer || requiresTextAnswer) && !quiz.buzzersOff;
   const gained = result?.epoch === epoch ? result.points : 0;
 
   function statusMessage() {
     if (!online) return 'Reconnecting…';
+    if (isPicking) return 'Pick a square!';
+    if (table) return 'This is your table!';
     if (gained) {
       const points = `${signed(gained)} ${Math.abs(gained) === 1 ? 'point' : 'points'}`;
       return `${gained > 0 ? 'Yes!' : 'Oh no!'} ${points}`;
@@ -222,12 +279,12 @@ export default function Team() {
   }
 
   const showsForm =
-    requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || place >= 0);
+    !tables && requiresTextAnswer && !isSlide && !hasAnswered && (!buzzer.locked || place >= 0);
 
   const status = statusMessage();
   // "You're first! Answer now": what comes before the "!" is written big.
   const loud = status.slice(0, status.indexOf('! ') + 1);
-  const isGood = gained > 0 || (place === 0 && !gained);
+  const isGood = gained > 0 || table > 0 || (place === 0 && !gained);
   let buzzerState = canBuzz ? 'ready' : 'off';
   if (alreadyBuzzed && gained >= 0) buzzerState = 'mine';
 
@@ -260,6 +317,14 @@ export default function Team() {
             {status.slice(loud.length + (loud ? 1 : 0))}
           </span>
         </p>
+        {isPicking && (
+          <SquareGrid tables={tables} disabled={!online} onPick={(square) => pickSquare(square)} />
+        )}
+        {table > 0 && (
+          <p className="phone-table">
+            Table <strong>{table}</strong>
+          </p>
+        )}
         {usesBuzzer && (
           <div className="phone-controls">
             {!requiresTextAnswer && (

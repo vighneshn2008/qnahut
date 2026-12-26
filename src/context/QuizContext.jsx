@@ -441,6 +441,9 @@ function QuizStateProvider({ children, deepLink, startRole }) {
       buzz: () => socketRef.current?.send({ type: 'BUZZ', epoch: quizRef.current?.buzzerEpoch }),
       submitTeamAnswer: (text) =>
         socketRef.current?.send({ type: 'ANSWER', epoch: quizRef.current?.buzzerEpoch, text }),
+      /** On the big screen: every team has been introduced. */
+      introsDone: () => socketRef.current?.tell({ type: 'INTROS_DONE' }),
+      pickSquare: (square) => socketRef.current?.tell({ type: 'PICK', square }),
       stepLive: (direction) => actNow('LIVE_STEP', direction),
       setupLive: (run, options) => act({ type: 'LIVE_SETUP', payload: { run, options } }),
       setLiveState: (run, patch) => act({ type: 'LIVE_STATE', payload: { run, patch } }),

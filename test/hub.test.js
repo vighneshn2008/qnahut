@@ -165,6 +165,46 @@ test('the server orders buzzes, times them and enforces the lock', async () => {
   assert.equal(second.buzzer.order[0].teamId, 't1');
 });
 
+test('teams pick their tables on their phones once the big screen is done with the intros', async () => {
+  const seen = await (await subscribe({ key: HOST_KEY })).next('STATE');
+  const start = quiz({ buzzerEpoch: 2, projectorView: 'intro', tables: null });
+  const { status, body } = await publish(start, seen.revision);
+  assert.equal(status, 200);
+  const host = await subscribe({ key: HOST_KEY });
+  const { screenKey } = await host.next('STATE');
+  const phones = [];
+  for (const code of ['1001', '1002']) {
+    const { body: session } = await join(code);
+    phones.push(await subscribe({ key: session.teamKey, teamId: session.teamId }));
+    await phones.at(-1).next('BUZZER');
+  }
+
+  // Only a big screen can say so.
+  phones[0].send({ type: 'INTROS_DONE' });
+  phones[0].send({ type: 'PICK', square: 0 });
+  const screen = await subscribe({ key: screenKey });
+  await screen.next('BUZZER');
+  screen.send({ type: 'INTROS_DONE' });
+  const open = await phones[1].next('STATE', (m) => m.quiz.tables);
+  assert.deepEqual(open.quiz.tables, { isOpen: true, count: 2, taken: [], mine: null });
+
+  phones[0].send({ type: 'PICK', square: 1 });
+  await phones[1].next('STATE', (m) => m.quiz.tables?.taken.includes(1));
+  phones[1].send({ type: 'PICK', square: 1 });
+  // A buzzer without a screen gets the square that is left, and that is no buzz.
+  phones[1].send({ type: 'BUZZ', epoch: 2 });
+  const done = await host.next('STATE', (m) => m.quiz.tables && !m.quiz.tables.isOpen);
+  const { picks } = done.quiz.tables;
+  assert.deepEqual([picks.t1.square, picks.t2.square], [1, 0]);
+  done.quiz.teams.forEach((team, i) => assert.equal(picks[team.id].table, i));
+  assert.ok(done.revision > body.revision);
+  const late = await subscribe({ key: HOST_KEY });
+  assert.equal((await late.next('BUZZER')).buzzer.order.length, 0);
+  // The desk goes on from there.
+  const next = { ...done.quiz, projectorView: 'question', teams: start.teams };
+  assert.equal((await publish(next, done.revision)).status, 200);
+});
+
 const login = (password) => call('POST', '/__qnahut-login', { password });
 
 test('a remote runs the show but cannot edit the quiz or see its secrets', async () => {

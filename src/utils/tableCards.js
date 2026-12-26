@@ -189,7 +189,9 @@ export async function makeTableCards({ quiz, theme }) {
     stage.setView('solo');
     const pages = [];
     for (const [look, team] of teams.entries()) {
-      stage.setTeams([{ ...team, look, hideScore: true, connected: true, buzzed: false }]);
+      stage.setTeams([
+        { ...team, look: team.look ?? look, hideScore: true, connected: true, buzzed: false },
+      ]);
       const qr = newCanvas(QR, QR);
       await QRCode.toCanvas(qr, cardLink(team), {
         width: QR,

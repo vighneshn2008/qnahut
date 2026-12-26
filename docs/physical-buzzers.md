@@ -115,6 +115,9 @@ message:
 and every time the quiz master clears the buzzers, so a late press can't count for the
 next question.
 
+After the team intros, teams pick their tables. A `BUZZ` then takes any square that is left,
+and doesn't count as a buzz.
+
 There is no reply when a press is refused. If it counted, your team is in `order` in the
 next `BUZZER` message.
 

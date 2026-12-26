@@ -1,6 +1,6 @@
 [package]
 name = "qnahut-trial"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.80"
 
@@ -18,8 +18,9 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 
 [target."cfg(windows)".dependencies]
-# The same one Tauri uses, to hear about a crashed page.
+# The same one Tauri uses, for what pages.rs asks of it.
 webview2-com = "0.39"
+windows-core = "0.62"
 
 [profile.release]
 codegen-units = 1

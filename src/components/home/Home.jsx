@@ -126,7 +126,7 @@ export default function Home() {
     event.preventDefault();
     setDropping(false);
     const file = event.dataTransfer.files[0];
-    if (file) start('file', () => openFile(linkForDrop(file)));
+    if (file) start('file', () => linkForDrop(file).then(openFile));
   }
 
   /** The teams on stage are real: click one and it buzzes. */

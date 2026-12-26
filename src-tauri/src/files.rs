@@ -91,8 +91,28 @@ pub fn link_to(file: &Path) -> Link {
 fn allow(app: &AppHandle, file: &Path) -> Link {
     let link = link_to(file);
     app.state::<Allowed>().add(&link.path);
+    add_to_recent(&link.path);
     link
 }
+
+/// Shows the quiz among the recent files in Windows.
+#[cfg(windows)]
+fn add_to_recent(path: &str) {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHAddToRecentDocs(kind: u32, path: *const std::ffi::c_void);
+    }
+    const PATH_IN_UTF16: u32 = 3;
+    // A test leaves no traces in the menus of the person.
+    if std::env::var_os("QNAHUT_DATA").is_some() {
+        return;
+    }
+    let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
+    unsafe { SHAddToRecentDocs(PATH_IN_UTF16, wide.as_ptr().cast()) };
+}
+
+#[cfg(not(windows))]
+fn add_to_recent(_path: &str) {}
 
 /// Turns Windows' errors into words.
 fn explain(error: Error) -> String {
@@ -175,28 +195,62 @@ pub fn files_read(app: AppHandle, path: PathBuf) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
+fn header(request: &Request<'_>, name: &str) -> Option<String> {
+    let value = request.headers().get(name)?.to_str().ok()?;
+    Some(percent_decode_str(value).decode_utf8().ok()?.into_owned())
+}
+
+/// The bytes a page sent. When the quick way is blocked, they come as a list of numbers.
+fn body(request: &Request<'_>) -> Result<Vec<u8>, String> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        InvokeBody::Json(value) => {
+            serde_json::from_value(value.clone()).map_err(|error| error.to_string())
+        }
+    }
+}
+
+/// Saves something that isn't a quiz, such as the table cards, where the person wants it.
+#[tauri::command(async)]
+pub fn files_save_copy(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<bool, String> {
+    let name = header(&request, "name").ok_or("The file has no name.")?;
+    let name = Path::new(&name)
+        .file_name()
+        .ok_or("The file has no name.")?
+        .to_string_lossy()
+        .into_owned();
+    let kind = name.rsplit('.').next().unwrap_or_default().to_string();
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(&name)
+        .add_filter(kind.to_uppercase(), &[kind.as_str()]);
+    if let Ok(downloads) = app.path().download_dir() {
+        dialog = dialog.set_directory(downloads);
+    }
+    let Some(file) = dialog
+        .blocking_save_file()
+        .and_then(|picked| picked.into_path().ok())
+    else {
+        return Ok(false);
+    };
+    write_safely(&file, &body(&request)?).map_err(explain)?;
+    Ok(true)
+}
+
 #[tauri::command(async)]
 pub fn files_write(app: AppHandle, request: Request<'_>) -> Result<f64, String> {
-    let path = request
-        .headers()
-        .get("path")
-        .and_then(|path| path.to_str().ok())
-        .and_then(|path| percent_decode_str(path).decode_utf8().ok())
-        .ok_or("Choose where to save first.")?;
-    let link = link_to(Path::new(&*path));
+    let path = header(&request, "path").ok_or("Choose where to save first.")?;
+    let link = link_to(Path::new(&path));
     if !app.state::<Allowed>().has(&link.path) {
         return Err("Choose where to save first.".into());
     }
-    let file = Path::new(&link.path);
-    match request.body() {
-        InvokeBody::Raw(bytes) => write_safely(file, bytes).map_err(explain),
-        // When the quick way is blocked, the bytes come as a list of numbers.
-        InvokeBody::Json(value) => {
-            let bytes: Vec<u8> =
-                serde_json::from_value(value.clone()).map_err(|error| error.to_string())?;
-            write_safely(file, &bytes).map_err(explain)
-        }
-    }
+    write_safely(Path::new(&link.path), &body(&request)?).map_err(explain)
 }
 
 #[tauri::command(async)]

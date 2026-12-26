@@ -9,6 +9,7 @@
     "allow-files-pick-save",
     "allow-files-read",
     "allow-files-write",
+    "allow-files-save-copy",
     "allow-files-modified",
     "allow-files-show",
     "allow-quiz-state",

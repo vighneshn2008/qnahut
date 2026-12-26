@@ -30,9 +30,15 @@ fn launch() -> Result<(Child, Output), String> {
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from))
         .ok_or("Unknown folder")?;
-    let mut command = Command::new(folder.join("qnahut-server.exe"));
+    let name = format!("qnahut-server{}", std::env::consts::EXE_SUFFIX);
+    let packed = if cfg!(target_os = "macos") {
+        folder.join("../Resources/app")
+    } else {
+        folder.join("app")
+    };
+    let mut command = Command::new(folder.join(name));
     command
-        .arg(folder.join("app").join("server.cjs"))
+        .arg(packed.join("server.cjs"))
         .env("QNAHUT_PORT", port().to_string())
         // The other end tells the server when the app is gone, however it went.
         .stdin(Stdio::piped())

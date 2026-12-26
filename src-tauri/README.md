@@ -11,7 +11,10 @@ is packed with it.
 | `src/server.rs`  | Starts the room server, and starts it again if it ever stops        |
 | `src/windows.rs` | The desk, the big screen on the projector, closing, staying awake   |
 | `src/files.rs`   | Opening and saving quiz files                                       |
+| `src/pages.rs`   | Crashed and hanging pages, and the place of a dropped file          |
+| `src/awake.rs`   | Keeps the computer awake during a quiz                              |
 | `src/carry.rs`   | Brings over the quizzes of the Electron version, on the first start |
 | `src/bridge.js`  | Gives the pages the same objects as `electron/preload.cjs`          |
 
-Not in it yet: updates, opening a `.qnahut` file with a double click, and the Mac.
+Not in it yet: updates, and opening a `.qnahut` file with a double click. On a Mac, quizzes that
+were only kept inside the Electron version don't come over; save them as files first.

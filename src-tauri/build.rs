@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "files_pick_save",
     "files_read",
     "files_write",
+    "files_save_copy",
     "files_modified",
     "files_show",
     "quiz_state",

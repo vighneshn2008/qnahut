@@ -6,6 +6,8 @@ use std::fs;
 use std::io::Result;
 use std::path::{Path, PathBuf};
 
+use serde::Deserialize;
+
 const KEPT_BY_THE_PAGES: [&str; 2] = ["IndexedDB", "Local Storage"];
 
 fn copy_folder(from: &Path, to: &Path) -> Result<()> {
@@ -29,15 +31,32 @@ fn old_data() -> Option<PathBuf> {
         .filter(|folder| folder.join("IndexedDB").is_dir())
 }
 
-/// Only for the very first start, before any window opens.
-pub fn bring_over(data: &Path) {
+#[derive(Clone, Copy, Deserialize)]
+pub struct Bounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Where the Electron version last had its window.
+#[derive(Clone, Copy, Deserialize)]
+pub struct Place {
+    pub bounds: Bounds,
+    pub maximized: bool,
+}
+
+/// Only for the very first start, before any window opens. A Mac's own browser keeps things in
+/// another way, so there only quizzes saved as files can move.
+pub fn bring_over(data: &Path) -> Option<Place> {
+    if !cfg!(windows) {
+        return None;
+    }
     let profile = data.join("EBWebView").join("Default");
     if profile.exists() {
-        return;
+        return None;
     }
-    let Some(old) = old_data() else {
-        return;
-    };
+    let old = old_data()?;
     // Everything or nothing: put together beside it first, then moved into place.
     let draft = data.join("bringing-over");
     let _ = fs::remove_dir_all(&draft);
@@ -49,7 +68,8 @@ pub fn bring_over(data: &Path) {
         .and_then(|()| fs::rename(&draft, &profile));
     if is_copied.is_err() {
         let _ = fs::remove_dir_all(&draft);
-        return;
+        return None;
     }
     let _ = fs::copy(old.join("quiz-files.json"), data.join("quiz-files.json"));
+    serde_json::from_str(&fs::read_to_string(old.join("window.json")).ok()?).ok()
 }

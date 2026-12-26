@@ -8,12 +8,14 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{
-    AppHandle, Manager, Monitor, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
+    AppHandle, LogicalPosition, LogicalSize, Manager, Monitor, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window,
     WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
+use crate::carry::Place;
 use crate::files::link_to;
 use crate::server::port;
 
@@ -27,13 +29,23 @@ const BACKGROUND: Color = Color(8, 11, 51, 255);
 #[derive(Default)]
 pub struct Desk {
     /// Where the pages keep their things.
-    pub data: PathBuf,
+    data: PathBuf,
     is_quiz_open: AtomicBool,
     may_close: AtomicBool,
     is_ready: AtomicBool,
     /// A quiz opened from its file waits here until the page can take it.
-    pub waiting: Mutex<Option<PathBuf>>,
+    waiting: Mutex<Option<PathBuf>>,
     maximized: Mutex<Vec<String>>,
+}
+
+impl Desk {
+    pub fn new(data: PathBuf, waiting: Option<PathBuf>) -> Self {
+        Self {
+            data,
+            waiting: Mutex::new(waiting),
+            ..Default::default()
+        }
+    }
 }
 
 fn origin() -> String {
@@ -52,7 +64,7 @@ fn is_big_screen(url: &Url) -> bool {
 }
 
 /// Tells a page something, see `__qnahutHear` in bridge.js.
-fn tell(app: &AppHandle, label: &str, channel: &str, value: impl Serialize) {
+pub fn tell(app: &AppHandle, label: &str, channel: &str, value: impl Serialize) {
     let Some(window) = app.get_webview_window(label) else {
         return;
     };
@@ -82,6 +94,7 @@ fn build(
         .background_color(BACKGROUND)
         .data_directory(app.state::<Desk>().data.clone())
         .additional_browser_args(BROWSER_ARGS)
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .initialization_script(bridge)
         .initialization_script_for_all_frames(include_str!("frames.js"))
         // Files are dropped on the page itself.
@@ -110,7 +123,7 @@ fn build(
             }
         })
         .build()?;
-    reload_after_crash(&window);
+    crate::pages::watch(&window);
     // Whatever keeps the page from loading, there must be a window to see.
     let late = window.clone();
     thread::spawn(move || {
@@ -122,7 +135,7 @@ fn build(
 
 /// The page that is packed with the app, for when the server can't start.
 fn is_own_page(url: &Url) -> bool {
-    url.host_str() == Some("tauri.localhost")
+    url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri"
 }
 
 fn show(window: &WebviewWindow) {
@@ -138,17 +151,45 @@ fn show(window: &WebviewWindow) {
 }
 
 /// `problem` is why the server couldn't start, if it couldn't.
-pub fn open_desk(app: &AppHandle, problem: Option<String>) -> tauri::Result<()> {
+pub fn open_desk(
+    app: &AppHandle,
+    problem: Option<String>,
+    place: Option<Place>,
+) -> tauri::Result<()> {
     let url = match &problem {
         None => WebviewUrl::External(origin().parse().expect("a valid address")),
         Some(_) => WebviewUrl::App("index.html".into()),
     };
     let desk = build(app, "desk", "QNAHUT Tauri trial", url)?;
+    if let Some(place) = place {
+        put(&desk, place)?;
+    }
     if let Some(problem) = problem {
         // That page has no window buttons of its own.
         desk.set_decorations(true)?;
         let details = serde_json::json!({ "problem": problem, "port": port() });
         desk.eval(format!("window.addEventListener('load', () => explain({details})); window.explain?.({details})"))?;
+    }
+    Ok(())
+}
+
+/// Puts the window where the Electron version had it, if that screen is still there.
+fn put(window: &WebviewWindow, Place { bounds, maximized }: Place) -> tauri::Result<()> {
+    let is_visible = window.available_monitors()?.iter().any(|display| {
+        let scale = display.scale_factor();
+        let corner = display.position().to_logical::<f64>(scale);
+        let size = display.size().to_logical::<f64>(scale);
+        bounds.x < corner.x + size.width - 100.0
+            && bounds.x + bounds.width > corner.x + 100.0
+            && bounds.y >= corner.y - 10.0
+            && bounds.y < corner.y + size.height - 100.0
+    });
+    if is_visible {
+        window.set_position(LogicalPosition::new(bounds.x, bounds.y))?;
+        window.set_size(LogicalSize::new(bounds.width, bounds.height))?;
+    }
+    if maximized {
+        window.maximize()?;
     }
     Ok(())
 }
@@ -211,49 +252,6 @@ fn watch_displays(app: AppHandle) {
     });
 }
 
-/// The quiz is kept on disk and by the server, so loading again picks it up.
-#[cfg(windows)]
-fn reload_after_crash(window: &WebviewWindow) {
-    use std::time::Instant;
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-    };
-    use webview2_com::ProcessFailedEventHandler;
-
-    let page = window.clone();
-    let mut last_crash: Option<Instant> = None;
-    let _ = window.with_webview(move |webview| {
-        let handler = ProcessFailedEventHandler::create(Box::new(move |_sender, details| {
-            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
-            if let Some(details) = details {
-                unsafe { details.ProcessFailedKind(&mut kind)? };
-            }
-            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
-                page.app_handle().request_restart();
-            } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
-                let is_repeated = last_crash.is_some_and(|at| at.elapsed().as_secs() < 10);
-                last_crash = Some(Instant::now());
-                let page = page.clone();
-                thread::spawn(move || {
-                    thread::sleep(Duration::from_millis(if is_repeated { 3000 } else { 100 }));
-                    let _ = page.reload();
-                });
-            }
-            Ok(())
-        }));
-        let mut token = 0i64;
-        unsafe {
-            if let Ok(core) = webview.controller().CoreWebView2() {
-                let _ = core.add_ProcessFailed(&handler, &mut token);
-            }
-        }
-    });
-}
-
-#[cfg(not(windows))]
-fn reload_after_crash(_window: &WebviewWindow) {}
-
 pub fn focus_desk(app: &AppHandle) {
     if let Some(desk) = app.get_webview_window("desk") {
         let _ = desk.unminimize();
@@ -262,7 +260,9 @@ pub fn focus_desk(app: &AppHandle) {
 }
 
 pub fn open_file(app: &AppHandle, file: PathBuf) {
-    let desk = app.state::<Desk>();
+    let Some(desk) = app.try_state::<Desk>() else {
+        return;
+    };
     if desk.is_ready.load(Ordering::SeqCst) {
         tell(app, "desk", "files:open", link_to(&file));
     } else {
@@ -302,25 +302,6 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// During a quiz the computer and the projector stay awake.
-#[cfg(windows)]
-fn keep_awake(app: &AppHandle, is_on: bool) {
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn SetThreadExecutionState(flags: u32) -> u32;
-    }
-    const CONTINUOUS: u32 = 0x8000_0000;
-    const SYSTEM_AND_DISPLAY: u32 = 0x1 | 0x2;
-    let flags = CONTINUOUS | if is_on { SYSTEM_AND_DISPLAY } else { 0 };
-    // Windows forgets it when the thread that asked is gone, so the main one asks.
-    let _ = app.run_on_main_thread(move || {
-        unsafe { SetThreadExecutionState(flags) };
-    });
-}
-
-#[cfg(not(windows))]
-fn keep_awake(_app: &AppHandle, _is_on: bool) {}
-
 #[tauri::command(async)]
 pub fn window_minimize(window: WebviewWindow) {
     let _ = window.minimize();
@@ -357,7 +338,7 @@ pub fn quiz_state(app: AppHandle, open: bool, dirty: bool) {
     if was_open == open {
         return;
     }
-    keep_awake(&app, open);
+    crate::awake::keep(&app, open);
     // The big screen has nothing left to show once the quiz is closed.
     if !open {
         if let Some(screen) = app.get_webview_window("screen") {

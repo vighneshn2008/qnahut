@@ -33,6 +33,27 @@
     onMaximizedChange: listen('window:maximized-changed'),
   };
 
+  // Only Windows' browser itself knows where a dropped file is kept, see pages.rs.
+  let lastQuestion = 0;
+  function pathOf(file) {
+    const post = window.chrome?.webview?.postMessageWithAdditionalObjects;
+    if (!post) return Promise.resolve(null);
+    lastQuestion += 1;
+    const question = lastQuestion;
+    return new Promise((resolve) => {
+      const stop = listen('files:path')(({ id, path }) => {
+        if (id !== question) return;
+        stop();
+        resolve(path);
+      });
+      setTimeout(() => {
+        stop();
+        resolve(null);
+      }, 1000);
+      post.call(window.chrome.webview, { qnahutFile: question }, [file]);
+    });
+  }
+
   if (IS_DESK) {
     window.qnahutDesktop = {
       pickOpen: () => ask('files_pick_open'),
@@ -45,8 +66,11 @@
         ask('files_write', new Uint8Array(bytes), { headers: { path: encodeURIComponent(path) } }),
       modified: (path) => ask('files_modified', { path }),
       showInFolder: (path) => tell('files_show', { path }),
-      // Windows' own browser doesn't say where a dropped file is kept.
-      pathOf: () => null,
+      saveCopy: (name, bytes) =>
+        ask('files_save_copy', new Uint8Array(bytes), {
+          headers: { name: encodeURIComponent(name) },
+        }),
+      pathOf,
 
       setQuizState: ({ open, dirty }) =>
         tell('quiz_state', { open: open === true, dirty: dirty === true }),

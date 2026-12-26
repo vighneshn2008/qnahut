@@ -1,4 +1,5 @@
 import { inkOn, isHex, readableOn } from './colour.js';
+import { writeLink } from './files.js';
 import { orList } from './format.js';
 import {
   DEFAULT_EFFECTS,
@@ -126,14 +127,8 @@ export function themeToCssVars(theme) {
 
 export function downloadThemeJson(theme) {
   const blob = new Blob([JSON.stringify(theme, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(theme.name || 'qnahut-theme').toLowerCase().replace(/\s+/g, '-')}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const name = `${(theme.name || 'qnahut-theme').toLowerCase().replace(/\s+/g, '-')}.json`;
+  return writeLink({ name, download: true }, blob);
 }
 
 export function readThemeFile(file) {

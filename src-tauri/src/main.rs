@@ -1,18 +1,26 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod awake;
 mod carry;
 mod files;
+mod pages;
 mod server;
 mod windows;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
 
 use tauri::{Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
 
 fn main() {
+    // For tests: everything the app keeps goes into this folder.
+    let own_data = std::env::var_os("QNAHUT_DATA").map(PathBuf::from);
+    let place_file = own_data.as_ref().map_or_else(
+        || "window.json".to_string(),
+        |folder| folder.join("window.json").to_string_lossy().into_owned(),
+    );
     let window_state = tauri_plugin_window_state::Builder::default()
+        .with_filename(place_file)
         .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
         .with_denylist(&["screen"])
         .build();
@@ -41,37 +49,41 @@ fn main() {
             files::files_pick_save,
             files::files_read,
             files::files_write,
+            files::files_save_copy,
             files::files_modified,
             files::files_show,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle();
             let problem = server::start(handle).err();
-            let data = match std::env::var_os("QNAHUT_DATA") {
-                Some(folder) => PathBuf::from(folder),
+            let data = match own_data {
+                Some(folder) => folder,
                 None => app.path().app_local_data_dir()?,
             };
             std::fs::create_dir_all(&data)?;
             // With the port in use, the other version may still be writing.
-            if problem.is_none() {
-                carry::bring_over(&data);
-            }
+            let place = match problem {
+                None => carry::bring_over(&data),
+                Some(_) => None,
+            };
             app.manage(files::Allowed::load(&data));
             let arguments: Vec<String> = std::env::args().collect();
-            app.manage(windows::Desk {
-                data,
-                waiting: Mutex::new(files::in_arguments(&arguments)),
-                ..Default::default()
-            });
-            windows::open_desk(handle, problem)?;
+            app.manage(windows::Desk::new(data, files::in_arguments(&arguments)));
+            windows::open_desk(handle, problem, place)?;
             Ok(())
         })
         .on_window_event(windows::on_event)
         .build(tauri::generate_context!())
         .expect("QNAHUT could not start")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                server::stop(app);
+        .run(|app, event| match event {
+            RunEvent::Exit => server::stop(app),
+            // macOS hands files over this way.
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                if let Some(file) = urls.iter().find_map(|url| url.to_file_path().ok()) {
+                    windows::open_file(app, file);
+                }
             }
+            _ => {}
         });
 }

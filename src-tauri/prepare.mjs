@@ -17,8 +17,12 @@ await build({
   // Two optional speed-ups of ws, which it does without.
   external: ['bufferutil', 'utf-8-validate'],
 });
-fs.mkdirSync(path.join(here, 'binaries'), { recursive: true });
-fs.copyFileSync(
-  process.execPath,
-  path.join(here, 'binaries', 'qnahut-server-x86_64-pc-windows-msvc.exe'),
-);
+
+// On a Mac, the workflow puts both kinds of Node.js there itself.
+if (process.platform === 'win32') {
+  fs.mkdirSync(path.join(here, 'binaries'), { recursive: true });
+  fs.copyFileSync(
+    process.execPath,
+    path.join(here, 'binaries', 'qnahut-server-x86_64-pc-windows-msvc.exe'),
+  );
+}

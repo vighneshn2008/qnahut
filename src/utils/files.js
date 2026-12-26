@@ -91,6 +91,10 @@ export async function lastChange(link) {
 /** Writes the file and returns when it was changed. */
 export async function writeLink(link, blob) {
   if (link.download) {
+    if (desktop?.saveCopy) {
+      await desktop.saveCopy(link.name, await blob.arrayBuffer());
+      return null;
+    }
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -107,7 +111,7 @@ export async function writeLink(link, blob) {
 }
 
 /** A file dropped on the page. The desktop app also learns where it is kept. */
-export function linkForDrop(file) {
-  const path = desktop?.pathOf(file);
+export async function linkForDrop(file) {
+  const path = await desktop?.pathOf(file);
   return path ? { path, name: file.name } : { file, name: file.name };
 }

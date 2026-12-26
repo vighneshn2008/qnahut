@@ -58,7 +58,8 @@ in eleven rounds, with real photos and every kind of question.
 1. **Create a quiz.** Name it, add the teams and build the questions.
 2. **Open the big screen** from your desk. The desktop app puts it on the projector.
    For a separate computer or smart TV, use the code in **Screens and remote**.
-3. **Invite the teams.** Codes are shown one team at a time, so nobody sees another
+3. **Invite the teams.** **Table cards (PDF)** prints a page with a QR code for every table.
+   Or show the codes: they come one team at a time, so nobody sees another
    team's. Each team scans its own and is in. Nothing to install.
 4. **Play.** Start the timer, see who buzzed first, give the points, move on.
 5. **Crown the winners** with a ceremony for the top three.
@@ -92,8 +93,8 @@ buzzed, and the points. The team that buzzes comes up right under the question, 
 **Right** and **Wrong** beside its name, and a wrong tap can be undone. After a wrong
 answer, a question can pass to the next team or open to the others.
 
-Every shortcut is one letter. The space bar does nothing, so a stray tap can't disturb the
-quiz.
+Every shortcut is one letter, and works on the desk and on the big screen. The space bar
+does nothing, so a stray tap can't disturb the quiz.
 
 | Key | What it does             |
 | --- | ------------------------ |

@@ -2,13 +2,29 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.2.3] - 2026-12-26
 
 ### Added
 
 - The website has a page to try QNAHUT on: the big screen, three team phones, the desk and
   the remote, all playing the same quiz.
 - The website has a page to join from, which asks for the address of the quiz.
+- After the intro, the first start shows you around the home page and the quiz master's desk,
+  one button at a time. Show me around, on the home page, brings it back.
+- Invite teams can make table cards: a PDF with an A4 page for every team, with its players,
+  its name, its code and a QR code to join with.
+- The list of slides on the remote has a button at every slide that puts it on the big
+  screen.
+
+### Changed
+
+- The letters of the desk, such as `N` for next, also work on the big screen: in a browser,
+  on another computer, and while the desk shows another page or an open window.
+
+### Fixed
+
+- A press on the remote is no longer lost when an HTML question has just come up. Before,
+  Next sometimes did nothing there, and the question didn't come.
 
 ## [2.2.2] - 2026-12-25
 

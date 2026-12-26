@@ -1,12 +1,57 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 import { useSeen } from '../src/components/common/Pop.jsx';
 import CodePart from './code/CodePart.jsx';
 import Editor from './code/Editor.jsx';
 import { EXAMPLES } from './code/examples.js';
+import film from './film/round.mp4';
+import poster from './film/round.jpg';
 
 // It brings the whole question engine with it, so it waits until somebody is near.
 const TryIt = lazy(() => import('./guides/TryIt.jsx'));
+
+/** A round made with an AI chat, from the idea to the scores. Only its picture loads before play. */
+function RoundFilm() {
+  const videoRef = useRef(null);
+  const [isOn, setOn] = useState(false);
+
+  function play() {
+    const video = videoRef.current;
+    setOn(true);
+    video.controls = true;
+    video.focus({ preventScroll: true });
+    // Where a browser refuses, its own controls are there now.
+    video.play().catch(() => {});
+  }
+
+  return (
+    <div className="pane pane-film">
+      <div className="pane-bar">
+        <span>make-a-round.mp4</span>
+        <span className="pane-length">4:00</span>
+      </div>
+      <div className="pane-video">
+        <video
+          ref={videoRef}
+          controls={isOn}
+          playsInline
+          preload="none"
+          poster={poster}
+          width={1920}
+          height={1080}
+          aria-label="How to make your own round with an AI chat, with a spoken guide and subtitles"
+        >
+          <source src={film} type="video/mp4" />
+        </video>
+        {!isOn && (
+          <button type="button" className="btn btn-primary" onClick={play}>
+            <Play size={20} fill="currentColor" aria-hidden="true" /> Play the film
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** A question type of your own: its HTML, to change on the spot, beside what the room sees. */
 export default function OwnQuestion({ theme }) {
@@ -33,6 +78,7 @@ export default function OwnQuestion({ theme }) {
       guide="guides/questions.html"
       guideName="Read the question guide"
     >
+      <RoundFilm />
       <div className="pane" ref={paneRef}>
         <div className="pane-bar" role="group" aria-label="Example questions">
           {EXAMPLES.map(({ file }, i) => (

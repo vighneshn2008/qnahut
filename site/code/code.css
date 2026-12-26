@@ -339,6 +339,38 @@
   background: currentColor;
 }
 
+/* ---- The film: a round made with an AI chat ---- */
+.pane-film {
+  grid-column: 1 / -1;
+}
+
+.pane-length {
+  margin-left: auto;
+}
+
+.pane-video {
+  position: relative;
+}
+
+.pane-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+}
+
+/* Under the words of the film's picture, on its empty line. */
+.code-zone .pane-video .btn {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  min-height: clamp(44px, 4.4vw, 68px);
+  padding: 0 clamp(18px, 2.4vw, 40px);
+  font-size: clamp(15px, 1.6vw, 24px);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
 /* ---- The editor ---- */
 .editor {
   --type: 14px;

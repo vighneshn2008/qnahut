@@ -203,7 +203,7 @@ html {
   opacity: 0;
 }
 
-/* Below the big buttons: the six screens, with a gold light running round the edge. */
+/* Below the last big buttons: the six screens, with a gold light running round the edge. */
 @property --round {
   syntax: '<angle>';
   inherits: false;

@@ -174,7 +174,7 @@ export default function Site() {
     </a>
   );
   const tryIt = (
-    <a key="try" className="site-try-link" href="./try.html">
+    <a className="site-try-link" href="./try.html">
       <img src={screens} alt="" width={1600} height={900} />
       <span>
         <strong>Try it on the web</strong>
@@ -185,7 +185,7 @@ export default function Site() {
       </span>
     </a>
   );
-  const actions = [...(joinFirst ? [join, download, star] : [download, star, join]), tryIt];
+  const actions = joinFirst ? [join, download, star] : [download, star, join];
 
   return (
     <div className="app-root site" id="top" style={cssVars} data-motion={theme.effects.motion}>
@@ -229,7 +229,10 @@ export default function Site() {
             <HardwareBuzzer onPress={handlePress} />
           </CodeZone>
           <Faq />
-          <Finale>{actions}</Finale>
+          <Finale>
+            {actions}
+            {tryIt}
+          </Finale>
         </div>
       </Story>
     </div>

@@ -2,6 +2,16 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.2.6] - 2026-12-26
+
+### Added
+
+- After the team intros, every team picks a square on its phone, and its table is behind it.
+  A square that is taken is gone for the others. The big screen shows who sits where, and the
+  teams move to their tables. A team without a phone gets one of the tables that are left,
+  and a hardware buzzer picks any square with a press. This happens only before the first
+  points.
+
 ## [2.2.3] - 2026-12-26
 
 ### Added

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Printer } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
+import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
+import { suggestedName, writeLink } from '../../utils/files.js';
 import Button from '../common/Button.jsx';
 import NetworkHint from './NetworkHint.jsx';
 
@@ -49,6 +51,7 @@ export default function InvitePage({ onBack }) {
         <span className="sub-count">
           {joined} of {teams.length} in
         </span>
+        <TableCards quiz={quiz} />
       </header>
 
       <div className="invite">
@@ -122,6 +125,39 @@ export default function InvitePage({ onBack }) {
       </div>
       <NetworkHint />
     </main>
+  );
+}
+
+/** Makes a PDF with a page to stand on the table of each team. */
+function TableCards({ quiz }) {
+  const { theme } = useTheme();
+  const [state, setState] = useState('');
+
+  async function make() {
+    setState('busy');
+    try {
+      const { makeTableCards } = await import('../../utils/tableCards.js');
+      const pdf = await makeTableCards({ quiz, theme });
+      const name = suggestedName(quiz.name).replace(/\.qnahut$/, ' table cards.pdf');
+      await writeLink({ name, download: true }, pdf);
+      setState('');
+    } catch (error) {
+      console.error('The table cards could not be made.', error);
+      setState('failed');
+    }
+  }
+
+  return (
+    <>
+      {state === 'failed' && (
+        <span role="alert" className="form-error">
+          The cards couldn’t be made. Try again.
+        </span>
+      )}
+      <Button icon={Printer} onClick={make} disabled={state === 'busy'}>
+        {state === 'busy' ? 'Making the PDF…' : 'Table cards (PDF)'}
+      </Button>
+    </>
   );
 }
 

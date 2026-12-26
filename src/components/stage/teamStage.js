@@ -796,6 +796,17 @@ export function createTeamStage(canvas, { colors, effects, compact = false, stil
       if (step && !still) moments.crown(step, place);
       requestStill();
     },
+    /** What a still set shows, as a canvas, once the photo of a team is there too. */
+    async picture() {
+      const waits = [...seats.values()].filter((seat) => seat.photoSrc && !seat.photo);
+      for (let i = 0; i < 40 && waits.some((seat) => !seat.photo); i += 1)
+        await new Promise((resolve) => {
+          window.setTimeout(resolve, 50);
+        });
+      for (let i = 0; i < 24; i += 1) update(0.05);
+      arena.draw();
+      return canvas;
+    },
     start() {
       if (still) {
         requestStill();

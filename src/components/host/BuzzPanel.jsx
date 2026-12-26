@@ -21,6 +21,7 @@ export default function BuzzPanel() {
 
   return (
     <Panel
+      className="tour-buzzes"
       title={title}
       action={
         <Button

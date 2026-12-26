@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Clapperboard, FolderOpen, Play, Plus, Presentation } from 'lucide-react';
+import { Clapperboard, Compass, FolderOpen, Play, Plus, Presentation } from 'lucide-react';
 import { useConfirm } from '../../context/DialogContext.jsx';
 import { useDocument } from '../../context/DocumentContext.jsx';
 import { useNavigation, VIEWS } from '../../context/NavigationContext.jsx';
@@ -10,13 +10,38 @@ import { recents } from '../../utils/library.js';
 import { restoreMedia } from '../../utils/media.js';
 import * as storage from '../../utils/storage.js';
 import { fetchServerInfo } from '../../utils/sync.js';
+import { setTourStage, tourStage } from '../../utils/tour.js';
 import Button from '../common/Button.jsx';
 import PosterArt from '../common/PosterArt.jsx';
+import Tour from '../common/Tour.jsx';
 import StudioStage from '../landing/StudioStage.jsx';
 import FromSlides from './FromSlides.jsx';
 import GameShelf from './GameShelf.jsx';
 import Poster from './Poster.jsx';
 import UpdateNotice from './UpdateNotice.jsx';
+
+const TOUR = [
+  {
+    at: '.home-hero .btn-primary',
+    title: 'Make a quiz',
+    text: 'Name it, add the teams and write the questions. Everything can be changed later.',
+  },
+  {
+    at: '.home-hero .btn:not(.btn-primary)',
+    title: 'Or bring one',
+    text: 'Open a quiz that you saved, or let an AI turn a PowerPoint into one.',
+  },
+  {
+    at: '.games li:nth-child(-n + 8)',
+    title: 'Ready-made games',
+    text: 'Crossword, blurred picture, spin the wheel: click one to start a quiz with it.',
+  },
+  {
+    at: '[data-tour="demo"]',
+    title: 'See a finished quiz',
+    text: 'Open the demo, and the tour goes on at the quiz master’s desk.',
+  },
+];
 
 /** Every quiz on this computer, the last one opened first. */
 async function loadRecents() {
@@ -45,6 +70,7 @@ export default function Home() {
   const [opening, setOpening] = useState(null);
   const [dropping, setDropping] = useState(false);
   const [fromSlides, setFromSlides] = useState(false);
+  const [isTouring, setIsTouring] = useState(() => tourStage() === 'home');
   const pageRef = useRef(null);
   const heroRef = useRef(null);
   const studioRef = useRef(null);
@@ -111,6 +137,11 @@ export default function Home() {
   }
 
   const isNew = quizzes?.length === 0;
+
+  function endTour(next) {
+    setTourStage(next);
+    setIsTouring(false);
+  }
 
   return (
     <main
@@ -197,6 +228,7 @@ export default function Home() {
                 <button
                   type="button"
                   className="poster-open"
+                  data-tour="demo"
                   onClick={() => start('demo', openDemo)}
                 >
                   <PosterArt name="India quiz">
@@ -221,6 +253,17 @@ export default function Home() {
                   </button>
                 </li>
               )}
+              {isNew && (
+                <li className="poster is-demo">
+                  <button type="button" className="poster-open" onClick={() => setIsTouring(true)}>
+                    <PosterArt name="The tour">
+                      <Compass size={40} />
+                    </PosterArt>
+                    <strong>Show me around</strong>
+                    <span>What every button does</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </section>
         )}
@@ -231,6 +274,9 @@ export default function Home() {
           <footer className="home-foot">
             <button type="button" onClick={() => setView(VIEWS.INTRO)}>
               Watch the intro
+            </button>
+            <button type="button" onClick={() => setIsTouring(true)}>
+              Show me around
             </button>
           </footer>
         )}
@@ -246,6 +292,19 @@ export default function Home() {
         />
       )}
       {dropping && <div className="home-drop">Drop to open</div>}
+      {isTouring && quizzes && !fromSlides && (
+        <Tour
+          steps={TOUR}
+          last={[
+            'Open the demo',
+            () => {
+              endTour('desk');
+              start('demo', openDemo);
+            },
+          ]}
+          onSkip={() => endTour('')}
+        />
+      )}
     </main>
   );
 }

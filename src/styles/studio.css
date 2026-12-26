@@ -334,6 +334,55 @@ input[type='range'] {
   backdrop-filter: none;
 }
 
+/* ---- The walkthrough: one part of the page is lit, with a few words beside it ---- */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  -webkit-app-region: no-drag;
+}
+
+.tour-light {
+  position: absolute;
+  border: 3px solid var(--color-accent-primary);
+  border-radius: calc(var(--radius) + 6px);
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--color-bg-void) 76%, transparent);
+  transition: all 0.35s var(--ease);
+}
+
+.tour-card {
+  position: absolute;
+  width: min(370px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) * 1.25);
+  background: var(--color-bg-raised);
+  color: var(--color-text-primary);
+  box-shadow: 0 24px 70px #0009;
+}
+
+.tour-card h2 {
+  font-size: 21px;
+}
+
+.tour-card p {
+  margin: 10px 0 20px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.tour-card footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-count {
+  margin-right: auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

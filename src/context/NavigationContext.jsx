@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setTourStage } from '../utils/tour.js';
 
 export const VIEWS = {
   HOME: 'home',
@@ -23,7 +24,9 @@ function isFirstVisit() {
   }
 }
 
+/** After the first intro somebody is shown around. */
 export function markWelcomed() {
+  if (isFirstVisit()) setTourStage('home');
   try {
     window.localStorage.setItem(WELCOMED_KEY, '1');
   } catch {

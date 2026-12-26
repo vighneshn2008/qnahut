@@ -3,6 +3,7 @@ import { ExternalLink, MonitorSmartphone, QrCode, Settings, Users } from 'lucide
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useHostShortcuts } from '../../hooks/useHostShortcuts.js';
 import { checkPassword, openBigScreen } from '../../utils/sync.js';
+import { setTourStage, tourStage } from '../../utils/tour.js';
 import MainPanel from './MainPanel.jsx';
 import ScoringPanel from './ScoringPanel.jsx';
 import BuzzPanel from './BuzzPanel.jsx';
@@ -14,6 +15,7 @@ import QuestionManager from './QuestionManager.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 import Button from '../common/Button.jsx';
 import Panel from '../common/Panel.jsx';
+import Tour from '../common/Tour.jsx';
 import ViewButtons from '../common/ViewButtons.jsx';
 
 // Things needed before the quiz or now and then, kept off the desk itself.
@@ -35,9 +37,68 @@ const KEYS = [
   ['L', 'scores'],
 ];
 
+const TOUR = [
+  {
+    at: '.desk-rail',
+    title: 'Your questions',
+    text: 'All of them, in order. Click one to go to it. Edit questions opens the editor.',
+  },
+  {
+    at: '.now',
+    title: 'The question that is on now',
+    text: 'Only you see the answer here, and who buzzed first. Start the timer, show the answer to the room, and go on with Next.',
+  },
+  {
+    at: '.tour-scores',
+    title: 'Points',
+    text: 'Give or take points with one click. Undo takes the last one back.',
+  },
+  {
+    at: '.view-grid',
+    title: 'What the room sees',
+    text: 'Switch the big screen between the question, the timer, the scores and the winners.',
+  },
+  {
+    at: '.open-screen',
+    title: 'The big screen',
+    text: 'This opens it in a window of its own. Put it on the projector or the TV.',
+  },
+  {
+    at: '.tour-buzzes',
+    title: 'Who was first',
+    text: 'Buzzes line up here, fastest first. Clear lets everybody buzz again.',
+  },
+  {
+    at: '[data-tour="invite"]',
+    title: 'Bring the teams in',
+    text: 'Every team joins on a phone with its own code. You can also print a card for each table.',
+  },
+  {
+    at: '[data-tour="screens"]',
+    title: 'Your phone as a remote',
+    text: 'Run the quiz from anywhere in the room, or open the big screen on another computer.',
+  },
+  {
+    at: '[data-tour="teams"], [data-tour="settings"]',
+    title: 'Teams and settings',
+    text: 'Teams has the names, players and photos. Settings has the logo and the file of the quiz.',
+  },
+  {
+    at: '[data-tour="look"]',
+    title: 'Save and Theme',
+    text: 'Save keeps the quiz as a file. Theme changes the stage, the colours and the sounds.',
+  },
+  {
+    at: '.desk-keys',
+    title: 'Faster with the keyboard',
+    text: 'One letter does it. These also work while the big screen is in front. That’s all!',
+  },
+];
+
 export default function HostDashboard() {
   const { quiz, role, syncError, online, watchers, setProjectorView, resumeHost } = useQuiz();
   const [open, setOpen] = useState(null);
+  const [isTouring, setIsTouring] = useState(() => tourStage() === 'desk');
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -121,6 +182,10 @@ export default function HostDashboard() {
   const joined = quiz.teams.filter((team) => team.connected).length;
   const isOnAir = watchers.screens > 0;
   const close = () => setOpen(null);
+  function endTour() {
+    setTourStage('');
+    setIsTouring(false);
+  }
   const Dialog = DIALOGS[open];
   const Page = PAGES[open];
   if (Page) return <Page onBack={close} />;
@@ -131,7 +196,13 @@ export default function HostDashboard() {
         <h1>{quiz.name}</h1>
         <nav className="row gap-xs wrap" aria-label="Quiz setup">
           {MENU.map(({ key, label, icon }) => (
-            <Button key={key} variant="ghost" icon={icon} onClick={() => setOpen(key)}>
+            <Button
+              key={key}
+              variant="ghost"
+              data-tour={key}
+              icon={icon}
+              onClick={() => setOpen(key)}
+            >
               {label}
               {key === 'invite' && (
                 <span className={`desk-count ${joined === quiz.teams.length ? 'is-full' : ''}`}>
@@ -187,6 +258,7 @@ export default function HostDashboard() {
       </div>
 
       {Dialog && <Dialog onClose={close} />}
+      {isTouring && <Tour steps={TOUR} last={['Start the show', endTour]} onSkip={endTour} />}
     </main>
   );
 }

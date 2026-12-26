@@ -58,6 +58,7 @@ export default function TopBar() {
               </span>
               <Button
                 variant="ghost"
+                data-tour="look"
                 icon={Save}
                 onClick={() => save()}
                 disabled={saving || !isDirty}
@@ -68,7 +69,12 @@ export default function TopBar() {
             </>
           )}
           {!isGuest && !isStudio && (
-            <Button variant="ghost" icon={Palette} onClick={() => setThemeOpen(true)}>
+            <Button
+              variant="ghost"
+              data-tour="look"
+              icon={Palette}
+              onClick={() => setThemeOpen(true)}
+            >
               Theme
             </Button>
           )}

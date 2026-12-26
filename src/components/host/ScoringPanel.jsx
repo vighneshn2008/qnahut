@@ -17,6 +17,7 @@ export default function ScoringPanel() {
 
   return (
     <Panel
+      className="tour-scores"
       title="Scores"
       action={
         <Button variant="ghost" icon={Undo2} onClick={undoScore} disabled={!last}>

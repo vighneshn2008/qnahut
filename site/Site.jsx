@@ -112,6 +112,8 @@ export default function Site() {
   // Someone on a phone is here to join. Someone at a computer is here to host.
   const [joinFirst] = useState(isPhone);
   const [isPastTour, setPastTour] = useState(false);
+  // The 3D stage behind the page, once it is up. Null on a device that can't show it.
+  const [studio, setStudio] = useState(null);
   // Null until the visitor turns the sound on or off, or presses a buzzer.
   const [sound, setSound] = useState(null);
   const bodyRef = useRef(null);
@@ -195,7 +197,9 @@ export default function Site() {
           <span>QNAHUT</span>
         </a>
         <nav aria-label="On this page">
-          <a href="./try.html">Try it</a>
+          <a className="site-bar-try" href="./try.html">
+            Try it<span> on the web</span>
+          </a>
           <a href="#show">The show</a>
           <a href="#start">Get started</a>
           <a href="#customize">Customize</a>
@@ -213,13 +217,14 @@ export default function Site() {
         setTheme={changeTheme}
         actions={actions}
         logo={logo}
+        onStudio={setStudio}
         isLoud={sound === true}
         Picture={Shot}
         pictures={pictures}
       >
         <div className="site-body" ref={bodyRef}>
           <Film />
-          <TryIt />
+          <TryIt studio={studio} onPress={handlePress} />
           <Show pictures={pictures} />
           <Steps />
           <FromSlides />

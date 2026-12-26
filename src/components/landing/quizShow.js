@@ -180,6 +180,8 @@ export function createQuizShow(arena, { still = false } = {}) {
   // When everybody was last asked to cheer, by the clock.
   let cheerAt = -99;
   let clock = 0;
+  // Everybody waits for the visitor to press the giant buzzer.
+  let isInviting = false;
 
   const isOpening = () => story.round === 0 && story.winner === FIRST_WINNER;
   const winnerOf = () => seats[story.winner];
@@ -294,7 +296,7 @@ export function createQuizShow(arena, { still = false } = {}) {
   const way = new THREE.Vector3();
   /** The team's phone flies from the audience onto the desk and becomes its buzzer. */
   function flyPhone(seat, i) {
-    const isDue = prelude;
+    const isDue = prelude && !isInviting;
     const along = isDue ? ramp(prelude.time, joinedAt(i) - 0.85, joinedAt(i)) : 0;
     const { phone, buzzer } = seat;
     phone.visible = along > 0 && along < 1;
@@ -313,6 +315,7 @@ export function createQuizShow(arena, { still = false } = {}) {
    * desk and its players come and go.
    */
   function momentOf(seat, i, now) {
+    if (isInviting) return { act: {} };
     const { t, phase, buzzed, correct } = now;
     if (prelude) {
       const here = presence(i);
@@ -359,7 +362,7 @@ export function createQuizShow(arena, { still = false } = {}) {
 
   function moveTeams(delta, now) {
     const ease = (rate) => (still ? 1 : 1 - Math.exp(-delta * rate));
-    const all = seats.map(({ score }) => score);
+    const all = seats.map(({ score }) => (isInviting ? 0 : score));
     const best = Math.max(...all);
     const least = Math.min(...all);
     seats.forEach((seat, i) => {
@@ -407,6 +410,7 @@ export function createQuizShow(arena, { still = false } = {}) {
     const isShowing = prelude && !isTitle && !isTyping;
     let pose = POSES.hostTalk;
     if (cheering) pose = POSES.hostCheer;
+    else if (isInviting) pose = POSES.hostPoint;
     else if (mode === 'master' || isTyping) pose = POSES.hostDesk;
     else if (isShowing || mode === 'board' || mode === 'scores') pose = POSES.hostPoint;
     else if (!prelude && buzzed) pose = POSES.hostListen;
@@ -429,7 +433,7 @@ export function createQuizShow(arena, { still = false } = {}) {
 
   let bubbles = 1;
   function moveBubble(delta, at) {
-    const isTold = mode === 'round';
+    const isTold = mode === 'round' && !isInviting;
     bubbles += ((isTold ? 1 : 0) - bubbles) * (1 - Math.exp(-delta * 10));
     const winner = winnerOf();
     const said = prelude ? 0 : pop(ramp(story.time, ANSWER, ANSWER + 0.32));
@@ -447,7 +451,7 @@ export function createQuizShow(arena, { still = false } = {}) {
     clock = now;
     figures.clock.value = now;
     modeTime += delta;
-    if (mode === 'round' && !prelude) {
+    if (mode === 'round' && !prelude && !isInviting) {
       story.time = Math.min(part ? PARTS[part].until : HOLD, story.time + delta);
     }
     if (story.phase === 'question' && story.time >= BUZZ) enter('buzz');
@@ -464,13 +468,15 @@ export function createQuizShow(arena, { still = false } = {}) {
     // Waits for the camera to arrive before the scores move.
     grown = smooth(clamp01((modeTime - 0.8) / 1.3));
 
-    if (prelude) showPrelude();
+    if (isInviting) show('invite', 'invite');
+    else if (prelude) showPrelude();
     else if (phase === 'correct' && isOpening() && past > WINNER_AFTER) showRound('winner');
     else showRound(phase);
     const isAsking = !prelude && (phase === 'question' || phase === 'buzz') && t > 0;
     screen.setClock(isAsking ? 1 - (Math.min(t, BUZZ) / BUZZ) * 0.62 : 1);
 
-    const isUp = !prelude && (mode === 'scores' || (hasPillars && past > RISE_AFTER));
+    const isUp =
+      !prelude && !isInviting && (mode === 'scores' || (hasPillars && past > RISE_AFTER));
     const since = mode === 'scores' ? modeTime - 0.6 : past - RISE_AFTER;
     raised = still || !isUp ? Number(isUp) : pop(clamp01(since / 0.9));
 
@@ -520,6 +526,12 @@ export function createQuizShow(arena, { still = false } = {}) {
       if (isNow(PRELUDE.design)) events.onDesign?.();
       if (isNow(deskAt(3))) events.onDesks?.();
     },
+    /** The board asks to press the giant buzzer, and the quiz waits. */
+    setInviting(next) {
+      if (next === isInviting) return;
+      isInviting = next;
+      restart();
+    },
     /** Where the quiz master looks from. */
     eyes: new THREE.Vector3(-0.42, STAGE.height + PODIUM.height + 2.2, PODIUM.z),
     /** Returns true if that changed anything. */
@@ -552,11 +564,11 @@ export function createQuizShow(arena, { still = false } = {}) {
     },
     /** 0 to 1 while a player has the floor, so the studio can dim around them. */
     focus: () =>
-      mode === 'round' && !prelude
+      mode === 'round' && !prelude && !isInviting
         ? clamp01((story.time - BUZZ) * 5) * clamp01((CORRECT - story.time) * 6)
         : 0,
     /** True while the winning team is being celebrated. */
-    celebrating: () => mode === 'round' && !prelude && story.phase === 'correct',
+    celebrating: () => mode === 'round' && !prelude && !isInviting && story.phase === 'correct',
     /** The team that buzzed, or will. */
     winner: winnerOf,
     setMode(next) {
@@ -597,6 +609,7 @@ export function createQuizShow(arena, { still = false } = {}) {
     buzz(index) {
       const isBusy =
         prelude ||
+        isInviting ||
         story.phase === 'buzz' ||
         (story.phase === 'correct' && story.time < CORRECT + 1.4);
       if (isBusy) return null;

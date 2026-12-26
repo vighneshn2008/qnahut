@@ -7,6 +7,7 @@ import { clamp01, rise, smooth } from '../stage/shapes.js';
 import { FONT } from '../stage/type.js';
 import { createHall } from './hall.js';
 import { createMess } from './mess.js';
+import { createPlayDesk } from './playDesk.js';
 import { createQuizShow, STAGE } from './quizShow.js';
 import { createShowName } from './showName.js';
 import {
@@ -166,6 +167,7 @@ export function createStudio(
   const name = createShowName(arena);
   const crowd = createCrowd(arena, rowsOf(2, 21));
   const hall = createHall(arena);
+  const desk = createPlayDesk(arena);
   let disposed = false;
 
   /* ---- State ---- */
@@ -185,10 +187,13 @@ export function createStudio(
   let opening = Infinity;
   let plan = OPENING;
   let isHome = false;
-  // Which part of the website is on: its 'story', the 'finale', or the way from a seat in
-  // the hall to the quiz 'master', whose eyes it then looks through.
+  // Which part of the website is on: its 'story', the giant buzzer to 'play', the
+  // 'finale', or the way from a seat in the hall to the quiz 'master', whose eyes it then looks through.
   let act = 'story';
   let actAt = 0;
+  // Where on the window the page has its button for the giant buzzer, in pixels.
+  const spot = { x: 0, y: 0, width: 100 };
+  let isStruck = false;
   // Where the page is: two steps for every stop, one at rest and one on the way.
   const scroll = { target: 0, now: 0 };
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -346,6 +351,7 @@ export function createStudio(
     show.recolor(choices);
     crowd.recolor();
     hall.recolor();
+    desk.recolor();
     requestStill();
   }
 
@@ -424,6 +430,21 @@ export function createStudio(
     }
     show.setPrelude(null);
     show.setPart(time < 20.4 ? 'question' : time < 23.1 ? 'buzz' : 'correct');
+  }
+
+  /** From the visitor's desk, with the giant buzzer on it. */
+  function playPose() {
+    const drift = still ? 0 : Math.sin(clock * 0.23) * 0.5;
+    const lift = camera.aspect < 1.15 ? 0.2 : 0.065;
+    return { eye: [drift, 3.3, 16], look: [0, 3, -1], lift, close: 1 };
+  }
+
+  function dressBuzzer(delta) {
+    const color = isStruck ? palette.success : palette.secondary;
+    const text = isStruck ? 'GO!' : 'TRY IT';
+    desk.buzzer.set({ color, lit: isStruck ? 0.9 : 0.6, text });
+    desk.buzzer.update(delta);
+    desk.light(isStruck ? color : palette.primary, isStruck ? 0.5 : 0.28);
   }
 
   /** From the front of the hall up to the quiz master, and round into the same view. */
@@ -591,7 +612,7 @@ export function createStudio(
     const celebrating = show.celebrating();
     const focus = show.focus();
     const isOver = opening === Infinity;
-    const place = act === 'master' ? 1.5 : placeNow();
+    const place = act === 'master' || act === 'play' ? 1.5 : placeNow();
     const title = isTitle();
     let want = { dim: 0.12, key: 1, rimA: 1, rimB: 1 };
     let beam = { rest: 0.34 };
@@ -612,6 +633,8 @@ export function createStudio(
         glow = { x, y: y + 0.4, z: z + 1.4, power: 14, color: palette.primary };
       }
       speed = 16;
+    } else if (act === 'play') {
+      beam = { rest: 0.42 };
     } else if (title) {
       want.dim = 0.05;
       beam = { rest: 0.5, spread: 1.9 };
@@ -805,15 +828,21 @@ export function createStudio(
       }
       if (intro.time >= INTRO_SECONDS) finishIntro();
     }
-    if (story) playStory(delta);
+    if (story && act !== 'play') playStory(delta);
     playOpening(delta);
     const time = intro ? intro.time : INTRO_SECONDS;
 
     let pose = null;
     if (act === 'finale') pose = { ...FINALE, close: 0, lift: camera.aspect < 1.15 ? 0.13 : 0.2 };
     if (act === 'master') pose = masterPose();
+    if (act === 'play') pose = playPose();
     pose = pose || cameraFor();
     placeCamera(intro ? introPose(time, pose) : pose);
+
+    if (act === 'play') {
+      desk.place(camera, size, spot);
+      dressBuzzer(delta);
+    }
 
     // Nobody sees the head they look out of.
     const isHim = act === 'master' && camera.position.z < show.eyes.z + 1.25;
@@ -826,7 +855,7 @@ export function createStudio(
     // From the stage the letters fly up over the board.
     let flight = 1;
     if (intro) flight = rise(time, -1.6, 0.3);
-    else if (act !== 'story') flight = act === 'master' ? 1 : 0;
+    else if (act !== 'story') flight = act === 'finale' ? 0 : 1;
     else if (story) flight = rise(placeNow(), 0.05, 0.85);
     // In a close-up of the board the name waits out of sight above it.
     let near = 0;
@@ -834,7 +863,7 @@ export function createStudio(
       near =
         rise(time, 0.8, 2) * (1 - rise(time, 7.3, 8.8)) +
         rise(time, 15.4, 17) * (1 - rise(time, 21.4, 22.8));
-    else if (act !== 'story') near = act === 'master' ? 1 : 0;
+    else if (act !== 'story') near = act === 'finale' ? 0 : 1;
     else if (story) near = clamp01(1.8 - Math.abs(placeNow() - 1.5) * 1.6);
     name.move(flight, clock, smooth(near) * 2.4);
     if (title && clock - glintAt > 7) glintAt = clock;
@@ -846,7 +875,8 @@ export function createStudio(
     const inHall = camera.position.z < 5.5;
     // From behind, the board would only be a black bar across the hall.
     show.screen.group.visible = camera.position.z > -2.3;
-    crowd.hall.visible = isWide || inHall;
+    // At the giant buzzer the visitor sits where the audience would be.
+    crowd.hall.visible = (isWide || inHall) && act !== 'play';
     if (crowd.hall.visible) crowd.move(clock, mood.joy, arena.lightning.level());
     hall.update(clock, mood.joy, inHall, canvas.height);
   }
@@ -1059,8 +1089,8 @@ export function createStudio(
       return true;
     },
     /**
-     * Which part of the website is on the stage: its 'story'; the 'finale', with the whole
-     * cast back for a bow; or 'master', where the visitor becomes the quiz master.
+     * Which part of the website is on the stage: its 'story'; the giant buzzer to 'play';
+     * the 'finale', with the whole cast back for a bow; or 'master', where the visitor becomes the quiz master.
      */
     setAct(next) {
       if (next === act) return;
@@ -1070,6 +1100,9 @@ export function createStudio(
       cues.length = 0;
       joyUntil = -9;
       scroll.now = scroll.target;
+      isStruck = false;
+      desk.group.visible = act === 'play';
+      show.setInviting(act === 'play');
       requestStill();
       if (still || act === 'story') return;
       arena.fadeIn(0.5);
@@ -1078,6 +1111,25 @@ export function createStudio(
         show.cheer();
         cue(MASTER_FOR * 0.8, () => (joyUntil = Infinity));
       }
+    },
+    /** Where on the window the button is: its middle and its width, in pixels. */
+    setSpot(x, y, width) {
+      Object.assign(spot, { x, y, width });
+    },
+    /** The visitor's finger goes down on the giant buzzer, or lets go of it. */
+    pressBuzzer(isDown) {
+      desk.buzzer.press(isDown ? 1 : 0);
+    },
+    /** The press counts: lightning, and the cast cheers. Or everything is as before it. */
+    strikeBuzzer(isOn = true) {
+      isStruck = isOn;
+      requestStill();
+      if (!isOn || still || act !== 'play') return;
+      arena.strike(desk.buzzer.topOf(new THREE.Vector3()));
+      desk.buzzer.hit();
+      show.cheer();
+      joyUntil = clock + 3;
+      floor.wave(0, 5, palette.secondary, { power: 0.9, speed: 11, life: 1.7 });
     },
     /** True if there is something to press at this point of the page. */
     canPress: (clientX, clientY) => Boolean(targetAt(clientX, clientY)),

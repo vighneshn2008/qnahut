@@ -17,6 +17,12 @@ html {
   color: var(--color-bg-void);
 }
 
+/* The same for every system, as wide as the longest name needs. */
+.site a.site-download {
+  justify-content: center;
+  width: 276px;
+}
+
 /* ---- Top bar ---- */
 .site {
   --bar: 65px;
@@ -60,6 +66,11 @@ html {
   text-decoration-color: var(--color-accent-primary);
   text-decoration-thickness: 3px;
   text-underline-offset: 7px;
+}
+
+/* The way to the Try it page. It is the only link that stays in the bar on a phone. */
+.site a.site-bar-try {
+  color: var(--color-accent-primary);
 }
 
 .site-bar button,
@@ -283,30 +294,141 @@ html {
   }
 }
 
-/* ---- Try it: a picture of the six screens that opens them ---- */
-.site-try-open {
+/* ---- Try it: a giant buzzer that opens the page for it. This page is transparent here, and the 3D stage shows behind it ---- */
+.site-play {
   position: relative;
-  display: block;
-  max-width: 1320px;
-  margin: clamp(28px, 3vw, 44px) auto 0;
+  height: 150vh;
+  height: 150svh;
+  /* Its own window onto the stage reaches up under the bar. */
+  scroll-margin-top: -64px;
 }
 
-.site-try-open img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 18px;
-}
-
-.site-try-open .btn {
+/* The stage comes out of the dark, and goes back into it. */
+.site-play::before,
+.site-play::after {
+  content: '';
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 26vh;
+  background: linear-gradient(var(--color-bg-void), transparent);
+  pointer-events: none;
 }
 
-.site-try-open:hover .btn {
-  transform: translate(-50%, -50%) scale(1.05);
+.site-play::after {
+  inset: auto 0 0;
+  background: linear-gradient(transparent, var(--color-bg-void));
+}
+
+.play-view {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 clamp(90px, 10vw, 170px);
+  height: 100vh;
+  height: 100svh;
+  padding: 0 4vw 4vh;
+  overflow: clip;
+}
+
+/* As wide as the cap of the giant buzzer. */
+.play-buzzer.buzzer {
+  --size: min(64vw, 30vh);
+  margin: 0;
+}
+
+/* The stage has a buzzer of its own under this one, which only has to be there. */
+.landing:not(.no-3d) .play-buzzer {
+  background: none;
+  box-shadow: none;
+}
+
+.landing:not(.no-3d) .play-buzzer::after {
+  display: none;
+}
+
+.landing:not(.no-3d) .play-buzzer .buzzer-cap {
+  opacity: 0;
+}
+
+.landing:not(.no-3d) .play-told {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.play-status {
+  max-width: 15em;
+  color: var(--color-text-primary);
+  font-size: clamp(17px, 1.5vw, 22px);
+  font-weight: 650;
+  text-wrap: balance;
+  animation: play-pop 0.4s var(--spring);
+}
+
+.play-status:first-of-type {
+  justify-self: end;
+  text-align: right;
+}
+
+.play-status strong {
+  display: block;
+  color: var(--color-accent-primary);
+  font-family: var(--brand);
+  font-size: clamp(22px, 2.2vw, 34px);
+  line-height: 1.2;
+}
+
+@keyframes play-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* Without 3D the page shows the round itself. */
+.no-3d .site-play {
+  height: auto;
+}
+
+.no-3d .play-view {
+  position: static;
+  height: auto;
+  min-height: 100vh;
+  row-gap: 30px;
+  padding-block: 90px 60px;
+}
+
+.no-3d .play-told {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 20px;
+  max-width: 1100px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.play-board {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  min-height: 250px;
+  padding: 30px;
+  border: 10px solid var(--color-accent-primary);
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 20%, var(--color-bg-raised), var(--color-bg-void));
+}
+
+.play-question {
+  font-family: var(--brand);
+  font-size: clamp(26px, 3.6vw, 52px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 /* ---- Pictures of the app ---- */
@@ -724,12 +846,35 @@ html {
 }
 
 @media (max-width: 860px) {
-  .site-bar nav {
+  .site-bar nav a:not(.site-bar-try),
+  .site-bar-try span {
     display: none;
   }
 
   .site-bar {
     gap: 10px;
+  }
+
+  .play-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto minmax(96px, auto);
+    justify-items: center;
+    gap: 0;
+    padding: 0 20px 3vh;
+  }
+
+  .play-view .play-status {
+    justify-self: center;
+    text-align: center;
+  }
+
+  .play-status:first-of-type {
+    margin-bottom: 1.5vh;
+  }
+
+  /* The giant buzzer fills the foot of a phone. */
+  .play-view .play-status:last-of-type {
+    display: none;
   }
 
   .site-slides,
@@ -778,7 +923,8 @@ html {
   .shot img,
   .shot img.is-new,
   .step-button > span,
-  .site-try-link {
+  .site-try-link,
+  .play-status {
     animation: none;
   }
 }
@@ -815,7 +961,7 @@ html {
     margin-left: auto;
   }
 
-  /* Star and Join share a row, so the logo screen fits a phone. */
+  /* Short words, so the logo screen fits a phone. */
   .site-wide {
     display: none;
   }
@@ -826,5 +972,11 @@ html {
 
   .site .landing-actions .btn-primary {
     flex-basis: 218px;
+  }
+
+  /* Side by side, with only the name of the system. */
+  .site .landing-actions .site-download {
+    flex: 1 1 calc(50% - 7px);
+    width: auto;
   }
 }

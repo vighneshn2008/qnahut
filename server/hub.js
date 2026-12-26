@@ -158,7 +158,11 @@ function buzzerFrom(value, epoch) {
   };
 }
 
-export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}) {
+export function createHub({
+  isHostMachine = isThisMachine,
+  now = Date.now,
+  localName = () => null,
+} = {}) {
   const rooms = new Map();
   const clients = new Set();
   const failures = new Map();
@@ -425,7 +429,11 @@ export function createHub({ isHostMachine = isThisMachine, now = Date.now } = {}
     const address = request.socket.remoteAddress;
 
     if (pathname === '/__qnahut-host') {
-      sendJson(response, 200, { host: localHostAddress(), isHost: isHostMachine(address) });
+      sendJson(response, 200, {
+        host: localHostAddress(),
+        name: localName(),
+        isHost: isHostMachine(address),
+      });
       return;
     }
 

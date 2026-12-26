@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { fetchServerInfo } from '../utils/sync.js';
 
-/** This server's address as other devices on the network see it. */
-export function useShareOrigin() {
+/** An address without its http://, as people type it. */
+export const bare = (link) => link.replace(/^https?:\/\//, '');
+
+/**
+ * This server as other devices on the network see it: the `origin` for links and QR
+ * codes, and the `name` people can type instead (qnahut.local), if it has one.
+ */
+export function useShareAddress() {
   const [origin, setOrigin] = useState(() => window.location.origin);
+  const [name, setName] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -13,6 +20,7 @@ export function useShareOrigin() {
       if (!active || !data?.host) return;
       const port = window.location.port ? `:${window.location.port}` : '';
       setOrigin(`${window.location.protocol}//${data.host}${port}`);
+      setName(data.name || null);
     }
     look();
     // The address changes when the computer moves to another network.
@@ -23,7 +31,7 @@ export function useShareOrigin() {
     };
   }, []);
 
-  return origin;
+  return { origin, name };
 }
 
 /** A QR picture for `text`, or an empty string until it is drawn. */
@@ -56,7 +64,8 @@ export function useQrCode(text, width = 480) {
  * scanning is enough; it sits after '#', so it is never sent in a request.
  */
 export function useJoinCode(quizId, code) {
-  const base = `${useShareOrigin()}/join?quiz=${encodeURIComponent(quizId)}`;
+  const { origin, name } = useShareAddress();
+  const base = `${origin}/join?quiz=${encodeURIComponent(quizId)}`;
   const link = code ? `${base}#code=${encodeURIComponent(code)}` : base;
-  return { link, qr: useQrCode(link) };
+  return { origin, name, qr: useQrCode(link) };
 }

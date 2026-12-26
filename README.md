@@ -185,9 +185,11 @@ so if you open it again they are back in with the same codes and nothing to scan
 
 1. Put them on the same Wi-Fi as the quiz computer. Guest Wi-Fi often keeps devices apart.
 2. Type the whole address from **Invite teams**, including `http://` and the number at the end.
+   `qnahut.local` needs no numbers, but some Android phones and some Wi-Fi don't know such
+   names. The number under it always leads to the same place.
 3. Allow QNAHUT through the firewall (`node.exe` if you use `npm run dev`). An
    antivirus with its own firewall, such as Quick Heal, needs its own rule: allow
-   the program, or incoming TCP port 3000.
+   the program, or incoming TCP ports 3000 and 80, and UDP port 5353 for the name.
 
 **"Port 3000 is already in use"**
 

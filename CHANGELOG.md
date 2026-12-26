@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Teams can type `qnahut.local` instead of numbers to join, and it stays the same on every
+  Wi-Fi. It works without internet. The number is still there, and in the QR code, for phones
+  that don't know such names. A second QNAHUT on the same Wi-Fi becomes `qnahut-2.local`.
+
 ## [2.2.6] - 2026-12-26
 
 ### Added

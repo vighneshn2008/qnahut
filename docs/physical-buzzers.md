@@ -26,6 +26,8 @@ phone does, so there is nothing to install or switch on in the app.
 - The address and a team's code. In QNAHUT, open your quiz and choose **Invite teams**.
 
 For `http://192.168.1.20:3000/join`, the host is `192.168.1.20` and the port is `3000`.
+If your device can look up `.local` names (mDNS), `qnahut.local` is the host too, and it stays
+the same on every network.
 
 Give each device its own team's code. A phone and a device can share a code too, and then
 the first press of either one counts for the team.
@@ -347,4 +349,5 @@ A button, a light and a small board: the
   answer by**. Presses are ignored on slides and in games played out loud. Also check that
   you send the newest `epoch`.
 - **You opened a different quiz.** Restart the device so it joins the new one.
-- **The address changed.** Give the quiz computer a fixed address in your router.
+- **The address changed.** Use `qnahut.local`, or give the quiz computer a fixed address in
+  your router.

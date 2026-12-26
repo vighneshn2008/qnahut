@@ -5169,6 +5169,11 @@ textarea.slide-body:focus {
   font-weight: 650;
 }
 
+.show-lobby .show-link-number {
+  margin-top: -0.35em;
+  font-size: clamp(1.1rem, 1.6vw, 2.4rem);
+}
+
 .show-count strong {
   display: inline-block;
   color: var(--color-accent-primary);

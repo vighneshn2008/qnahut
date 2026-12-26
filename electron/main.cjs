@@ -13,6 +13,7 @@ const devUrl = process.env.QNAHUT_DEV_URL || 'http://127.0.0.1:5173';
 const appPort = Number(process.env.QNAHUT_PORT || 3000);
 const origin = isDev ? new URL(devUrl).origin : `http://127.0.0.1:${appPort}`;
 let localServer;
+let localName;
 let windows;
 
 /** Windows can let two programs share a port, so ask whether anyone answers. */
@@ -32,11 +33,12 @@ async function startLocalServer() {
 
   // The room server is an ES module shared with the Vite dev server.
   const load = (name) => import(pathToFileURL(path.join(__dirname, '..', 'server', name)).href);
-  const [{ createHub }, { localHostAddress }] = await Promise.all([
+  const [{ createHub }, { localHostAddress }, { shareName }] = await Promise.all([
     load('hub.js'),
     load('network.js'),
+    load('localName.js'),
   ]);
-  const hub = createHub();
+  const hub = createHub({ localName: () => localName?.address() ?? null });
   const distDirectory = path.join(__dirname, '..', 'dist');
   const indexFile = path.join(distDirectory, 'index.html');
 
@@ -67,10 +69,14 @@ async function startLocalServer() {
     });
   }
 
-  localServer = http.createServer((request, response) => {
-    hub.middleware(request, response, () => serveStatic(request, response));
-  });
-  hub.attach(localServer);
+  const createServer = () => {
+    const server = http.createServer((request, response) => {
+      hub.middleware(request, response, () => serveStatic(request, response));
+    });
+    hub.attach(server);
+    return server;
+  };
+  localServer = createServer();
 
   await new Promise((resolve, reject) => {
     localServer.once('error', reject);
@@ -78,6 +84,7 @@ async function startLocalServer() {
     // minute or two after QNAHUT closes.
     localServer.listen(appPort, resolve);
   });
+  localName = shareName({ port: appPort, createServer });
   console.log(`QNAHUT available on http://${localHostAddress()}:${appPort}`);
 }
 
@@ -220,7 +227,10 @@ function launch() {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
-  app.on('will-quit', () => localServer?.close());
+  app.on('will-quit', () => {
+    localName?.stop();
+    localServer?.close();
+  });
 }
 
 // Sounds and films on the big screen start without a click there first.

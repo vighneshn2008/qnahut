@@ -13,7 +13,7 @@ import { canPickTables, teamsByTable } from '../../../server/tables.js';
 import { useQuiz } from '../../context/QuizContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useDeskKeys } from '../../hooks/useHostShortcuts.js';
-import { useJoinCode } from '../../hooks/useJoinCode.js';
+import { bare, useJoinCode } from '../../hooks/useJoinCode.js';
 import { usesFrame } from '../../live/frameDocument.js';
 import { answersOf, currentPoints, liveOf } from '../../state/live.js';
 import { wasPassedOn } from '../../state/passing.js';
@@ -368,7 +368,8 @@ function textSize(text = '') {
 }
 
 function LobbyView({ quiz }) {
-  const { link, qr } = useJoinCode(quiz.id);
+  const { origin, name, qr } = useJoinCode(quiz.id);
+  const number = `${bare(origin)}/join`;
   const joined = quiz.teams.filter((team) => team.connected).length;
   useSoundForMore('join', joined);
   return (
@@ -377,7 +378,8 @@ function LobbyView({ quiz }) {
       <div>
         <h1>Scan to join</h1>
         <p>Then type your team code.</p>
-        <p className="show-link">{link.replace(/^https?:\/\//, '').replace(/\?.*$/, '')}</p>
+        <p className="show-link">{name ? `${name}/join` : number}</p>
+        {name && <p className="show-link-number">or {number}</p>}
         <p className="show-count" role="status">
           <strong key={joined}>{joined}</strong> of {quiz.teams.length} in their seats
         </p>

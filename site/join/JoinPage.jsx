@@ -55,7 +55,9 @@ export default function JoinPage() {
     event.preventDefault();
     const link = joinLink(address, card?.code || code);
     if (!link) {
-      setProblem('That isn’t an address on this Wi-Fi. It looks like 192.168.1.20.');
+      setProblem(
+        'That isn’t an address on this Wi-Fi. It looks like qnahut.local or 192.168.1.20.',
+      );
       return;
     }
     rememberAddress(address.trim());
@@ -117,7 +119,7 @@ export default function JoinPage() {
               inputMode="decimal"
               autoComplete="off"
               autoCapitalize="none"
-              placeholder="192.168.1.20"
+              placeholder="qnahut.local"
               aria-describedby="join-help"
               required
               autoFocus={Boolean(card)}

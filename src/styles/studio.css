@@ -2794,49 +2794,38 @@ input[type='range'] {
   font-size: 15px;
 }
 
-/* Every slide to look at, over the remote. */
-.remote-slides {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
-  background: var(--color-bg-void);
+/* Every slide to look at, in place of the remote's own page. */
+.remote[hidden] {
+  display: none;
 }
 
-.remote-slides > header,
-.remote-slides > ol {
+.remote-slides {
   max-width: 640px;
   margin: 0 auto;
+  padding: 14px 16px 0;
 }
 
-.remote-slides > header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 0;
-  background: var(--color-bg-void);
+.remote-slides h1 {
+  margin-bottom: 14px;
+  font-size: 26px;
 }
 
-.remote-slides h2 {
-  font-size: 22px;
-}
-
-.remote-slides > header p,
 .remote-slides small {
   white-space: pre-line;
   color: var(--color-text-muted);
   font-size: 14px;
 }
 
-.remote-slides .btn-icon {
-  min-width: 52px;
-  min-height: 52px;
+.remote-slides > footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 14px 0 calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--color-bg-void) 30%);
+}
+
+.remote-slides > footer .btn {
+  min-height: 60px;
 }
 
 .remote-slides > ol {
@@ -2887,6 +2876,12 @@ input[type='range'] {
 .remote-slide-words small strong {
   margin-left: 8px;
   color: var(--color-accent-primary);
+}
+
+.remote-slide-words .btn {
+  justify-self: start;
+  min-height: 48px;
+  margin-top: 6px;
 }
 
 .remote-slide-words summary {

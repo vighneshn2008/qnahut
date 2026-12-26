@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, CornerUpRight } from 'lucide-react';
 import Slide from '../builder/Slide.jsx';
 import { itemContents, itemName } from '../builder/itemKinds.js';
 import Button from '../common/Button.jsx';
 
-/** Every slide with its answer, to look things up. Nothing in here changes the quiz. */
-export default function RemoteSlides({ questions, currentId, onClose }) {
+/**
+ * Every slide with its answer, to look things up. The quiz only changes when `onGo` is
+ * asked to put one of them on the big screen.
+ */
+export default function RemoteSlides({ questions, currentId, onGo, onClose }) {
   const currentRef = useRef(null);
 
   useEffect(() => {
@@ -19,14 +22,8 @@ export default function RemoteSlides({ questions, currentId, onClose }) {
 
   let count = 0;
   return (
-    <div role="dialog" aria-modal="true" aria-label="All slides" className="remote-slides">
-      <header>
-        <div>
-          <h2>All slides</h2>
-          <p>Only you see this. The big screen stays as it is.</p>
-        </div>
-        <Button className="btn-icon" icon={X} iconSize={24} onClick={onClose} aria-label="Close" />
-      </header>
+    <main className="remote-slides">
+      <h1>All slides</h1>
       <ol>
         {questions.map((item) => {
           if (!item.isSlide) count += 1;
@@ -57,11 +54,25 @@ export default function RemoteSlides({ questions, currentId, onClose }) {
                     </ul>
                   </details>
                 )}
+                {!isCurrent && (
+                  <Button
+                    icon={CornerUpRight}
+                    onClick={() => onGo(item.id)}
+                    aria-label={`Go to this slide: ${itemName(item)}`}
+                  >
+                    Go to this slide
+                  </Button>
+                )}
               </div>
             </li>
           );
         })}
       </ol>
-    </div>
+      <footer>
+        <Button variant="primary" block icon={ChevronLeft} iconSize={24} onClick={onClose}>
+          Back to the remote
+        </Button>
+      </footer>
+    </main>
   );
 }

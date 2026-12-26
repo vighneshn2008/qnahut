@@ -66,6 +66,7 @@ export default function RemoteControl() {
     timerReset,
     nextQuestion,
     prevQuestion,
+    gotoQuestionById,
     resetBuzzer,
     passOn,
     closePounce,
@@ -75,7 +76,10 @@ export default function RemoteControl() {
   const [hostPassword, setHostPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [showsSlides, setShowsSlides] = useState(false);
-  const closeSlides = useCallback(() => setShowsSlides(false), []);
+  const closeSlides = useCallback(() => {
+    setShowsSlides(false);
+    window.scrollTo(0, 0);
+  }, []);
 
   useEffect(() => {
     enterRole('remote');
@@ -153,6 +157,13 @@ export default function RemoteControl() {
   const showingAnswer = projectorView === 'answer';
   const nameOf = (id) => quiz.teams.find((team) => team.id === id)?.name;
 
+  /** From the list of slides. Whoever picks one wants the room to see it. */
+  function goTo(id) {
+    gotoQuestionById(id);
+    setProjectorView('question');
+    closeSlides();
+  }
+
   function toggleAnswer() {
     if (showingAnswer) {
       setProjectorView('question');
@@ -163,112 +174,124 @@ export default function RemoteControl() {
   }
 
   return (
-    <main className="remote">
-      {(syncError || !online) && (
-        <div role="alert" className="sync-banner">
-          {syncError || 'Reconnecting…'}
-        </div>
-      )}
-
-      <div className="remote-half">
-        <section className="remote-now">
-          <div className="now-top">
-            <span>{question?.isSlide ? 'Slide' : question?.roundName || 'Question'}</span>
-            {question ? (
-              <Button icon={LayoutList} iconSize={18} onClick={() => setShowsSlides(true)}>
-                {index + 1} of {questions.length}, see all
-              </Button>
-            ) : (
-              <span>No questions</span>
-            )}
-          </div>
-          {usesFrame(question) ? (
-            <LiveFrame question={question} role="host" revealed={showingAnswer} />
-          ) : (
-            question?.text && <p className="remote-question">{question.text}</p>
-          )}
-          {question?.answer && (
-            <p className="now-answer">
-              <span>Answer</span> {question.answer}
-            </p>
-          )}
-          <StepControls />
-        </section>
-
-        {isPouncing(quiz) && (
-          <section className="remote-buzz">
-            <p>
-              <strong>Pounce</strong> {buzzer.order.map(({ teamId }) => nameOf(teamId)).join(', ')}
-            </p>
-            <Button onClick={closePounce}>Close</Button>
-          </section>
-        )}
-
-        {buzzer.order.length > 0 && !isPouncing(quiz) && (
-          <section
-            className="remote-buzz"
-            key={`${quiz.buzzerEpoch}:${buzzer.order[0].teamId}`}
-            aria-live="polite"
-          >
-            <Zap size={26} fill="currentColor" aria-hidden="true" />
-            <ol>
-              {buzzer.order.slice(0, 4).map((entry, i) => (
-                <li key={entry.teamId}>
-                  <span>{ordinal(i + 1)}</span> <strong>{nameOf(entry.teamId)}</strong>
-                </li>
-              ))}
-            </ol>
-            {canPass(quiz) && (
-              <Button onClick={() => passOn(buzzer.order[0].teamId)}>Pass on</Button>
-            )}
-            <Button onClick={resetBuzzer}>Clear</Button>
-          </section>
-        )}
-
-        <RemoteScore />
-      </div>
-
-      <div className="remote-half">
-        <ViewButtons chosen={projectorView} onChoose={setProjectorView} />
-
-        <div className="remote-pad">
-          <TimeBar quiz={quiz} />
-          <div className="remote-timer">
-            <span className="host-timer">{formatTime(timer.remaining)}</span>
-            <Button
-              icon={timer.running ? Pause : Play}
-              iconSize={22}
-              onClick={timer.running ? timerPause : timerStart}
-              aria-label={timer.running ? 'Pause timer' : 'Start timer'}
-            />
-            <Button icon={RotateCcw} iconSize={20} onClick={timerReset} aria-label="Reset timer" />
-          </div>
-          <Button block icon={Eye} onClick={toggleAnswer} disabled={!question?.answer}>
-            {showingAnswer ? 'Hide answer' : 'Show answer'}
-          </Button>
-        </div>
-
-        <div className="remote-steps">
-          <Button
-            icon={ChevronLeft}
-            iconSize={26}
-            onClick={prevQuestion}
-            disabled={index === 0}
-            aria-label="Previous"
-          />
-          <Button
-            variant="primary"
-            onClick={nextQuestion}
-            disabled={!question || index >= questions.length - 1}
-          >
-            Next <ChevronRight size={26} aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
-
+    <>
       {showsSlides && (
-        <RemoteSlides questions={questions} currentId={question?.id} onClose={closeSlides} />
+        <RemoteSlides
+          questions={questions}
+          currentId={question?.id}
+          onGo={goTo}
+          onClose={closeSlides}
+        />
       )}
-    </main>
+      <main className="remote" hidden={showsSlides}>
+        {(syncError || !online) && (
+          <div role="alert" className="sync-banner">
+            {syncError || 'Reconnecting…'}
+          </div>
+        )}
+
+        <div className="remote-half">
+          <section className="remote-now">
+            <div className="now-top">
+              <span>{question?.isSlide ? 'Slide' : question?.roundName || 'Question'}</span>
+              {question ? (
+                <Button icon={LayoutList} iconSize={18} onClick={() => setShowsSlides(true)}>
+                  {index + 1} of {questions.length}, see all
+                </Button>
+              ) : (
+                <span>No questions</span>
+              )}
+            </div>
+            {usesFrame(question) ? (
+              <LiveFrame question={question} role="host" revealed={showingAnswer} />
+            ) : (
+              question?.text && <p className="remote-question">{question.text}</p>
+            )}
+            {question?.answer && (
+              <p className="now-answer">
+                <span>Answer</span> {question.answer}
+              </p>
+            )}
+            <StepControls />
+          </section>
+
+          {isPouncing(quiz) && (
+            <section className="remote-buzz">
+              <p>
+                <strong>Pounce</strong>{' '}
+                {buzzer.order.map(({ teamId }) => nameOf(teamId)).join(', ')}
+              </p>
+              <Button onClick={closePounce}>Close</Button>
+            </section>
+          )}
+
+          {buzzer.order.length > 0 && !isPouncing(quiz) && (
+            <section
+              className="remote-buzz"
+              key={`${quiz.buzzerEpoch}:${buzzer.order[0].teamId}`}
+              aria-live="polite"
+            >
+              <Zap size={26} fill="currentColor" aria-hidden="true" />
+              <ol>
+                {buzzer.order.slice(0, 4).map((entry, i) => (
+                  <li key={entry.teamId}>
+                    <span>{ordinal(i + 1)}</span> <strong>{nameOf(entry.teamId)}</strong>
+                  </li>
+                ))}
+              </ol>
+              {canPass(quiz) && (
+                <Button onClick={() => passOn(buzzer.order[0].teamId)}>Pass on</Button>
+              )}
+              <Button onClick={resetBuzzer}>Clear</Button>
+            </section>
+          )}
+
+          <RemoteScore />
+        </div>
+
+        <div className="remote-half">
+          <ViewButtons chosen={projectorView} onChoose={setProjectorView} />
+
+          <div className="remote-pad">
+            <TimeBar quiz={quiz} />
+            <div className="remote-timer">
+              <span className="host-timer">{formatTime(timer.remaining)}</span>
+              <Button
+                icon={timer.running ? Pause : Play}
+                iconSize={22}
+                onClick={timer.running ? timerPause : timerStart}
+                aria-label={timer.running ? 'Pause timer' : 'Start timer'}
+              />
+              <Button
+                icon={RotateCcw}
+                iconSize={20}
+                onClick={timerReset}
+                aria-label="Reset timer"
+              />
+            </div>
+            <Button block icon={Eye} onClick={toggleAnswer} disabled={!question?.answer}>
+              {showingAnswer ? 'Hide answer' : 'Show answer'}
+            </Button>
+          </div>
+
+          <div className="remote-steps">
+            <Button
+              icon={ChevronLeft}
+              iconSize={26}
+              onClick={prevQuestion}
+              disabled={index === 0}
+              aria-label="Previous"
+            />
+            <Button
+              variant="primary"
+              onClick={nextQuestion}
+              disabled={!question || index >= questions.length - 1}
+            >
+              Next <ChevronRight size={26} aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      </main>
+    </>
   );
 }

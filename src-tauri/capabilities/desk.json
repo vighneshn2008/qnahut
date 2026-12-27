@@ -14,6 +14,11 @@
     "allow-files-show",
     "allow-quiz-state",
     "allow-close-now",
-    "allow-page-ready"
+    "allow-page-ready",
+    "allow-carry-take",
+    "allow-carry-done",
+    "allow-update-status",
+    "allow-update-download",
+    "allow-update-install"
   ]
 }

@@ -25,6 +25,23 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["qnahut"],
+        "name": "QNAHUT trial quiz",
+        "description": "QNAHUT quiz",
+        "role": "Editor"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/vighneshn2008/qnahut/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

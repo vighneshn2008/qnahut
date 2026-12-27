@@ -24,8 +24,8 @@ pub fn port() -> u16 {
         .unwrap_or(3000)
 }
 
-/// Starts the server and waits until it answers. The error is its reason, such as EADDRINUSE.
-fn launch() -> Result<(Child, Output), String> {
+/// The packed Node.js with one of the packed scripts.
+pub fn node(script: &str) -> Result<Command, String> {
     let folder: PathBuf = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from))
@@ -38,11 +38,9 @@ fn launch() -> Result<(Child, Output), String> {
     };
     let mut command = Command::new(folder.join(name));
     command
-        .arg(packed.join("server.cjs"))
-        .env("QNAHUT_PORT", port().to_string())
-        // The other end tells the server when the app is gone, however it went.
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
+        .arg(packed.join(script))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
         .stderr(Stdio::null());
     #[cfg(windows)]
     {
@@ -50,7 +48,17 @@ fn launch() -> Result<(Child, Output), String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    Ok(command)
+}
+
+/// Starts the server and waits until it answers. The error is its reason, such as EADDRINUSE.
+fn launch() -> Result<(Child, Output), String> {
+    let mut child = node("server.cjs")?
+        .env("QNAHUT_PORT", port().to_string())
+        // The other end tells the server when the app is gone, however it went.
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn().map_err(|error| error.to_string())?;
     let mut lines = BufReader::new(child.stdout.take().ok_or("No output")?).lines();
     let answer = lines
         .by_ref()

@@ -33,11 +33,32 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node src-tauri/prepare.mjs
-      - run: npx --yes @tauri-apps/cli@2 build
+      - name: A key for the updates, only for this build
+        shell: bash
+        run: |
+          npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
+          node src-tauri/sign.mjs 0.3.0 > now.json
+          node src-tauri/sign.mjs 0.3.1 > next.json
+      - name: The app, and a newer version of it
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat update.key)"
+          npx --yes @tauri-apps/cli@2 build --config now.json
+          npx --yes @tauri-apps/cli@2 build --config next.json
+          rm update.key
+      - name: Install it and try it
+        shell: bash
+        run: |
+          cd src-tauri/target/release/bundle/nsis
+          "./QNAHUT Tauri trial_0.3.0_x64-setup.exe" //S
+          node "$GITHUB_WORKSPACE/src-tauri/check.mjs" "$LOCALAPPDATA\\QNAHUT Tauri trial\\qnahut-trial.exe" "QNAHUT Tauri trial_0.3.1_x64-setup.exe"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: QNAHUT-Tauri-trial
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: src-tauri/target/release/bundle/nsis/*_0.3.0_*.exe
           retention-days: 14
 
   mac:
@@ -75,7 +96,22 @@ jobs:
           done
           lipo -create qnahut-server-{aarch64,x86_64}-apple-darwin -output qnahut-server-universal-apple-darwin
           chmod +x qnahut-server-*
-      - run: npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin
+      - name: A key for the updates, only for this build
+        shell: bash
+        run: |
+          npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
+          node src-tauri/sign.mjs 0.3.0 > now.json
+          node src-tauri/sign.mjs 0.3.1 > next.json
+      - name: The app, and a newer version of it
+        env:
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat update.key)"
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app --config next.json
+          mkdir next && cp "$bundle"/macos/*.app.tar.gz* next/
+          npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin --config now.json
+          rm update.key
       - name: Open the finished app and ask it for a page
         run: |
           app="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)"
@@ -93,11 +129,16 @@ jobs:
           sleep 2
           test "$works" = yes
           ! curl -sf http://127.0.0.1:3000/ > /dev/null
+      - name: Install it and try it
+        run: |
+          mkdir installed
+          cp -R src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app installed/
+          node src-tauri/check.mjs "$PWD/$(ls -d installed/*.app)" "$(ls next/*.app.tar.gz)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: QNAHUT-Tauri-trial-mac
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            screen.png
+            *.png
           retention-days: 14

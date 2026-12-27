@@ -54,6 +54,55 @@
     });
   }
 
+  /** Saves what the Electron version had, on the first start on a Mac. See carry.rs. */
+  async function bringOver() {
+    const packed = new Uint8Array(await ask('carry_take')).buffer;
+    if (!packed.byteLength) return;
+    const start = 4 + new DataView(packed).getUint32(0, true);
+    const { databases, settings } = JSON.parse(
+      new TextDecoder().decode(packed.slice(4, start)),
+      (key, value) =>
+        value?.$file
+          ? new Blob([packed.slice(...value.$file.map((at) => start + at))], { type: value.type })
+          : value,
+    );
+    for (const database of databases) await saveDatabase(database);
+    Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value));
+    await ask('carry_done');
+    location.reload();
+  }
+
+  function saveDatabase({ name, version, stores }) {
+    if (!stores.length) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, version);
+      const fail = (event) => reject(event.target.error);
+      request.onerror = fail;
+      request.onupgradeneeded = () =>
+        stores.forEach((store) => request.result.createObjectStore(store.name));
+      request.onsuccess = () => {
+        const database = request.result;
+        const names = stores.map((store) => store.name);
+        const transaction = database.transaction(names, 'readwrite');
+        stores.forEach((store) =>
+          store.rows.forEach(([key, value]) => {
+            // Whatever is there already is newer.
+            transaction.objectStore(store.name).add(value, key).onerror = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            };
+          }),
+        );
+        transaction.onerror = fail;
+        transaction.onabort = fail;
+        transaction.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+      };
+    });
+  }
+
   if (IS_DESK) {
     window.qnahutDesktop = {
       pickOpen: () => ask('files_pick_open'),
@@ -80,12 +129,14 @@
       onDeskKey: listen('desk:key'),
       ready: () => tell('page_ready'),
 
-      // The trial has no updates.
-      updateStatus: async () => ({ state: 'none' }),
+      updateStatus: () => ask('update_status'),
       onUpdate: listen('updates:status'),
-      downloadUpdate: async () => {},
-      installUpdate: async () => {},
+      downloadUpdate: () => tell('update_download'),
+      installUpdate: () => tell('update_install'),
     };
+    if (window === window.top) {
+      bringOver().catch((error) => console.warn('Old quizzes:', error.message));
+    }
   }
 
   // The top bar moves the window, as `-webkit-app-region` does in Electron.

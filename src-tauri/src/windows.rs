@@ -48,6 +48,21 @@ impl Desk {
     }
 }
 
+/// A file that a Mac hands over before the app is set up.
+static EARLY: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub fn early_file() -> Option<PathBuf> {
+    EARLY.lock().unwrap().take()
+}
+
+pub fn data(app: &AppHandle) -> PathBuf {
+    app.state::<Desk>().data.clone()
+}
+
+pub fn is_quiz_open(app: &AppHandle) -> bool {
+    app.state::<Desk>().is_quiz_open.load(Ordering::SeqCst)
+}
+
 fn origin() -> String {
     format!("http://127.0.0.1:{}", port())
 }
@@ -261,6 +276,7 @@ pub fn focus_desk(app: &AppHandle) {
 
 pub fn open_file(app: &AppHandle, file: PathBuf) {
     let Some(desk) = app.try_state::<Desk>() else {
+        *EARLY.lock().unwrap() = Some(file);
         return;
     };
     if desk.is_ready.load(Ordering::SeqCst) {

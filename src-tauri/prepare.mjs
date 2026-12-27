@@ -8,8 +8,9 @@ const stage = path.join(here, 'stage');
 fs.rmSync(stage, { recursive: true, force: true });
 fs.cpSync(path.join(here, '..', 'dist'), path.join(stage, 'dist'), { recursive: true });
 await build({
-  entryPoints: [path.join(here, 'server.js')],
-  outfile: path.join(stage, 'server.cjs'),
+  entryPoints: { server: path.join(here, 'server.js'), old: path.join(here, 'old', 'main.js') },
+  outdir: stage,
+  outExtension: { '.js': '.cjs' },
   bundle: true,
   minify: true,
   platform: 'node',

@@ -15,6 +15,11 @@ const COMMANDS: &[&str] = &[
     "quiz_state",
     "close_now",
     "page_ready",
+    "carry_take",
+    "carry_done",
+    "update_status",
+    "update_download",
+    "update_install",
 ];
 
 fn main() {

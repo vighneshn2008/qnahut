@@ -5,6 +5,7 @@ mod carry;
 mod files;
 mod pages;
 mod server;
+mod updates;
 mod windows;
 
 use std::path::PathBuf;
@@ -35,6 +36,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(window_state)
         .invoke_handler(tauri::generate_handler![
             windows::window_minimize,
@@ -52,6 +54,11 @@ fn main() {
             files::files_save_copy,
             files::files_modified,
             files::files_show,
+            carry::carry_take,
+            carry::carry_done,
+            updates::update_status,
+            updates::update_download,
+            updates::update_install,
         ])
         .setup(move |app| {
             let handle = app.handle();
@@ -68,7 +75,10 @@ fn main() {
             };
             app.manage(files::Allowed::load(&data));
             let arguments: Vec<String> = std::env::args().collect();
-            app.manage(windows::Desk::new(data, files::in_arguments(&arguments)));
+            let file = files::in_arguments(&arguments).or_else(windows::early_file);
+            app.manage(windows::Desk::new(data, file));
+            updates::drop_used_installer(handle);
+            updates::start(handle);
             windows::open_desk(handle, problem, place)?;
             Ok(())
         })
@@ -76,7 +86,10 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("QNAHUT could not start")
         .run(|app, event| match event {
-            RunEvent::Exit => server::stop(app),
+            RunEvent::Exit => {
+                server::stop(app);
+                updates::install_on_exit(app);
+            }
             // macOS hands files over this way.
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => {

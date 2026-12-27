@@ -1,7 +1,7 @@
 # QNAHUT in Tauri
 
-The desktop app, in a Tauri window instead of Electron. It installs beside version 2, up
-to 2.2.6, and brings over its quizzes. Both use port 3000, so only one can be open at a time.
+The desktop app, in a Tauri window instead of Electron. It replaces version 2, up to
+2.2.6, and brings over its quizzes.
 
 The pages and the room server are the ones of the real app. The server runs in a Node.js that
 is packed with it.
@@ -15,6 +15,7 @@ is packed with it.
 | `src/awake.rs`   | Keeps the computer awake during a quiz                              |
 | `src/updates.rs` | Looks for new versions and installs them                            |
 | `src/carry.rs`   | Brings over the quizzes of the Electron version, on the first start |
+| `installer.nsh`  | Removes the Electron version on Windows, but not its quizzes        |
 | `src/bridge.js`  | Gives the pages the same objects as `electron/preload.cjs`          |
 
 ## A release

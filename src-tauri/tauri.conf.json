@@ -22,6 +22,9 @@
       "stage/": "app/"
     },
     "windows": {
+      "nsis": {
+        "installerHooks": "installer.nsh"
+      },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }

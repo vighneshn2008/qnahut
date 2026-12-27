@@ -3,7 +3,7 @@
  *
  *   node check-before.mjs <setup of 2.2.6> <setup of this version> <version>
  *
- * 2.2.6 finds the new version, downloads it and installs it when it closes. It stays there itself.
+ * 2.2.6 finds the new version, downloads it and is replaced by it when it closes.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,16 +81,15 @@ try {
   check('and downloads it', await until(async () => (await stateOf()) === 'ready'));
   await inPage('window.qnahutDesktop.closeNow()');
 
-  check('it installs it when it closes', await until(() => fs.existsSync(program), 120));
+  check('it is replaced when it closes', await until(() => fs.existsSync(program), 120));
   await until(() => !powershell('(Get-Process QNAHUT-setup* -ErrorAction Ignore).Id'));
   await sleep(2000);
   const uninstall = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall';
   const listed = powershell(
     `Get-ItemProperty ${uninstall}/* | ? DisplayName -like 'QNAHUT*' | % { $_.DisplayName + ' ' + $_.DisplayVersion }`,
   );
-  check('this version is installed', listed.includes(`QNAHUT ${version}`), listed);
-  check('and 2.2.6 still is', listed.includes('QNAHUT 2.2.6'));
-  check('with all its files', fs.existsSync(path.join(oldFolder, 'resources', 'app.asar')));
+  check('only this version is installed', listed === `QNAHUT ${version}`, listed);
+  check('the old folder is gone', !fs.existsSync(oldFolder));
   for (const place of ['Desktop', 'Programs']) {
     const target = powershell(
       `(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('${place}') + '/QNAHUT.lnk').TargetPath`,

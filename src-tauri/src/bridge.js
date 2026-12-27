@@ -70,6 +70,8 @@
     Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value));
     await ask('carry_done');
     location.reload();
+    // This page is over. Only the next one may take the file that was double-clicked.
+    await new Promise(() => {});
   }
 
   function saveDatabase({ name, version, stores }) {
@@ -104,6 +106,10 @@
   }
 
   if (IS_DESK) {
+    const broughtOver =
+      window === window.top
+        ? bringOver().catch((error) => console.warn('Old quizzes:', error.message))
+        : Promise.resolve();
     window.qnahutDesktop = {
       pickOpen: () => ask('files_pick_open'),
       pickSave: (name) => ask('files_pick_save', { name }),
@@ -127,16 +133,13 @@
       closeNow: () => tell('close_now'),
       onOpenFile: listen('files:open'),
       onDeskKey: listen('desk:key'),
-      ready: () => tell('page_ready'),
+      ready: () => broughtOver.then(() => tell('page_ready')),
 
       updateStatus: () => ask('update_status'),
       onUpdate: listen('updates:status'),
       downloadUpdate: () => tell('update_download'),
       installUpdate: () => tell('update_install'),
     };
-    if (window === window.top) {
-      bringOver().catch((error) => console.warn('Old quizzes:', error.message));
-    }
   }
 
   // The top bar moves the window, as `-webkit-app-region` does in Electron.

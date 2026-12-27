@@ -80,7 +80,7 @@ jobs:
         run: |
           app="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)"
           codesign --verify --deep --strict "$app"
-          lipo -archs "$app"/Contents/MacOS/*
+          for file in "$app"/Contents/MacOS/*; do lipo -archs "$file"; done
           du -sm "$app"
           "$app/Contents/MacOS/qnahut-trial" &
           for _ in $(seq 30); do

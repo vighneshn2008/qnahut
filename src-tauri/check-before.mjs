@@ -65,6 +65,32 @@ async function inPage(expression) {
   socket.close();
   return value;
 }
+/** Saves something the way the page keeps its quizzes. */
+const SAVE = `new Promise((resolve) => {
+  const open = indexedDB.open('kept-database', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('things');
+  open.onerror = () => resolve(false);
+  open.onsuccess = () => {
+    const change = open.result.transaction('things', 'readwrite');
+    change.objectStore('things').put('kept-quiz', 'one');
+    change.oncomplete = () => {
+      open.result.close();
+      resolve(true);
+    };
+  };
+})`;
+/** Whether a folder of the browser's database holds these letters. */
+const holds = (folder, text) =>
+  fs.existsSync(folder) &&
+  fs
+    .readdirSync(folder, { recursive: true })
+    .filter((name) => /\.(log|ldb)$/.test(name))
+    .some((name) => {
+      const bytes = fs.readFileSync(path.join(folder, name));
+      return bytes.includes(text) || bytes.includes(Buffer.from(text, 'utf16le'));
+    });
+const oldData = path.join(APPDATA, 'qnahut');
+const listOld = () => (fs.existsSync(oldData) ? fs.readdirSync(oldData).join(', ') : 'nothing');
 const stateOf = () => inPage('window.qnahutDesktop.updateStatus().then(({ state }) => state)');
 
 try {
@@ -76,7 +102,9 @@ try {
   });
   check('it finds this version', await until(async () => (await stateOf()) === 'available'));
   await inPage("localStorage.setItem('kept-from-before', 'yes')");
+  check('it saves a quiz', (await inPage(SAVE)) === true);
   await sleep(3000);
+  console.log('Kept before:', listOld());
   await inPage('window.qnahutDesktop.downloadUpdate()');
   check('and downloads it', await until(async () => (await stateOf()) === 'ready'));
   await inPage('window.qnahutDesktop.closeNow()');
@@ -96,7 +124,8 @@ try {
     );
     check(`${place} leads to it`, target.toLowerCase() === program.toLowerCase(), target);
   }
-  check('the old quizzes are untouched', fs.existsSync(path.join(APPDATA, 'qnahut', 'IndexedDB')));
+  console.log('Kept after:', listOld());
+  check('the old quizzes are untouched', holds(path.join(oldData, 'IndexedDB'), 'kept-quiz'));
 
   spawn(program, [], { stdio: 'ignore' });
   check('it opens', await until(answers));
@@ -104,15 +133,8 @@ try {
   execFileSync('taskkill', ['/F', '/IM', 'qnahut.exe']);
   await sleep(3000);
   const kept = path.join(LOCALAPPDATA, 'com.qnahut.desktop', 'EBWebView', 'Default');
-  const storage = path.join(kept, 'Local Storage', 'leveldb');
-  const isThere = fs
-    .readdirSync(storage)
-    .some(
-      (name) =>
-        /\.(log|ldb)$/.test(name) &&
-        fs.readFileSync(path.join(storage, name)).includes('kept-from-before'),
-    );
-  check('with what the version before kept', isThere);
+  check('with the old quizzes', holds(path.join(kept, 'IndexedDB'), 'kept-quiz'));
+  check('and the old settings', holds(path.join(kept, 'Local Storage'), 'kept-from-before'));
 } catch (error) {
   failures += 1;
   console.log('FAIL', error);

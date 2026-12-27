@@ -1,6 +1,6 @@
-name: Tauri trial
+name: Tauri app
 
-# Builds the trial app and keeps it with the run. It never touches a release.
+# Builds the app, tries it, and keeps it with the run. It never touches a release.
 on:
   push:
     branches: [tauri-trial]
@@ -37,8 +37,8 @@ jobs:
         shell: bash
         run: |
           npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
-          node src-tauri/sign.mjs 0.3.0 > now.json
-          node src-tauri/sign.mjs 0.3.1 > next.json
+          node src-tauri/sign.mjs 3.0.0 > now.json
+          node src-tauri/sign.mjs 3.0.1 > next.json
       - name: The app, and a newer version of it
         shell: bash
         env:
@@ -52,13 +52,13 @@ jobs:
         shell: bash
         run: |
           cd src-tauri/target/release/bundle/nsis
-          "./QNAHUT Tauri trial_0.3.0_x64-setup.exe" //S
-          node "$GITHUB_WORKSPACE/src-tauri/check.mjs" "$LOCALAPPDATA\\QNAHUT Tauri trial\\qnahut-trial.exe" "QNAHUT Tauri trial_0.3.1_x64-setup.exe"
+          "./QNAHUT_3.0.0_x64-setup.exe" //S
+          node "$GITHUB_WORKSPACE/src-tauri/check.mjs" "$LOCALAPPDATA\\QNAHUT\\qnahut.exe" "QNAHUT_3.0.1_x64-setup.exe"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: QNAHUT-Tauri-trial
-          path: src-tauri/target/release/bundle/nsis/*_0.3.0_*.exe
+          path: src-tauri/target/release/bundle/nsis/*_3.0.0_*.exe
           retention-days: 14
 
   mac:
@@ -102,8 +102,8 @@ jobs:
         shell: bash
         run: |
           npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
-          node src-tauri/sign.mjs 0.3.0 > now.json
-          node src-tauri/sign.mjs 0.3.1 > next.json
+          node src-tauri/sign.mjs 3.0.0 > now.json
+          node src-tauri/sign.mjs 3.0.1 > next.json
       - name: The app, and a newer version of it
         env:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
@@ -120,7 +120,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           for file in "$app"/Contents/MacOS/*; do lipo -archs "$file"; done
           du -sm "$app"
-          "$app/Contents/MacOS/qnahut-trial" &
+          "$app/Contents/MacOS/qnahut" &
           for _ in $(seq 30); do
             curl -sf http://127.0.0.1:3000/ | grep -q QNAHUT && works=yes && break
             sleep 1
@@ -168,7 +168,7 @@ jobs:
           mkdir installed && cp -R image/*.app installed/
           app="$(ls -d installed/*.app)"
           codesign --verify --deep --strict "$app"
-          "$app/Contents/MacOS/qnahut-trial" &
+          "$app/Contents/MacOS/qnahut" &
           for _ in $(seq 40); do
             curl -sf http://127.0.0.1:3000/ | grep -q QNAHUT && works=yes && break
             sleep 1

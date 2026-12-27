@@ -175,7 +175,7 @@ pub fn open_desk(
         None => WebviewUrl::External(origin().parse().expect("a valid address")),
         Some(_) => WebviewUrl::App("index.html".into()),
     };
-    let desk = build(app, "desk", "QNAHUT Tauri trial", url)?;
+    let desk = build(app, "desk", "QNAHUT", url)?;
     if let Some(place) = place {
         put(&desk, place)?;
     }

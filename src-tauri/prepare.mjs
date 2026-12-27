@@ -1,4 +1,4 @@
-/** Puts together what the trial packs: the built pages, the server and a Node.js to run it. */
+/** Puts together what the app packs: the built pages, the server and a Node.js to run it. */
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';

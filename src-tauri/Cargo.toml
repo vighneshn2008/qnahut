@@ -1,6 +1,6 @@
 [package]
-name = "qnahut-trial"
-version = "0.3.0"
+name = "qnahut"
+version = "3.0.0"
 edition = "2021"
 rust-version = "1.80"
 

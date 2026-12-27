@@ -17,7 +17,7 @@ if (!process.env.CI) throw new Error('This installs programs, so it only runs on
 
 const isWindows = process.platform === 'win32';
 const [app, newer] = process.argv.slice(2);
-const program = isWindows ? app : path.join(app, 'Contents', 'MacOS', 'qnahut-trial');
+const program = isWindows ? app : path.join(app, 'Contents', 'MacOS', 'qnahut');
 const page = path.join(isWindows ? path.dirname(app) : `${app}/Contents/Resources`, 'app', 'dist');
 const oldData = path.join(import.meta.dirname, '..', 'test', 'fixtures', 'electron-data');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'qnahut-check-'));
@@ -66,7 +66,7 @@ http
       const platforms = Object.fromEntries(
         ['windows-x86_64', 'darwin-x86_64', 'darwin-aarch64'].map((name) => [name, place]),
       );
-      response.end(JSON.stringify({ version: '0.3.1', platforms }));
+      response.end(JSON.stringify({ version: '3.0.1', platforms }));
     } else if (request.url === '/update') {
       const bytes = Buffer.from(update);
       if (isDamaged) bytes[bytes.length >> 1] ^= 1;
@@ -168,7 +168,7 @@ try {
   check('old quizzes are on the home page', await until(() => /My old quiz/.test(shown.text)));
   check('and the old settings', shown?.local['old-setting'] === 'naïve ✓', shown?.local);
   check('it finds the update', await until(() => shown.update?.state === 'available'));
-  check('and says so', await until(() => /0\.3\.1 is out/.test(shown.text), 5));
+  check('and says so', await until(() => /3\.0\.1 is out/.test(shown.text), 5));
   photo('home');
 
   // A damaged update is never taken
@@ -181,7 +181,7 @@ try {
 
   // Closing puts it in, without opening the app again
   check('the app closes', await stop());
-  check('and is newer then', await until(() => versionOf() === '0.3.1', 60), versionOf());
+  check('and is newer then', await until(() => versionOf() === '3.0.1', 60), versionOf());
   await sleep(3000);
   check('without opening again', !(await answers(PORT)) && !(await answers(3000)));
   putBack();
@@ -209,7 +209,7 @@ try {
   order = 'window.qnahutDesktop.downloadUpdate()';
   check('and takes it', await until(() => shown.update?.state === 'ready', 60));
   order = 'window.qnahutDesktop.installUpdate()';
-  check('it is newer', await until(() => versionOf() === '0.3.1', 60), versionOf());
+  check('it is newer', await until(() => versionOf() === '3.0.1', 60), versionOf());
   check(
     'and opens by itself',
     await until(async () => (await answers(PORT)) || (await answers(3000)), 30),
@@ -221,8 +221,8 @@ try {
   console.log('FAIL', error);
 }
 try {
-  if (isWindows) execFileSync('taskkill', ['/F', '/IM', 'qnahut-trial.exe']);
-  else execFileSync('pkill', ['qnahut-trial']);
+  if (isWindows) execFileSync('taskkill', ['/F', '/IM', 'qnahut.exe']);
+  else execFileSync('pkill', ['-x', 'qnahut']);
 } catch {
   // It had closed already.
 }

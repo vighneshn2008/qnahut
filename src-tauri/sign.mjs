@@ -1,8 +1,7 @@
 /**
  * Build settings for updates: node sign.mjs <version> > settings.json
  *
- * The app only takes updates signed with the key it was built for. The trial has a new key for
- * every build, made by `tauri signer generate`, which is thrown away afterwards. A real release
+ * The app only takes updates signed with the key it was built for. A test build has a new key, made by `tauri signer generate`, which is thrown away afterwards. A real release
  * needs one that is kept, and kept secret.
  */
 import fs from 'node:fs';

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "QNAHUT Tauri trial",
-  "version": "0.3.0",
-  "identifier": "com.qnahut.tauri-trial",
+  "productName": "QNAHUT",
+  "version": "3.0.0",
+  "identifier": "com.qnahut.desktop",
   "build": {
     "frontendDist": "page"
   },
@@ -29,7 +29,7 @@
     "fileAssociations": [
       {
         "ext": ["qnahut"],
-        "name": "QNAHUT trial quiz",
+        "name": "QNAHUT quiz",
         "description": "QNAHUT quiz",
         "role": "Editor"
       }

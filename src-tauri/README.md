@@ -13,6 +13,6 @@ is packed with it.
 | `src/files.rs`   | Opening and saving quiz files                                       |
 | `src/pages.rs`   | Crashed and hanging pages, and the place of a dropped file          |
 | `src/awake.rs`   | Keeps the computer awake during a quiz                              |
-| `src/updates.rs` | Looks for new versions and installs them |
+| `src/updates.rs` | Looks for new versions and installs them                            |
 | `src/carry.rs`   | Brings over the quizzes of the Electron version, on the first start |
 | `src/bridge.js`  | Gives the pages the same objects as `electron/preload.cjs`          |

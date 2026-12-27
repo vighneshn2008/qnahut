@@ -92,6 +92,8 @@ jobs:
             curl -sf "https://nodejs.org/dist/$version/SHASUMS256.txt" | grep " $name.tar.gz$" | shasum -a 256 -c
             tar -xzf "$name.tar.gz" "$name/bin/node"
             mv "$name/bin/node" "qnahut-server-${kind##*:}-apple-darwin"
+            # Names for debugging, which nothing here reads. The build signs it again.
+            strip -x "qnahut-server-${kind##*:}-apple-darwin"
             rm -r "$name" "$name.tar.gz"
           done
           lipo -create qnahut-server-{aarch64,x86_64}-apple-darwin -output qnahut-server-universal-apple-darwin
@@ -134,6 +136,14 @@ jobs:
           mkdir installed
           cp -R src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app installed/
           node src-tauri/check.mjs "$PWD/$(ls -d installed/*.app)" "$(ls next/*.app.tar.gz)"
+      - name: Pack the disk image tighter
+        run: |
+          image="$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)"
+          ls -l "$image"
+          hdiutil convert "$image" -format ULMO -o smaller.dmg
+          mv smaller.dmg "$image"
+          hdiutil verify "$image"
+          ls -l "$image"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -141,4 +151,38 @@ jobs:
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             *.png
+          retention-days: 14
+
+  mac-apple-chip:
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: QNAHUT-Tauri-trial-mac
+      - name: Open the app from the disk image
+        run: |
+          test "$(uname -m)" = arm64
+          hdiutil attach "$(find . -name '*.dmg')" -mountpoint "$PWD/image" -nobrowse
+          mkdir installed && cp -R image/*.app installed/
+          app="$(ls -d installed/*.app)"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/qnahut-trial" &
+          for _ in $(seq 40); do
+            curl -sf http://127.0.0.1:3000/ | grep -q QNAHUT && works=yes && break
+            sleep 1
+          done
+          sleep 8
+          file "$app/Contents/MacOS/qnahut-server"
+          ps -axo pid,comm | grep qnahut
+          screencapture -x screen.png || true
+          kill %1
+          test "$works" = yes
+          echo "All fine"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: QNAHUT-Tauri-trial-apple-chip
+          path: screen.png
           retention-days: 14

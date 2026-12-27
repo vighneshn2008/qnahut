@@ -1,15 +1,17 @@
-name: Tauri app
+name: Desktop app
 
-# Builds the app, tries it, and keeps it with the run. It never touches a release.
+# Builds the app, tries it, and puts it in a draft of the release. Nobody sees a draft until it is
+# published by hand.
 on:
   push:
     branches: [tauri-trial]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tauri-trial
+  group: app
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +26,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Which version it is, and one after it for trying the updates
+        shell: bash
+        run: |
+          node -e "
+            const { version } = require('./package.json');
+            console.log('NOW=' + version);
+            console.log('NEXT=' + version.replace(/[0-9]+$/, (last) => Number(last) + 1));
+          " >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
@@ -33,32 +43,40 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node src-tauri/prepare.mjs
-      - name: A key for the updates, only for this build
+      - name: Settings for both
         shell: bash
         run: |
-          npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
-          node src-tauri/sign.mjs 3.0.0 > now.json
-          node src-tauri/sign.mjs 3.0.1 > next.json
+          node src-tauri/sign.mjs "$NOW" > now.json
+          node src-tauri/sign.mjs "$NEXT" > next.json
       - name: The app, and a newer version of it
         shell: bash
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: |
-          export TAURI_SIGNING_PRIVATE_KEY="$(cat update.key)"
           npx --yes @tauri-apps/cli@2 build --config now.json
           npx --yes @tauri-apps/cli@2 build --config next.json
-          rm update.key
+      - name: Update 2.2.6 to it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out before
+          bundle=src-tauri/target/release/bundle/nsis
+          cp "$bundle/QNAHUT_${NOW}_x64-setup.exe" "out/QNAHUT-setup-$NOW.exe"
+          cp "$bundle/QNAHUT_${NOW}_x64-setup.exe.sig" "out/QNAHUT-setup-$NOW.exe.sig"
+          gh release download v2.2.6 -p "QNAHUT-setup-2.2.6.exe" -D before
+          node src-tauri/check-before.mjs before/QNAHUT-setup-2.2.6.exe "out/QNAHUT-setup-$NOW.exe" "$NOW"
       - name: Install it and try it
         shell: bash
         run: |
-          cd src-tauri/target/release/bundle/nsis
-          "./QNAHUT_3.0.0_x64-setup.exe" //S
-          node "$GITHUB_WORKSPACE/src-tauri/check.mjs" "$LOCALAPPDATA\\QNAHUT\\qnahut.exe" "QNAHUT_3.0.1_x64-setup.exe"
+          "./out/QNAHUT-setup-$NOW.exe" //S
+          node src-tauri/check.mjs "$LOCALAPPDATA\\QNAHUT\\qnahut.exe" "src-tauri/target/release/bundle/nsis/QNAHUT_${NEXT}_x64-setup.exe" "$NEXT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: QNAHUT-Tauri-trial
-          path: src-tauri/target/release/bundle/nsis/*_3.0.0_*.exe
+          name: QNAHUT-windows
+          path: out/*
           retention-days: 14
 
   mac:
@@ -72,6 +90,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Which version it is, and one after it for trying the updates
+        shell: bash
+        run: |
+          node -e "
+            const { version } = require('./package.json');
+            console.log('NOW=' + version);
+            console.log('NEXT=' + version.replace(/[0-9]+$/, (last) => Number(last) + 1));
+          " >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
@@ -98,22 +124,20 @@ jobs:
           done
           lipo -create qnahut-server-{aarch64,x86_64}-apple-darwin -output qnahut-server-universal-apple-darwin
           chmod +x qnahut-server-*
-      - name: A key for the updates, only for this build
+      - name: Settings for both
         shell: bash
         run: |
-          npx --yes @tauri-apps/cli@2 signer generate --ci -p "" -w update.key > /dev/null
-          node src-tauri/sign.mjs 3.0.0 > now.json
-          node src-tauri/sign.mjs 3.0.1 > next.json
+          node src-tauri/sign.mjs "$NOW" > now.json
+          node src-tauri/sign.mjs "$NEXT" > next.json
       - name: The app, and a newer version of it
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: |
-          export TAURI_SIGNING_PRIVATE_KEY="$(cat update.key)"
           bundle=src-tauri/target/universal-apple-darwin/release/bundle
           npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app --config next.json
           mkdir next && cp "$bundle"/macos/*.app.tar.gz* next/
           npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin --config now.json
-          rm update.key
       - name: Open the finished app and ask it for a page
         run: |
           app="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)"
@@ -135,22 +159,30 @@ jobs:
         run: |
           mkdir installed
           cp -R src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app installed/
-          node src-tauri/check.mjs "$PWD/$(ls -d installed/*.app)" "$(ls next/*.app.tar.gz)"
+          node src-tauri/check.mjs "$PWD/$(ls -d installed/*.app)" "$(ls next/*.app.tar.gz)" "$NEXT"
       - name: Pack the disk image tighter
         run: |
           image="$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)"
           ls -l "$image"
           hdiutil convert "$image" -format ULMO -o smaller.dmg
-          mv smaller.dmg "$image"
-          hdiutil verify "$image"
-          ls -l "$image"
+          hdiutil verify smaller.dmg
+          mkdir out
+          mv smaller.dmg "out/QNAHUT-$NOW-mac.dmg"
+          update="$(ls src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz)"
+          cp "$update" "out/QNAHUT-$NOW-mac.app.tar.gz"
+          cp "$update.sig" "out/QNAHUT-$NOW-mac.app.tar.gz.sig"
+          ls -l out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: QNAHUT-Tauri-trial-mac
-          path: |
-            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            *.png
+          name: QNAHUT-mac
+          path: out/*
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: QNAHUT-mac-pictures
+          path: '*.png'
           retention-days: 14
 
   mac-apple-chip:
@@ -160,7 +192,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: QNAHUT-Tauri-trial-mac
+          name: QNAHUT-mac
       - name: Open the app from the disk image
         run: |
           test "$(uname -m)" = arm64
@@ -183,6 +215,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: QNAHUT-Tauri-trial-apple-chip
+          name: QNAHUT-apple-chip-picture
           path: screen.png
           retention-days: 14
+
+  draft:
+    needs: [windows, mac, mac-apple-chip]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: QNAHUT-{windows,mac}
+          path: files
+          merge-multiple: true
+      - name: Put the files in a draft
+        run: |
+          version=$(node -p "require('./package.json').version")
+          node src-tauri/release.mjs files "$version"
+          rm files/*.sig
+          ls -l files
+          state=$(gh release view "v$version" --json isDraft --jq .isDraft || echo none)
+          if [ "$state" = false ]; then
+            echo "$version is out already, so it stays as it is."
+            exit 0
+          fi
+          if [ "$state" = true ]; then gh release delete "v$version" --yes; fi
+          gh release create "v$version" files/* --draft --target "$GITHUB_SHA" --title "QNAHUT $version" --notes "See CHANGELOG.md"

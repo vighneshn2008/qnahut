@@ -1,21 +1,15 @@
 /**
- * Build settings for updates: node sign.mjs <version> > settings.json
+ * Build settings: node sign.mjs <version> > settings.json
  *
- * The app only takes updates signed with the key it was built for. A test build has a new key, made by `tauri signer generate`, which is thrown away afterwards. A real release
- * needs one that is kept, and kept secret.
+ * The app only takes updates that were signed with the key belonging to `pubkey` in
+ * tauri.conf.json. That key is a secret of the repository. Without it no installed QNAHUT can
+ * be updated any more, so it has to be kept.
  */
-import fs from 'node:fs';
-
 const [version] = process.argv.slice(2);
 const settings = {
   version,
   bundle: { createUpdaterArtifacts: true },
-  plugins: {
-    updater: {
-      pubkey: fs.readFileSync('update.key.pub', 'utf8').trim(),
-      // For check.mjs, which hands out the update itself. The signature still has to be right.
-      dangerousInsecureTransportProtocol: true,
-    },
-  },
+  // For check.mjs, which hands out an update itself. The signature still has to be right.
+  plugins: { updater: { dangerousInsecureTransportProtocol: true } },
 };
 console.log(JSON.stringify(settings));

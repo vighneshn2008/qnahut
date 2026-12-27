@@ -222,9 +222,9 @@ using `ws`, and Tauri for the desktop app. There is no database.
 | `npm run lint`             | Check the code                             |
 | `npm run format`           | Tidy the formatting                        |
 | `npm run build`            | Build to `dist/`                           |
-| `npm run desktop`          | Build, then open the desktop app           |
-| `npm run desktop:dist`     | Build the Windows installer in `release/`  |
-| `npm run desktop:dist:mac` | Build the Mac app in `release/`, on a Mac  |
+| `npm run desktop`          | Build, then open the old Electron app      |
+| `npm run desktop:dist`     | Build the old Electron app for Windows     |
+| `npm run desktop:dist:mac` | Build the old Electron app, on a Mac       |
 | `npm run site`             | Open the website on port 5190              |
 | `npm run site:build`       | Build the website to `site-dist/`          |
 | `npm run demo:package`     | Rebuild the demo quiz from `scripts/demo/` |

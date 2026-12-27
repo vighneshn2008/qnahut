@@ -8,7 +8,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 - The desktop app is built with Tauri instead of Electron. It uses the browser that Windows and
   macOS already have, so the download and the installed app are smaller. On its first start it
-  brings over the quizzes and settings of the version before.
+  brings over the quizzes and settings of the version before. On Windows that version stays
+  installed beside it, and only one of them can be open at a time.
 
 ### Fixed
 

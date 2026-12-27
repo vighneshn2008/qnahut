@@ -2,7 +2,7 @@
  * Tries the finished app on GitHub's computers: it brings over quizzes, opens a quiz file, and
  * replaces itself with a newer version. It installs things, so it only runs there.
  *
- *   node check.mjs <the app> <the newer version's package>
+ *   node check.mjs <the app> <the newer version's package> <its version>
  *
  * The app's page gets one more script, which tells this one what the page shows and does what
  * it is told. That works in every browser an app may be built on.
@@ -16,7 +16,7 @@ import path from 'node:path';
 if (!process.env.CI) throw new Error('This installs programs, so it only runs on GitHub.');
 
 const isWindows = process.platform === 'win32';
-const [app, newer] = process.argv.slice(2);
+const [app, newer, next] = process.argv.slice(2);
 const program = isWindows ? app : path.join(app, 'Contents', 'MacOS', 'qnahut');
 const page = path.join(isWindows ? path.dirname(app) : `${app}/Contents/Resources`, 'app', 'dist');
 const oldData = path.join(import.meta.dirname, '..', 'test', 'fixtures', 'electron-data');
@@ -66,7 +66,7 @@ http
       const platforms = Object.fromEntries(
         ['windows-x86_64', 'darwin-x86_64', 'darwin-aarch64'].map((name) => [name, place]),
       );
-      response.end(JSON.stringify({ version: '3.0.1', platforms }));
+      response.end(JSON.stringify({ version: next, platforms }));
     } else if (request.url === '/update') {
       const bytes = Buffer.from(update);
       if (isDamaged) bytes[bytes.length >> 1] ^= 1;
@@ -168,7 +168,7 @@ try {
   check('old quizzes are on the home page', await until(() => /My old quiz/.test(shown.text)));
   check('and the old settings', shown?.local['old-setting'] === 'naïve ✓', shown?.local);
   check('it finds the update', await until(() => shown.update?.state === 'available'));
-  check('and says so', await until(() => /3\.0\.1 is out/.test(shown.text), 5));
+  check('and says so', await until(() => shown.text.includes(`${next} is out`), 5));
   photo('home');
 
   // A damaged update is never taken
@@ -181,7 +181,7 @@ try {
 
   // Closing puts it in, without opening the app again
   check('the app closes', await stop());
-  check('and is newer then', await until(() => versionOf() === '3.0.1', 60), versionOf());
+  check('and is newer then', await until(() => versionOf() === next, 60), versionOf());
   await sleep(3000);
   check('without opening again', !(await answers(PORT)) && !(await answers(3000)));
   putBack();
@@ -209,7 +209,7 @@ try {
   order = 'window.qnahutDesktop.downloadUpdate()';
   check('and takes it', await until(() => shown.update?.state === 'ready', 60));
   order = 'window.qnahutDesktop.installUpdate()';
-  check('it is newer', await until(() => versionOf() === '3.0.1', 60), versionOf());
+  check('it is newer', await until(() => versionOf() === next, 60), versionOf());
   check(
     'and opens by itself',
     await until(async () => (await answers(PORT)) || (await answers(3000)), 30),

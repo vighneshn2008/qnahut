@@ -1,7 +1,7 @@
 # QNAHUT in Tauri
 
-The desktop app, in a Tauri window instead of Electron. It installs beside version 2 and brings
-over its quizzes. Both use port 3000, so only one can be open at a time.
+The desktop app, in a Tauri window instead of Electron. It installs beside version 2, up
+to 2.2.6, and brings over its quizzes. Both use port 3000, so only one can be open at a time.
 
 The pages and the room server are the ones of the real app. The server runs in a Node.js that
 is packed with it.
@@ -16,3 +16,12 @@ is packed with it.
 | `src/updates.rs` | Looks for new versions and installs them                            |
 | `src/carry.rs`   | Brings over the quizzes of the Electron version, on the first start |
 | `src/bridge.js`  | Gives the pages the same objects as `electron/preload.cjs`          |
+
+## A release
+
+Set the version in `package.json`, `tauri.conf.json` and `Cargo.toml`, and start the workflow
+**Desktop app** on GitHub. It builds the app for Windows and Mac, tries it, updates 2.2.6 to it, and
+puts the files in a draft release. Publish the draft once it is right.
+
+Updates are signed with `TAURI_SIGNING_PRIVATE_KEY`, a secret of the repository. Keep a copy: without
+that key, no installed QNAHUT takes an update any more.

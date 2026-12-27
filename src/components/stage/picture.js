@@ -148,6 +148,7 @@ export function createPicture(renderer, scene, camera) {
   }
 
   let hasGlow = true;
+  let isGone = false;
   let strength = 1;
   function setAmount() {
     finish.uniforms.glowAmount.value = hasGlow ? 0.5 * strength : 0;
@@ -178,9 +179,21 @@ export function createPicture(renderer, scene, camera) {
     /** Builds what the graphics chip needs to draw `part` of the scene, in the background. */
     build(part) {
       renderer.setRenderTarget(target);
-      const ready = renderer.compileAsync(part, camera, scene);
+      const waiting = renderer.compile(part, camera, scene);
       renderer.setRenderTarget(null);
-      return ready;
+      // Like compileAsync, which fails when the stage goes away before everything is built.
+      return new Promise((resolve) => {
+        const look = () => {
+          if (isGone) return;
+          waiting.forEach((material) => {
+            const { currentProgram } = renderer.properties.get(material);
+            if (!currentProgram || currentProgram.isReady()) waiting.delete(material);
+          });
+          if (waiting.size === 0) resolve();
+          else window.setTimeout(look, 10);
+        };
+        look();
+      });
     },
     draw() {
       renderer.setRenderTarget(target);
@@ -189,6 +202,7 @@ export function createPicture(renderer, scene, camera) {
       run(finish, null);
     },
     dispose() {
+      isGone = true;
       target.dispose();
       levels.forEach((level) => level.dispose());
       [pick, shrink, spread, finish].forEach((material) => material.dispose());

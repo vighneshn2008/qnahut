@@ -41,7 +41,7 @@ jobs:
           retention-days: 14
 
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1

@@ -50,7 +50,7 @@
         stop();
         resolve(null);
       }, 1000);
-      post.call(window.chrome.webview, { qnahutFile: question }, [file]);
+      post.call(window.chrome.webview, `qnahutFile:${question}`, [file]);
     });
   }
 

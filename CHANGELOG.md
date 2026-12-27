@@ -10,6 +10,11 @@ This project follows [Semantic Versioning](https://semver.org/).
   Wi-Fi. It works without internet. The number is still there, and in the QR code, for phones
   that don't know such names. A second QNAHUT on the same Wi-Fi becomes `qnahut-2.local`.
 
+### Fixed
+
+- Opening a quiz while the home page was still drawing its stage caused an error behind the
+  scenes.
+
 ## [2.2.6] - 2026-12-26
 
 ### Added

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { ArrowLeft, MonitorPlay } from 'lucide-react';
 import { useQuiz } from '../../context/QuizContext.jsx';
-import { useQrCode, useShareAddress } from '../../hooks/useJoinCode.js';
+import { useQrCode, useShareOrigin } from '../../hooks/useJoinCode.js';
 import { openBigScreen } from '../../utils/sync.js';
 import Button from '../common/Button.jsx';
-import Address from './Address.jsx';
 import NetworkHint from './NetworkHint.jsx';
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const bare = (link) => link.replace(/^https?:\/\//, '');
 
 /** Everything the quiz master connects: the big screen and their own phone. */
 export default function ScreensPage({ onBack }) {
@@ -30,8 +30,7 @@ export default function ScreensPage({ onBack }) {
 
 function BigScreen() {
   const { quiz, screenCode, watchers } = useQuiz();
-  const { origin, name } = useShareAddress();
-  const link = `${origin}/screen`;
+  const link = `${useShareOrigin()}/screen`;
   const qr = useQrCode(screenCode && `${link}#code=${screenCode}`);
   return (
     <section className="screen-card">
@@ -47,7 +46,7 @@ function BigScreen() {
         <div className="qr" />
       )}
       <p>
-        Scan, or open <Address origin={origin} name={name} path="/screen" /> and type
+        Scan, or open <strong>{bare(link)}</strong> and type
       </p>
       <strong className="big-code">
         {screenCode.slice(0, 3)} {screenCode.slice(3)}
@@ -62,8 +61,7 @@ function BigScreen() {
 function PhoneRemote() {
   const { quiz, watchers, disconnectRemotes } = useQuiz();
   const [changing, setChanging] = useState(false);
-  const { origin, name } = useShareAddress();
-  const link = `${origin}/remote`;
+  const link = `${useShareOrigin()}/remote`;
   const hasPassword = Boolean(quiz.passwordHash);
   const qr = useQrCode(hasPassword ? `${link}?quiz=${encodeURIComponent(quiz.id)}` : '');
 
@@ -91,8 +89,7 @@ function PhoneRemote() {
         <div className="qr" />
       )}
       <p>
-        Scan, or open <Address origin={origin} name={name} path="/remote" />. It asks for your host
-        password.
+        Scan, or open <strong>{bare(link)}</strong>. It asks for your host password.
       </p>
       <p className={`screen-state on-air ${watchers.remotes > 0 ? 'is-on' : ''}`} role="status">
         {watchers.remotes > 0 ? `${plural(watchers.remotes, 'phone')} connected` : 'No phone yet'}

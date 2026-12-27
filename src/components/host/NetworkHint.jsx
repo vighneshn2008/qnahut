@@ -1,9 +1,8 @@
-import { useShareAddress } from '../../hooks/useJoinCode.js';
+import { useShareOrigin } from '../../hooks/useJoinCode.js';
 
 /** Why a phone may not get through, in the order worth checking. */
 export default function NetworkHint() {
-  const { origin } = useShareAddress();
-  const isAlone = /\/\/(127\.|localhost)/.test(origin);
+  const isAlone = /\/\/(127\.|localhost)/.test(useShareOrigin());
   if (isAlone) {
     return (
       <p role="alert" className="network-hint is-alone">

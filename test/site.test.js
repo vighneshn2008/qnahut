@@ -10,11 +10,6 @@ import { mergeTheme } from '../src/utils/theme.js';
 test('the website only sends teams to an address on their own network', () => {
   assert.equal(joinLink('192.168.1.20:3000', ' 1001 '), 'http://192.168.1.20:3000/join#code=1001');
   assert.equal(joinLink('http://10.0.0.5/join', ''), 'http://10.0.0.5:3000/join');
-  assert.equal(joinLink('QNAHUT.local/join', '1001'), 'http://qnahut.local:3000/join#code=1001');
-  assert.equal(joinLink('qnahut-2.local:3300', ''), 'http://qnahut-2.local:3300/join');
-  for (const wrong of ['other.local', 'qnahut.local.example.com', 'qnahut.local:99999']) {
-    assert.equal(joinLink(wrong, '1'), null, wrong);
-  }
   for (const wrong of ['example.com', '8.8.8.8', '192.168.1.300', '10.0.0.1:99999', '']) {
     assert.equal(joinLink(wrong, '1'), null, wrong);
   }

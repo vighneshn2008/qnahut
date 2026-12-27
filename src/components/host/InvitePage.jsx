@@ -5,7 +5,6 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { useJoinCode } from '../../hooks/useJoinCode.js';
 import { suggestedName, writeLink } from '../../utils/files.js';
 import Button from '../common/Button.jsx';
-import Address from './Address.jsx';
 import NetworkHint from './NetworkHint.jsx';
 
 /**
@@ -163,7 +162,8 @@ function TableCards({ quiz }) {
 }
 
 function TeamCode({ team, quizId, children }) {
-  const { origin, name, qr } = useJoinCode(quizId, team.code);
+  const { qr, link } = useJoinCode(quizId, team.code);
+  const address = link.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
   return (
     <>
       <h2>{team.name}</h2>
@@ -173,7 +173,7 @@ function TeamCode({ team, quizId, children }) {
         <div className="qr" />
       )}
       <p>
-        Scan to join. Or open <Address origin={origin} name={name} path="/join" /> and type
+        Scan to join. Or open <strong>{address}</strong> and type
       </p>
       <strong className="big-code">{team.code}</strong>
       <div className="row gap-sm wrap">{children}</div>

@@ -2319,6 +2319,19 @@ input[type='range'] {
 
 .score-row form .input {
   width: 84px;
+  appearance: textfield;
+}
+
+/* The Mac's web view smears the hint when its own arrows and grey are drawn */
+.score-row form .input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.score-row form .input::-webkit-inner-spin-button,
+.score-row form .input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
 }
 
 /* ---- The desk's slide bar ---- */
